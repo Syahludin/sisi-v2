@@ -32,7 +32,7 @@ var REKAP_BA_HEADER_ = [
   'section_id', 'section_id_sesudah', 'pejabat_id_1', 'pejabat_id_2', 'pejabat_id_mengetahui', 'foto_meta',
   'pdf_file_id', 'ttd_file_id', 'riwayat_meta', 'install_id', 'ba_id_sebelumnya', 'ba_id_asal', 'ba_id_pengganti',
   'revision', 'dibuat_oleh', 'diubah_oleh',
-  // 21 Nov 2026: lokasi sesudah Penggantian / Relokasi Trafo (ditambah di ujung lewat ADMIN_tambahKolomRekapBa)
+  // 21 Nov 2026: lokasi sesudah Penggantian / Relokasi Trafo (ADMIN_siapkanSheetGardu menyusun ulang sheet lama)
   'Alamat Sesudah', 'OwnerId Sesudah', 'External Reference Sesudah'
 ];
 
@@ -64,7 +64,7 @@ var DB_GARDU_HEADER_DASAR_ = [
  * Satu baris per isian: kunci form v1 (data-col) | tab.huruf kolom sheet lama (mg = Master_Gardu & 1. DATA TRAFO,
  * sf = Suhu & Fisik Trafo & 2. SUHU & FISIK TRAFO; kunci berhuruf juga = kolom INPUT TBL) | kolom db_Gardu | tipe.
  * Kolom db yang sudah ada dipakai ulang (identitas, blok WBP / LWBP, cover); @TANGGAL_UKUR = tanggal blok pengukuran.
- * Kolom baru (HI_GARDU_KOLOM_BARU_) ditambah di db_Gardu lewat ADMIN_rombakDbGardu. Urutan baris = urutan form v1.
+ * Kolom baru (HI_GARDU_KOLOM_BARU_) ditambah di db_Gardu lewat ADMIN_siapkanSheetGardu. Urutan baris = urutan form v1.
  */
 var HI_GARDU_KATALOG_TEKS_ = [
   'B|mg.B|ULP|text',
@@ -409,16 +409,45 @@ function proteksiSheet_(sh) {
   }
 }
 
+/** Dropdown + format satu tab gardu / BA (dipasang saat dibuat dan sesudah disusun ulang). */
+function aturSheetGardu_(sh, s) {
+  if (s.nama === 'Rekap_BA') {
+    pasangDropdown_(sh, s.header, 'Jenis Peralatan', BA_JENIS_PERALATAN_);
+    pasangDropdown_(sh, s.header, 'Jenis Pekerjaan', BA_JENIS_PEKERJAAN_.TRAFO.concat(BA_JENIS_PEKERJAAN_.SWITCHING));
+    pasangDropdown_(sh, s.header, 'Status BA', ['AKTIF', 'BATAL']);
+    pasangDropdown_(sh, s.header, 'Status PDF', PDF_STATUS_);   // v0.71.0
+    pasangDropdown_(sh, s.header, 'Status Gardu Sesudah BA', GARDU_STATUS_);
+  }
+  if (s.nama === 'db_Gardu') {
+    pasangDropdown_(sh, s.header, 'Status Gardu', GARDU_STATUS_);
+    pasangDropdown_(sh, s.header, 'Asal Nomor', GARDU_ASAL_NOMOR_);
+    formatTanggalGardu_(sh, s.header);   // v1.0.23
+  }
+  if (s.nama === 'db_Pejabat_BA') pasangDropdown_(sh, s.header, 'peran', PEJABAT_PERAN_);
+  if (s.nama === 'db_OwnerId_Section') {
+    pasangDropdown_(sh, s.header, 'sumber', OWNER_SUMBER_);
+    // OwnerId diketik tangan: format teks supaya 0 di depan tidak hilang
+    if (typeof sh.getRange(2, 1).setNumberFormat === 'function') sh.getRange(2, s.header.indexOf('OwnerId') + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
+  }
+  if (s.nama === 'res_NomorGardu') pasangDropdown_(sh, s.header, 'Status', RES_STATUS_);
+}
+
 /**
- * v0.67.0: buat tab Rekap_BA + db_Gardu (GARDU_SHEET_ID) dan db_Pejabat_BA (SiSi_Master) bila belum ada:
- * header, baris 1 dibekukan, dropdown, proteksi. Sudah ada = HANYA dicek strukturnya (tidak ditulis ulang).
- * Jalankan dari editor Apps Script sesudah deploy. Aman dijalankan berulang.
+ * SATU-SATUNYA penyiapan sheet gardu / BA (gabungan rombak db_Gardu, rombak Rekap_BA, tambah kolom Rekap_BA; 21 Nov 2026).
+ * Jalankan dari editor Apps Script sesudah deploy kode yang mengubah header (selama belum, fitur gardu / BA STRUKTUR_BERUBAH).
+ * Tiap tab di strukturGardu_ (Rekap_BA, db_Gardu, res_NomorGardu, db_Pejabat_BA, db_OwnerId_Section):
+ *   belum ada        = dibuat (header, baris 1 dibekukan, dropdown, proteksi tab GARDU_SHEET_ID)
+ *   struktur berbeda = disusun ulang MENURUT NAMA KOLOM: isi tiap sel ikut kolomnya, kolom baru kosong, revision tetap
+ *                      (db_Gardu: pengukuran LWBP di kolom lama dipindah ke blok LWBP, v1.0.23)
+ *   kolom tidak dikenal / judul ganda / judul kosong di tengah = DIBATALKAN, tab itu tidak ditulis sama sekali
+ *   sudah sesuai     = tidak menulis apa pun.
+ * Aman dijalankan berulang. -> { <nama tab>: { status: DIBUAT | SUSUN_ULANG | SUDAH | BATAL, ... } }.
  */
 function ADMIN_siapkanSheetGardu() {
   pastikanPemilik_();
   var c = cfg_();
   if (!c.GARDU_SHEET_ID) { console.error('GARDU_SHEET_ID kosong: isi Script Property dengan ID spreadsheet Pengukuran Gardu Toboali.'); return; }
-  var masalah = 0;
+  var hasil = {}, masalah = 0;
   denganLock_(function () {
     strukturGardu_().forEach(function (s) {
       var ss = bukaSpreadsheet_(c[s.idKey]);
@@ -430,40 +459,31 @@ function ADMIN_siapkanSheetGardu() {
         }
         sh.getRange(1, 1, 1, s.header.length).setValues([s.header.slice()]);
         if (typeof sh.setFrozenRows === 'function') sh.setFrozenRows(1);
-        if (s.nama === 'Rekap_BA') {
-          pasangDropdown_(sh, s.header, 'Jenis Peralatan', BA_JENIS_PERALATAN_);
-          pasangDropdown_(sh, s.header, 'Jenis Pekerjaan', BA_JENIS_PEKERJAAN_.TRAFO.concat(BA_JENIS_PEKERJAAN_.SWITCHING));
-          pasangDropdown_(sh, s.header, 'Status BA', ['AKTIF', 'BATAL']);
-          pasangDropdown_(sh, s.header, 'Status PDF', PDF_STATUS_);   // v0.71.0
-          pasangDropdown_(sh, s.header, 'Status Gardu Sesudah BA', GARDU_STATUS_);
-        }
-        if (s.nama === 'db_Gardu') {
-          pasangDropdown_(sh, s.header, 'Status Gardu', GARDU_STATUS_);
-          pasangDropdown_(sh, s.header, 'Asal Nomor', GARDU_ASAL_NOMOR_);
-          formatTanggalGardu_(sh, s.header);   // v1.0.23
-        }
-        if (s.nama === 'db_Pejabat_BA') pasangDropdown_(sh, s.header, 'peran', PEJABAT_PERAN_);
-        if (s.nama === 'db_OwnerId_Section') {
-          pasangDropdown_(sh, s.header, 'sumber', OWNER_SUMBER_);
-          // OwnerId diketik tangan: format teks supaya 0 di depan tidak hilang
-          if (typeof sh.getRange(2, 1).setNumberFormat === 'function') sh.getRange(2, s.header.indexOf('OwnerId') + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
-        }
-        if (s.nama === 'res_NomorGardu') pasangDropdown_(sh, s.header, 'Status', RES_STATUS_);
+        aturSheetGardu_(sh, s);
         var pr = s.idKey === 'GARDU_SHEET_ID' ? proteksiSheet_(sh) : 'master (proteksi mengikuti SiSi_Master)';
         if (/PERINGATAN/.test(pr)) masalah++;
         console.log(s.nama + ': dibuat (' + s.header.length + ' kolom), ' + pr);
+        hasil[s.nama] = { status: 'DIBUAT' };
         return;
       }
-      var t = tabel_(s.idKey, s.nama);
-      var beda = bedaStruktur_(t.header, s.header);
-      if (beda.length) {
+      var r = susunUlangMenurutNama_(sh, s.header, s.nama === 'db_Gardu' ? pindahUkurLwbpGardu_ : null);
+      if (r.status === 'BATAL') {
         masalah++;
-        console.error(s.nama + ': STRUKTUR BERUBAH (' + beda.length + ' kolom beda), tidak diubah. ' + beda.slice(0, 5).join(' | ') +
-          (s.nama === 'db_Gardu' ? ' -> jalankan ADMIN_rombakDbGardu (susun ulang kolom menurut nama, isi tetap)' : ''));
-      } else console.log(s.nama + ': sudah ada, struktur OK (' + t.rows.length + ' baris).');
+        console.error(s.nama + ': susun ulang DIBATALKAN (tidak ada yang ditulis): ' + (r.asing.length ? 'kolom tidak dikenal ' + r.asing.join(', ') + '; ' : '') +
+          (r.ganda.length ? 'judul ganda ' + r.ganda.join(', ') + '; ' : '') + 'periksa judul kolom.');
+      } else if (r.status === 'OK') {
+        aturSheetGardu_(sh, s);
+        r.status = 'SUSUN_ULANG';
+        console.log(s.nama + ': disusun ulang, ' + r.baris + ' baris, ' + s.header.length + ' kolom' + (r.tambah.length ? ', kolom baru: ' + r.tambah.join(', ') : '') +
+          (r.olah ? ', ' + r.olah + ' pengukuran LWBP dipindah ke blok LWBP' : '') + '. Isi tetap.');
+      } else {
+        console.log(s.nama + ': sudah sesuai (' + s.header.length + ' kolom).');
+      }
+      hasil[s.nama] = r;
     });
   });
   console.log(masalah ? 'SELESAI dengan ' + masalah + ' masalah' : 'SEMUA OK');
+  return hasil;
 }
 
 /** v1.0.23: jam ukur HH:mm dari sel: Date (Sheets) = jam WIB, teks ISO = jam di teks, 'HH:mm...' = apa adanya. */
@@ -564,60 +584,12 @@ function jumlahSelSpreadsheet_(id) {
 
 
 /**
- * v0.80.0 (keputusan Master Guswan 10 Okt 2026, masih staging): susun ulang db_Gardu ke struktur terbaru MENURUT NAMA KOLOM.
- * Isi tiap sel ikut kolomnya (tidak ada yang hilang): kolom lama yang tidak dikenal / judul ganda = dibatalkan tanpa menulis.
- * Kolom baru = kosong. Revision tidak berubah. Sudah sesuai = tidak menulis apa pun.
- */
-function ADMIN_rombakDbGardu() {
-  pastikanPemilik_();
-  var c = cfg_();
-  if (!c.GARDU_SHEET_ID) { console.error('GARDU_SHEET_ID kosong'); return; }
-  return denganLock_(function () {
-    var sh = bukaSpreadsheet_(c.GARDU_SHEET_ID).getSheetByName('db_Gardu');
-    if (!sh) { console.error('Tab db_Gardu tidak ada: jalankan ADMIN_siapkanSheetGardu'); return { status: 'TIDAK_ADA' }; }
-    var semua = sh.getDataRange().getValues();
-    var head = (semua[0] || []).map(function (x) { return String(x === null || x === undefined ? '' : x).trim(); });
-    while (head.length && !head[head.length - 1]) head.pop();
-    if (!bedaStruktur_(head, DB_GARDU_HEADER_).length) { console.log('db_Gardu sudah sesuai struktur terbaru (' + DB_GARDU_HEADER_.length + ' kolom).'); return { status: 'SUDAH' }; }
-    var asing = head.filter(function (h) { return h && DB_GARDU_HEADER_.indexOf(h) === -1; });
-    var ganda = head.filter(function (h, i) { return h && head.indexOf(h) !== i; });
-    var kosongJudul = head.some(function (h) { return !h; });
-    if (asing.length || ganda.length || kosongJudul) {
-      console.error('Rombak db_Gardu DIBATALKAN (tidak ada yang ditulis): ' + (asing.length ? 'kolom tidak dikenal ' + asing.join(', ') + '; ' : '') +
-        (ganda.length ? 'judul ganda ' + ganda.join(', ') + '; ' : '') + (kosongJudul ? 'ada kolom tanpa judul di tengah' : ''));
-      return { status: 'BATAL', asing: asing, ganda: ganda };
-    }
-    var data = semua.slice(1).filter(function (r) { return r.some(function (v) { return v !== '' && v !== null && v !== undefined; }); });
-    var baru = [DB_GARDU_HEADER_.slice()].concat(data.map(function (r) {
-      return DB_GARDU_HEADER_.map(function (h) { var i = head.indexOf(h); return i === -1 || r[i] === undefined || r[i] === null ? '' : r[i]; });
-    }));
-    // v1.0.23: kolom lama = WBP. Pengukuran LWBP yang tersimpan di kolom lama dipindah ke blok LWBP (yang masih kosong).
-    var pindah = pindahUkurLwbpGardu_(baru.slice(1), DB_GARDU_HEADER_);
-    var lebarLama = Math.max(semua[0] ? semua[0].length : 0, sh.getLastColumn());
-    if (typeof sh.getMaxColumns === 'function' && sh.getMaxColumns() < DB_GARDU_HEADER_.length) {
-      sh.insertColumnsAfter(sh.getMaxColumns(), DB_GARDU_HEADER_.length - sh.getMaxColumns());
-    }
-    sh.getRange(1, 1, baru.length, DB_GARDU_HEADER_.length).setValues(baru);
-    if (lebarLama > DB_GARDU_HEADER_.length) {
-      var sisa = lebarLama - DB_GARDU_HEADER_.length;
-      sh.getRange(1, DB_GARDU_HEADER_.length + 1, baru.length, sisa).setValues(baru.map(function () { return new Array(sisa).fill(''); }));
-    }
-    pasangDropdown_(sh, DB_GARDU_HEADER_, 'Status Gardu', GARDU_STATUS_);
-    pasangDropdown_(sh, DB_GARDU_HEADER_, 'Asal Nomor', GARDU_ASAL_NOMOR_);
-    formatTanggalGardu_(sh, DB_GARDU_HEADER_);
-    var tambah = DB_GARDU_HEADER_.filter(function (h) { return head.indexOf(h) === -1; });
-    console.log('db_Gardu dirombak: ' + data.length + ' baris, ' + DB_GARDU_HEADER_.length + ' kolom' + (tambah.length ? ', kolom baru: ' + tambah.join(', ') : '') +
-      '. Isi tetap' + (pindah ? ', ' + pindah + ' pengukuran LWBP dipindah ke blok LWBP' : '') + '.');
-    return { status: 'OK', baris: data.length, tambah: tambah, pindahLwbp: pindah };
-  });
-}
-
-/**
- * BA kubikel (keputusan Master Guswan 19 Nov 2026): susun ulang satu tab gardu ke [header] MENURUT NAMA KOLOM, isi tiap sel ikut kolomnya.
+ * BA kubikel (keputusan Master Guswan 19 Nov 2026): susun ulang satu tab ke [header] MENURUT NAMA KOLOM, isi tiap sel ikut kolomnya.
  * Kolom lama tidak dikenal / judul ganda / judul kosong di tengah = dibatalkan tanpa menulis. Sudah sesuai = tidak menulis.
- * -> { status: 'OK' | 'SUDAH' | 'BATAL', baris, tambah, asing, ganda }.
+ * [olah](baris data tersusun, header) opsional, dijalankan sebelum ditulis; hasilnya di [olah] jawaban.
+ * -> { status: 'OK' | 'SUDAH' | 'BATAL', baris, tambah, asing, ganda, olah }.
  */
-function susunUlangMenurutNama_(sh, header) {
+function susunUlangMenurutNama_(sh, header, olah) {
   var semua = sh.getDataRange().getValues();
   var head = (semua[0] || []).map(function (x) { return String(x === null || x === undefined ? '' : x).trim(); });
   while (head.length && !head[head.length - 1]) head.pop();
@@ -629,6 +601,7 @@ function susunUlangMenurutNama_(sh, header) {
   var baru = [header.slice()].concat(data.map(function (r) {
     return header.map(function (h) { var i = head.indexOf(h); return i === -1 || r[i] === undefined || r[i] === null ? '' : r[i]; });
   }));
+  var hasilOlah = olah ? olah(baru.slice(1), header) : 0;
   var lebarLama = Math.max(semua[0] ? semua[0].length : 0, sh.getLastColumn());
   if (typeof sh.getMaxColumns === 'function' && sh.getMaxColumns() < header.length) sh.insertColumnsAfter(sh.getMaxColumns(), header.length - sh.getMaxColumns());
   sh.getRange(1, 1, baru.length, header.length).setValues(baru);
@@ -636,24 +609,6 @@ function susunUlangMenurutNama_(sh, header) {
     var sisa = lebarLama - header.length;
     sh.getRange(1, header.length + 1, baru.length, sisa).setValues(baru.map(function () { return new Array(sisa).fill(''); }));
   }
-  return { status: 'OK', baris: data.length, tambah: header.filter(function (h) { return head.indexOf(h) === -1; }), asing: [], ganda: [] };
+  return { status: 'OK', baris: data.length, tambah: header.filter(function (h) { return head.indexOf(h) === -1; }), asing: [], ganda: [], olah: hasilOlah };
 }
 
-/**
- * BA kubikel: susun ulang Rekap_BA ke struktur terbaru (22 kolom kubikel / Konstruksi Sesudah disisipkan di tengah). Jalankan dari editor
- * Apps Script SESUDAH deploy kode baru (selama belum, simpan BA ditolak STRUKTUR_BERUBAH). Isi tetap; aman diulang.
- */
-function ADMIN_rombakRekapBa() {
-  pastikanPemilik_();
-  var c = cfg_();
-  if (!c.GARDU_SHEET_ID) { console.error('GARDU_SHEET_ID kosong'); return; }
-  return denganLock_(function () {
-    var sh = bukaSpreadsheet_(c.GARDU_SHEET_ID).getSheetByName('Rekap_BA');
-    if (!sh) { console.error('Tab Rekap_BA tidak ada: jalankan ADMIN_siapkanSheetGardu'); return { status: 'TIDAK_ADA' }; }
-    var r = susunUlangMenurutNama_(sh, REKAP_BA_HEADER_);
-    if (r.status === 'SUDAH') console.log('Rekap_BA sudah sesuai struktur terbaru (' + REKAP_BA_HEADER_.length + ' kolom).');
-    else if (r.status === 'BATAL') console.error('Rombak Rekap_BA DIBATALKAN (tidak ada yang ditulis): ' + (r.asing.length ? 'kolom tidak dikenal ' + r.asing.join(', ') + '; ' : '') + (r.ganda.length ? 'judul ganda ' + r.ganda.join(', ') + '; ' : '') + 'periksa judul kolom.');
-    else console.log('Rekap_BA dirombak: ' + r.baris + ' baris, ' + REKAP_BA_HEADER_.length + ' kolom, kolom baru: ' + r.tambah.join(', ') + '. Isi tetap.');
-    return r;
-  });
-}

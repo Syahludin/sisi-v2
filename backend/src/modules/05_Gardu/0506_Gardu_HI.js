@@ -540,7 +540,7 @@ function ADMIN_cekImporHiGardu() {
   return h;
 }
 
-/** Editor: impor data HI sheet lama ke kolom HI db_Gardu yang masih kosong (sekali, sesudah ADMIN_rombakDbGardu). */
+/** Editor: impor data HI sheet lama ke kolom HI db_Gardu yang masih kosong (sekali, sesudah ADMIN_siapkanSheetGardu). */
 function ADMIN_imporHiGardu() {
   pastikanPemilik_();
   var h = imporHiGardu_(true);

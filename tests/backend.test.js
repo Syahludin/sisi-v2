@@ -3997,7 +3997,7 @@ test('v0.67.0: header Rekap_BA 137 / db_Gardu 234 (v1.0.23 blok LWBP + cover, v1
   assert.strictEqual(g.kolomHuruf_(112), 'DH');
 });
 
-test('v0.67.0: ADMIN_siapkanSheetGardu membuat Rekap_BA + db_Gardu + db_Pejabat_BA; sudah ada = hanya dicek; struktur berubah = tolak tulis', () => {
+test('v0.67.0: ADMIN_siapkanSheetGardu membuat Rekap_BA + db_Gardu + db_Pejabat_BA; sudah ada = hanya dicek; kolom asing = tidak ditulis', () => {
   const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000', GARDU_SHEET_ID: 'g' });
   const log = [];
   const buat = sheetPalsu(log);
@@ -4017,7 +4017,7 @@ test('v0.67.0: ADMIN_siapkanSheetGardu membuat Rekap_BA + db_Gardu + db_Pejabat_
   assert.strictEqual(JSON.stringify(sheets.g), sebelum);
   assert.ok(!log.some((x) => x.startsWith('TULIS')), 'sudah ada = hanya baca');
   assert.strictEqual(gg.cekStrukturGardu_('GARDU_SHEET_ID', 'db_Gardu').rows.length, 1);
-  // kolom disisipkan / diganti = STRUKTUR_BERUBAH (dikunci), ADMIN_siapkanSheetGardu tidak memperbaiki sendiri
+  // kolom asing disisipkan = STRUKTUR_BERUBAH (dikunci); ADMIN_siapkanSheetGardu membatalkan susun ulang tab itu (tidak ditulis)
   sheets.g.Rekap_BA.data[0].splice(3, 0, 'Kolom Sisipan');
   assert.strictEqual(kodeError(() => gg.cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA')), 'STRUKTUR_BERUBAH');
   gg.ADMIN_siapkanSheetGardu();
@@ -5447,7 +5447,7 @@ function sheetLamaPalsu(data, rumus = {}, id = 0) {
   return sh;
 }
 
-test('BA kubikel: ADMIN_rombakRekapBa menyusun ulang Rekap_BA menurut nama kolom (22 kolom baru di tengah), isi ikut kolomnya; kolom asing = batal', () => {
+test('BA kubikel: ADMIN_siapkanSheetGardu menyusun ulang Rekap_BA menurut nama kolom (22 kolom baru di tengah), isi ikut kolomnya; kolom asing = batal', () => {
   const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000', GARDU_SHEET_ID: 'g' });
   const buat = sheetPalsu([]);
   const H = [...gg.REKAP_BA_HEADER_];
@@ -5457,22 +5457,24 @@ test('BA kubikel: ADMIN_rombakRekapBa menyusun ulang Rekap_BA menurut nama kolom
   assert.strictEqual(H[H.indexOf('Nama Peralatan Sesudah') + 1], 'Konstruksi Sesudah');
   assert.strictEqual(H[H.indexOf('Tahun PHB-TR Sesudah') + 1], 'Kubikel Diganti');
   assert.strictEqual(H[H.indexOf('Foto Box PHB-TR') + 1], 'Foto Nameplate Kubikel Incoming');
-  const lama = H.filter((h) => !baru.includes(h));
+  const lama = H.filter((h) => !baru.includes(h) && !['Alamat Sesudah', 'OwnerId Sesudah', 'External Reference Sesudah'].includes(h));
   const isi = (h) => 'v:' + h;
   const sheets = { m: {}, g: { Rekap_BA: buat('Rekap_BA', [[...lama], lama.map(isi), lama.map(isi)]) } };
-  gg.SpreadsheetApp = { openById: (id) => ({ getSheetByName: (n) => sheets[id][n] }) };
+  gg.SpreadsheetApp = { openById: (id) => ({ getSheetByName: (n) => sheets[id][n], insertSheet: (n) => { sheets[id][n] = buat(n, [[]]); return sheets[id][n]; } }) };
   gg.pastikanPemilik_ = () => {};
+  const siapkan = () => JSON.parse(JSON.stringify(gg.ADMIN_siapkanSheetGardu())).Rekap_BA;
   assert.strictEqual(kodeError(() => gg.cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA')), 'STRUKTUR_BERUBAH');
-  const r = JSON.parse(JSON.stringify(gg.ADMIN_rombakRekapBa()));
-  assert.deepStrictEqual([r.status, r.baris, r.tambah], ['OK', 2, baru]);
+  const r = siapkan();
+  assert.deepStrictEqual([r.status, r.baris, r.tambah], ['SUSUN_ULANG', 2, [...baru, 'Alamat Sesudah', 'OwnerId Sesudah', 'External Reference Sesudah']]);
   const d = sheets.g.Rekap_BA.data;
   assert.deepStrictEqual(d[0], H);
   for (const h of lama) assert.strictEqual(d[1][H.indexOf(h)], isi(h), h);
   assert.deepStrictEqual(baru.map((h) => d[2][H.indexOf(h)]), new Array(22).fill(''));
-  assert.strictEqual(gg.ADMIN_rombakRekapBa().status, 'SUDAH');
+  assert.deepStrictEqual(Object.keys(sheets.m).sort(), ['db_OwnerId_Section', 'db_Pejabat_BA'], 'tab yang belum ada ikut dibuat');
+  assert.strictEqual(siapkan().status, 'SUDAH');
   sheets.g.Rekap_BA = buat('Rekap_BA', [[...lama, 'Kolom Asing'], [...lama.map(isi), 'x']]);
   const sebelum = JSON.stringify(sheets.g.Rekap_BA.data);
-  assert.strictEqual(gg.ADMIN_rombakRekapBa().status, 'BATAL');
+  assert.strictEqual(siapkan().status, 'BATAL');
   assert.strictEqual(JSON.stringify(sheets.g.Rekap_BA.data), sebelum);
 });
 
@@ -5518,7 +5520,7 @@ test('BA kubikel: wajibFotoBa_, kubikelSesudahWajib_, masterKonstruksiBa_, slot 
   assert.deepStrictEqual(J(gg.kubikelDariBaris_({ 'Merk Kubikel Incoming Sesudah': 'Z', 'Tahun Kubikel Outgoing Sesudah': 2024 }, ' Sesudah')), ['Z', '', '', '', '', 2024]);
 });
 
-test('v0.80.0: ADMIN_rombakDbGardu: db_Gardu lama disusun ulang menurut nama kolom (10 kolom pengukuran di tengah), isi ikut kolomnya; kolom asing = batal', () => {
+test('v0.80.0: ADMIN_siapkanSheetGardu: db_Gardu lama disusun ulang menurut nama kolom (10 kolom pengukuran di tengah), isi ikut kolomnya; kolom asing = batal', () => {
   const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000', GARDU_SHEET_ID: 'g' });
   const buat = sheetPalsu([]);
   const H = [...gg.DB_GARDU_HEADER_], baru10 = [...gg.YAN_NILAI_GARDU_.map((n) => n.kolom)];
@@ -5530,21 +5532,22 @@ test('v0.80.0: ADMIN_rombakDbGardu: db_Gardu lama disusun ulang menurut nama kol
   lama.splice(lama.indexOf('Persentase Beban (%)') + 1, 0, 'Waktu Beban');
   const isi = (h) => (h === 'revision' ? 3 : 'v:' + h);
   const sheets = { m: {}, g: { db_Gardu: buat('db_Gardu', [[...lama], lama.map(isi), lama.map(isi)]) } };
-  gg.SpreadsheetApp = { openById: (id) => ({ getSheetByName: (n) => sheets[id][n] }) };
+  gg.SpreadsheetApp = { openById: (id) => ({ getSheetByName: (n) => sheets[id][n], insertSheet: (n) => { sheets[id][n] = buat(n, [[]]); return sheets[id][n]; } }) };
   gg.pastikanPemilik_ = () => {};
+  const siapkan = () => JSON.parse(JSON.stringify(gg.ADMIN_siapkanSheetGardu())).db_Gardu;
   assert.strictEqual(kodeError(() => gg.cekStrukturGardu_('GARDU_SHEET_ID', 'db_Gardu')), 'STRUKTUR_BERUBAH');
-  const r = JSON.parse(JSON.stringify(gg.ADMIN_rombakDbGardu()));
-  assert.deepStrictEqual([r.status, r.baris, r.tambah], ['OK', 2, baru10]);
+  const r = siapkan();
+  assert.deepStrictEqual([r.status, r.baris, r.tambah], ['SUSUN_ULANG', 2, baru10]);
   const d = sheets.g.db_Gardu.data;
   assert.deepStrictEqual(d[0], H);
   for (const h of lama) assert.strictEqual(d[1][H.indexOf(h)], isi(h), h);
   assert.deepStrictEqual(baru10.map((h) => d[2][H.indexOf(h)]), new Array(10).fill(''));
   assert.strictEqual(gg.cekStrukturGardu_('GARDU_SHEET_ID', 'db_Gardu').rows.length, 2);
-  assert.strictEqual(gg.ADMIN_rombakDbGardu().status, 'SUDAH');
+  assert.strictEqual(siapkan().status, 'SUDAH');
   // kolom tidak dikenal = tidak ada yang ditulis
   sheets.g.db_Gardu = buat('db_Gardu', [[...lama, 'Kolom Asing'], [...lama.map(isi), 'x']]);
   const sebelum = JSON.stringify(sheets.g.db_Gardu.data);
-  assert.strictEqual(gg.ADMIN_rombakDbGardu().status, 'BATAL');
+  assert.strictEqual(siapkan().status, 'BATAL');
   assert.strictEqual(JSON.stringify(sheets.g.db_Gardu.data), sebelum);
 });
 
@@ -11656,15 +11659,22 @@ test('21 Nov 2026: Pembongkaran Sementara (AKTIF -> TIDAK AKTIF) lalu Pembongkar
   assert.deepStrictEqual([x.rekap(baP)['Alasan Pembongkaran'], x.gardu()['Status Gardu']], ['Koreksi alasan', 'BATAL']);
 });
 
-test('21 Nov 2026: ADMIN_tambahKolomRekapBa: kolom baru ditambah di ujung bila header lama = awalan, selain itu tidak menulis', () => {
+test('21 Nov 2026: ADMIN_siapkanSheetGardu: 3 kolom lokasi sesudah ditambah di Rekap_BA lama, isi tetap; judul bergeser = tidak ditulis', () => {
   const x = siapkanBa();
   x.gg.Session = { getActiveUser: () => ({ getEmail: () => 'x@y.z' }) };
-  const H = x.sheets.g.Rekap_BA.data[0];
+  const buat = sheetPalsu([]), buka = x.gg.SpreadsheetApp.openById;
+  x.gg.SpreadsheetApp = { openById: (id) => Object.assign(buka(id), { insertSheet: (n) => { x.sheets[id][n] = buat(n, [[]]); return x.sheets[id][n]; } }) };
+  const R = x.sheets.g.Rekap_BA.data, H = R[0];
   H.splice(H.length - 3, 3);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.gg.ADMIN_tambahKolomRekapBa())), { ditambah: 3, beda: 0 });
-  assert.deepStrictEqual(H.slice(-3), ['Alamat Sesudah', 'OwnerId Sesudah', 'External Reference Sesudah']);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.gg.ADMIN_tambahKolomRekapBa())), { ditambah: 0, beda: 0 }, 'diulang aman');
+  R[1].length = H.length;
+  const siapkan = () => JSON.parse(JSON.stringify(x.gg.ADMIN_siapkanSheetGardu())).Rekap_BA;
+  const r = siapkan();
+  assert.deepStrictEqual([r.status, r.tambah], ['SUSUN_ULANG', ['Alamat Sesudah', 'OwnerId Sesudah', 'External Reference Sesudah']]);
+  assert.deepStrictEqual(R[0], [...x.gg.REKAP_BA_HEADER_]);
+  assert.strictEqual(R[1][x.HR.indexOf('ID BA')], x.objek(x.HR, R[1])['ID BA'], 'isi ikut kolomnya');
+  assert.strictEqual(siapkan().status, 'SUDAH', 'diulang aman');
   H.splice(H.length - 3, 3); H[1] = 'GESER';
-  assert.strictEqual(x.gg.ADMIN_tambahKolomRekapBa().ditambah, 0);
-  assert.strictEqual(H.length, x.gg.REKAP_BA_HEADER_.length - 3, 'header bergeser tidak ditulis');
+  const sebelum = JSON.stringify(R);
+  assert.strictEqual(siapkan().status, 'BATAL');
+  assert.strictEqual(JSON.stringify(R), sebelum, 'tidak ditulis');
 });

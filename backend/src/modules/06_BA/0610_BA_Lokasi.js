@@ -349,34 +349,3 @@ function barisLokasiSesudahEam_(r) {
     'OwnerID : ' + teksBa_(a.OwnerId), 'External Reference : ' + teksBa_(a['External Reference']), ''];
 }
 
-/**
- * 21 Nov 2026 editor: tambah kolom baru di UJUNG kanan Rekap_BA (Alamat Sesudah, OwnerId Sesudah, External Reference Sesudah).
- * Hanya bila header lama = awalan header baru (tidak ada kolom yang bergeser); selain itu tidak menulis apa pun.
- * Jalankan SEKALI sesudah deploy (staging lalu production), aman diulang.
- */
-function ADMIN_tambahKolomRekapBa() {
-  pastikanPemilik_();
-  return denganLock_(function () {
-    var t = tabel_('GARDU_SHEET_ID', 'Rekap_BA');
-    var ada = (t.header || []).map(function (x) { return String(x === null || x === undefined ? '' : x).trim(); });
-    while (ada.length && !ada[ada.length - 1]) ada.pop();
-    var harap = REKAP_BA_HEADER_;
-    if (ada.length >= harap.length) {
-      var beda = bedaStruktur_(ada, harap);
-      console.log(beda.length ? 'Rekap_BA: STRUKTUR BERBEDA, tidak diubah. ' + beda.slice(0, 5).join(' | ') : 'Rekap_BA: sudah lengkap.');
-      return { ditambah: 0, beda: beda.length };
-    }
-    var awalan = bedaStruktur_(ada, harap.slice(0, ada.length));
-    if (awalan.length) {
-      console.error('Rekap_BA: kolom lama tidak sama urutannya, tidak diubah. ' + awalan.slice(0, 5).join(' | '));
-      return { ditambah: 0, beda: awalan.length };
-    }
-    var baru = harap.slice(ada.length), sh = t.sheet;
-    if (typeof sh.getMaxColumns === 'function' && sh.getMaxColumns() < harap.length) {
-      sh.insertColumnsAfter(sh.getMaxColumns(), harap.length - sh.getMaxColumns());
-    }
-    sh.getRange(1, ada.length + 1, 1, baru.length).setValues([baru]);
-    console.log('Rekap_BA: ditambah ' + baru.length + ' kolom: ' + baru.join(', '));
-    return { ditambah: baru.length, beda: 0 };
-  });
-}
