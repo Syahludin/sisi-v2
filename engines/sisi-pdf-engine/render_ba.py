@@ -417,43 +417,11 @@ def _halaman(pdf, ke, total):
 # =========================================================
 # PENGOPERASIAN TRAFO
 # =========================================================
-def _page1_pengoperasian(pdf, data):
+def _isi_pengoperasian(pdf, data, total):
     x = MARGIN_LEFT
     width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
-    nomor = _safe(data.get("nomorBAFull")) or _safe(data.get("nomorBA")) or "-"
-    nomor = re.sub(r"^\s*No\.?\s*", "", nomor) or "-"   # hindari "No. No. 001 ..."
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "BERITA ACARA PENGOPERASIAN TRAFO", "No. " + nomor)
-
-    y -= 4
-    pdf.setFont(FONT_REG, 9)
-    for line in _wrap(_kalimat_pembuka(data.get("tanggalBA")), FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-    y -= 32
-
-    col = width / 2
-
-    def petugas_row(nama, jabatan):
-        nonlocal y
-        pdf.setFont(FONT_REG, 9)
-        pdf.drawString(x + 18, y, "Nama :")
-        pdf.drawString(x + col, y, "Jabatan :")
-        y -= 16
-        pdf.drawString(x + 30, y, _safe(nama) or "-")
-        pdf.drawString(x + col + 12, y, _safe(jabatan) or "-")
-        y -= 18
-
-    petugas_row(data.get("petugas1"), data.get("jabatan1"))
-    petugas_row(data.get("petugas2"), data.get("jabatan2"))
-    y -= 2
-
-    pengantar = ("Telah melakukan Pengoperasian Trafo " + (_safe(data.get("nomorTrafo")) or "-")
-                 + ", Pada tanggal " + (_tanggal_panjang(data.get("tanggalPekerjaan")) or "-")
-                 + " dengan kondisi sebagai berikut :")
-    for line in _wrap(pengantar, FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-    y -= 26
+    alur = _Alur("BERITA ACARA PENGOPERASIAN TRAFO", data, total)
+    y = _pembuka(pdf, data, alur.judul, "Pengoperasian Trafo", jarak=26)
 
     gap, tab = 18, 20
     col_w = (width - tab - gap) / 2
@@ -498,26 +466,10 @@ def _page1_pengoperasian(pdf, data):
     y_left = _draw_defs(pdf, left_x, head_y, col_w, trafo_pairs, line_h=16,
                         batas_kanan=lambda y_atas: tepi_kertas if y_atas <= y_right + 0.5 else right_x - 6)
     y = min(y_left, y_right) - 14
+    _penutup(pdf, alur, x, y, width, data)
+    return alur
 
-    pdf.setFont(FONT_REG, 9)
-    for line in _wrap("Demikian berita acara ini kami buat, untuk dapat dipergunakan sebagaimana mestinya.",
-                      FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-
-    _draw_signatures(pdf, x, y - 26, width, data)
-    _halaman(pdf, 1, 2)
-    pdf.showPage()
-
-
-def _page2_pengoperasian(pdf, data, foto):
-    x = MARGIN_LEFT
-    width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "Lampiran", "")
-    gap = 16
-    grid_top = y - 6
-    grid_bottom = MARGIN_Y + 20
-    cell_w = (width - gap) / 2
+def _lampiran_pengoperasian(pdf, data, foto, ke, total):
     cells = [
         ("Trafo", _safe(data.get("nomorSeri")), foto.get("NAMEPLATE")),
         ("Konstruksi Trafo", "", foto.get("FULL_GARDU")),
@@ -534,93 +486,54 @@ def _page2_pengoperasian(pdf, data, foto):
             ("Nameplate PHB-TR", _safe(data.get("phbSeri")), foto.get("NAMEPLATE_PHB")),
             ("PHB-TR", "", foto.get("BOX_PHB")),
         ]
-    n_rows = (len(cells) + 1) // 2
-    cell_h = (grid_top - grid_bottom - gap * (n_rows - 1)) / n_rows
-    for i, (title, sub, raw) in enumerate(cells):
-        r, c = divmod(i, 2)
-        _draw_photo_cell(pdf, x + c * (cell_w + gap), grid_top - r * (cell_h + gap), cell_w, cell_h, title, sub, _gambar(raw))
-    _halaman(pdf, 2, 2)
-    pdf.showPage()
-
+    _lampiran(pdf, cells, ke, total)
 
 def build_pengoperasian_trafo(data, foto):
     """data = dict kunci v1 (nomorBA, nomorBAFull, nomorTrafo, ...), foto = {slot: bytes}. -> bytes PDF."""
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H))
-    pdf.setTitle("Berita Acara Pengoperasian Trafo " + (_safe(data.get("nomorTrafo")) or ""))
-    pdf.setAuthor("SiSi ULP " + _pakai_ulp(data))
-    pdf.setCreator("sisi-pdf-engine")
-    _page1_pengoperasian(pdf, data)
-    _page2_pengoperasian(pdf, data, foto)
-    pdf.save()
-    return buffer.getvalue()
-
-
+    return _bangun("Berita Acara Pengoperasian Trafo", data, _isi_pengoperasian,
+                   lambda pdf, ke, total: _lampiran_pengoperasian(pdf, data, foto, ke, total))
 
 # =========================================================
 # PENGGANTIAN TRAFO
 # =========================================================
 def _page2_penggantian(pdf, data, foto, ke=2, total=2):
-    x = MARGIN_LEFT
-    width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "Lampiran", "")
-    gap = 16
-    grid_top = y - 6
-    grid_bottom = MARGIN_Y + 20
-    cell_w = (width - gap) / 2
-    ada_kubikel = any(foto.get(k) for k in SLOT_KUBIKEL + SLOT_KUBIKEL_SESUDAH)
-    ada_tambahan = ada_kubikel or any(foto.get(k) for k in ("FULL_GARDU", "FULL_GARDU_SESUDAH", "NAMEPLATE_PHB_SESUDAH", "BOX_PHB_SESUDAH"))
-    if not ada_tambahan:
-        cell_h = grid_top - grid_bottom
-        _draw_photo_cell(pdf, x, grid_top, cell_w, cell_h,
-                         "Nameplate Trafo Sebelum", _safe(data.get("nomorSeri")), _gambar(foto.get("NAMEPLATE")))
-        _draw_photo_cell(pdf, x + cell_w + gap, grid_top, cell_w, cell_h,
-                         "Nameplate Trafo Sesudah", _safe(data.get("nomorSeriSesudah")), _gambar(foto.get("NAMEPLATE_SESUDAH")))
-    else:
-        ada_konstruksi = any(foto.get(k) for k in ("FULL_GARDU", "FULL_GARDU_SESUDAH"))
-        ada_phb = any(foto.get(k) for k in ("NAMEPLATE_PHB_SESUDAH", "BOX_PHB_SESUDAH"))
-        rows = [
-            (("Nameplate Trafo Sebelum", _safe(data.get("nomorSeri")), foto.get("NAMEPLATE")),
-             ("Nameplate Trafo Sesudah", _safe(data.get("nomorSeriSesudah")), foto.get("NAMEPLATE_SESUDAH"))),
-        ]
-        if ada_konstruksi:
-            rows.append((
-                ("Konstruksi Trafo Sebelum", "", foto.get("FULL_GARDU")),
-                ("Konstruksi Trafo Sesudah", "", foto.get("FULL_GARDU_SESUDAH")),
-            ))
-        if ada_phb:
-            rows.append((
-                ("Nameplate PHB-TR Sesudah", _safe(data.get("phbSeriSesudah")) or _safe(data.get("phbSeri")), foto.get("NAMEPLATE_PHB_SESUDAH")),
-                ("PHB-TR Sesudah", "", foto.get("BOX_PHB_SESUDAH")),
-            ))
-        if any(foto.get(k) for k in SLOT_KUBIKEL[:2] + SLOT_KUBIKEL_SESUDAH[:2]):
-            rows.append((
-                ("Nameplate Kubikel Incoming Sesudah", _safe(data.get("kubikelIncomingSeriSesudah")), foto.get("NAMEPLATE_KUBIKEL_INCOMING_SESUDAH")),
-                ("Nameplate Kubikel Outgoing Sesudah", _safe(data.get("kubikelOutgoingSeriSesudah")), foto.get("NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH")),
-            ))
-        if any(foto.get(k) for k in SLOT_KUBIKEL[2:] + SLOT_KUBIKEL_SESUDAH[2:]):
-            rows.append((
-                ("Kubikel Incoming Sesudah", "", foto.get("FOTO_KUBIKEL_INCOMING_SESUDAH")),
-                ("Kubikel Outgoing Sesudah", "", foto.get("FOTO_KUBIKEL_OUTGOING_SESUDAH")),
-            ))
-        if any(foto.get(k) for k in SLOT_KUBIKEL):   # foto kubikel sebelum (opsional)
-            rows.append((
-                ("Nameplate Kubikel Incoming Sebelum", _safe(data.get("kubikelIncomingSeri")), foto.get("NAMEPLATE_KUBIKEL_INCOMING")),
-                ("Nameplate Kubikel Outgoing Sebelum", _safe(data.get("kubikelOutgoingSeri")), foto.get("NAMEPLATE_KUBIKEL_OUTGOING")),
-            ))
-            rows.append((
-                ("Kubikel Incoming Sebelum", "", foto.get("FOTO_KUBIKEL_INCOMING")),
-                ("Kubikel Outgoing Sebelum", "", foto.get("FOTO_KUBIKEL_OUTGOING")),
-            ))
-        n_rows = len(rows)
-        cell_h = (grid_top - grid_bottom - gap * (n_rows - 1)) / n_rows
-        for idx, (kiri, kanan) in enumerate(rows):
-            cy = grid_top - idx * (cell_h + gap)
-            _draw_photo_cell(pdf, x, cy, cell_w, cell_h, kiri[0], kiri[1], _gambar(kiri[2]))
-            _draw_photo_cell(pdf, x + cell_w + gap, cy, cell_w, cell_h, kanan[0], kanan[1], _gambar(kanan[2]))
-    _halaman(pdf, ke, total)
-    pdf.showPage()
-
+    """Nameplate sebelum | sesudah, lalu pasangan foto tambahan yang terisi (konstruksi, PHB-TR, kubikel)."""
+    ada_konstruksi = any(foto.get(k) for k in ("FULL_GARDU", "FULL_GARDU_SESUDAH"))
+    ada_phb = any(foto.get(k) for k in ("NAMEPLATE_PHB_SESUDAH", "BOX_PHB_SESUDAH"))
+    rows = [
+        (("Nameplate Trafo Sebelum", _safe(data.get("nomorSeri")), foto.get("NAMEPLATE")),
+         ("Nameplate Trafo Sesudah", _safe(data.get("nomorSeriSesudah")), foto.get("NAMEPLATE_SESUDAH"))),
+    ]
+    if ada_konstruksi:
+        rows.append((
+            ("Konstruksi Trafo Sebelum", "", foto.get("FULL_GARDU")),
+            ("Konstruksi Trafo Sesudah", "", foto.get("FULL_GARDU_SESUDAH")),
+        ))
+    if ada_phb:
+        rows.append((
+            ("Nameplate PHB-TR Sesudah", _safe(data.get("phbSeriSesudah")) or _safe(data.get("phbSeri")), foto.get("NAMEPLATE_PHB_SESUDAH")),
+            ("PHB-TR Sesudah", "", foto.get("BOX_PHB_SESUDAH")),
+        ))
+    if any(foto.get(k) for k in SLOT_KUBIKEL[:2] + SLOT_KUBIKEL_SESUDAH[:2]):
+        rows.append((
+            ("Nameplate Kubikel Incoming Sesudah", _safe(data.get("kubikelIncomingSeriSesudah")), foto.get("NAMEPLATE_KUBIKEL_INCOMING_SESUDAH")),
+            ("Nameplate Kubikel Outgoing Sesudah", _safe(data.get("kubikelOutgoingSeriSesudah")), foto.get("NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH")),
+        ))
+    if any(foto.get(k) for k in SLOT_KUBIKEL[2:] + SLOT_KUBIKEL_SESUDAH[2:]):
+        rows.append((
+            ("Kubikel Incoming Sesudah", "", foto.get("FOTO_KUBIKEL_INCOMING_SESUDAH")),
+            ("Kubikel Outgoing Sesudah", "", foto.get("FOTO_KUBIKEL_OUTGOING_SESUDAH")),
+        ))
+    if any(foto.get(k) for k in SLOT_KUBIKEL):   # foto kubikel sebelum (opsional)
+        rows.append((
+            ("Nameplate Kubikel Incoming Sebelum", _safe(data.get("kubikelIncomingSeri")), foto.get("NAMEPLATE_KUBIKEL_INCOMING")),
+            ("Nameplate Kubikel Outgoing Sebelum", _safe(data.get("kubikelOutgoingSeri")), foto.get("NAMEPLATE_KUBIKEL_OUTGOING")),
+        ))
+        rows.append((
+            ("Kubikel Incoming Sebelum", "", foto.get("FOTO_KUBIKEL_INCOMING")),
+            ("Kubikel Outgoing Sebelum", "", foto.get("FOTO_KUBIKEL_OUTGOING")),
+        ))
+    _lampiran(pdf, [sel for pasangan in rows for sel in pasangan], ke, total)
 
 def build_penggantian_trafo(data, foto):
     """21 Nov 2026: tabel URAIAN | SEBELUM | SESUDAH (gardu, penyulang / section / OwnerId, trafo, PHB-TR / kubikel),
@@ -667,8 +580,8 @@ class _Alur:
         pdf.showPage()
 
 
-def _pembuka(pdf, data, judul, pekerjaan):
-    """Kop, kalimat pembuka, petugas, pengantar (sama Pengoperasian Trafo). -> y."""
+def _pembuka(pdf, data, judul, pekerjaan, objek=None, jarak=22):
+    """Kop, kalimat pembuka, petugas, pengantar (sama Pengoperasian Trafo). objek = nomor gardu (bawaan) / nama switching. -> y."""
     x = MARGIN_LEFT
     width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
     y = _draw_kop(pdf, PAGE_H - MARGIN_Y, judul, "No. " + _nomor_ba(data))
@@ -688,13 +601,13 @@ def _pembuka(pdf, data, judul, pekerjaan):
         pdf.drawString(x + col + 12, y, _safe(jabatan) or "-")
         y -= 18
     y -= 2
-    pengantar = ("Telah melakukan " + pekerjaan + " " + (_safe(data.get("nomorTrafo")) or "-")
+    pengantar = ("Telah melakukan " + pekerjaan + " " + (_safe(objek if objek is not None else data.get("nomorTrafo")) or "-")
                  + ", Pada tanggal " + (_tanggal_panjang(data.get("tanggalPekerjaan")) or "-")
                  + " dengan kondisi sebagai berikut :")
     for line in _wrap(pengantar, FONT_REG, 9, width):
         y -= 12
         pdf.drawString(x, y, line)
-    return y - 22
+    return y - jarak
 
 
 def _paragraf_alur(pdf, alur, x, y, width, judul, isi):
@@ -944,25 +857,26 @@ def _isi_bongkar(judul, pekerjaan):
     return gambar
 
 
-def _lampiran(pdf, cells, ke, total):
-    """Halaman lampiran foto grid 2 kolom (sama Pengoperasian): cells = [(judul, sub, bytes)]."""
+def _lampiran(pdf, cells, ke, total, satu_penuh=False):
+    """Halaman lampiran foto grid 2 kolom (sama Pengoperasian): cells = [(judul, sub, bytes)]. satu_penuh = 1 foto selebar halaman."""
     x = MARGIN_LEFT
     width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
     y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "Lampiran", "")
     gap = 16
     grid_top = y - 6
     grid_bottom = MARGIN_Y + 20
-    cell_w = (width - gap) / 2
-    n_rows = max(1, (len(cells) + 1) // 2)
+    cols = 1 if satu_penuh and len(cells) == 1 else 2
+    cell_w = (width - gap * (cols - 1)) / cols
+    n_rows = max(1, (len(cells) + cols - 1) // cols)
     cell_h = (grid_top - grid_bottom - gap * (n_rows - 1)) / n_rows
     for i, (title, sub, raw) in enumerate(cells):
-        r, c = divmod(i, 2)
+        r, c = divmod(i, cols)
         _draw_photo_cell(pdf, x + c * (cell_w + gap), grid_top - r * (cell_h + gap), cell_w, cell_h, title, sub, _gambar(raw))
     _halaman(pdf, ke, total)
     pdf.showPage()
 
 
-def _bangun(judul_dok, data, isi, lampiran):
+def _bangun(judul_dok, data, isi, lampiran, nama=None):
     """isi(pdf, data, total) -> _Alur. Jumlah halaman isi dihitung di kanvas buangan dulu supaya 'Halaman n dari m' benar.
     lampiran(pdf, ke, total) menggambar 1 halaman lampiran (None = tanpa lampiran)."""
     uji = canvas.Canvas(io.BytesIO(), pagesize=(PAGE_W, PAGE_H))
@@ -970,7 +884,7 @@ def _bangun(judul_dok, data, isi, lampiran):
     total = n_isi + (1 if lampiran else 0)
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H))
-    pdf.setTitle(judul_dok + " " + (_safe(data.get("nomorTrafo")) or ""))
+    pdf.setTitle(judul_dok + " " + (_safe(nama if nama is not None else data.get("nomorTrafo")) or ""))
     pdf.setAuthor("SiSi ULP " + _pakai_ulp(data))
     pdf.setCreator("sisi-pdf-engine")
     isi(pdf, data, total)
@@ -1031,130 +945,58 @@ def _paragraf_judul(pdf, x, y, width, judul, isi):
     return y - 8
 
 
-def _page1_pemeriksaan(pdf, data, total, kubikel=False):
-    x = MARGIN_LEFT
-    width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
-    nomor = _safe(data.get("nomorBAFull")) or _safe(data.get("nomorBA")) or "-"
-    nomor = re.sub(r"^\s*No\.?\s*", "", nomor) or "-"
-    nama_jenis = "KUBIKEL" if kubikel else "TRAFO"
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "BERITA ACARA PEMERIKSAAN " + nama_jenis, "No. " + nomor)
+def _isi_pemeriksaan(kubikel):
+    def gambar(pdf, data, total):
+        x = MARGIN_LEFT
+        width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
+        alur = _Alur("BERITA ACARA PEMERIKSAAN " + ("KUBIKEL" if kubikel else "TRAFO"), data, total)
+        y = _pembuka(pdf, data, alur.judul, "Pemeriksaan Kubikel Gardu" if kubikel else "Pemeriksaan Trafo", jarak=26)
 
-    y -= 4
-    pdf.setFont(FONT_REG, 9)
-    for line in _wrap(_kalimat_pembuka(data.get("tanggalBA")), FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-    y -= 32
+        gap, tab = 18, 20
+        col_w = (width - tab - gap) / 2
+        left_x = x + tab
+        right_x = left_x + col_w + gap
+        head_y = y
+        pdf.setFont(FONT_BOLD, 10)
+        pdf.drawString(left_x, head_y, "DATA TRAFO")
+        pdf.drawString(right_x, head_y, "DATA KUBIKEL" if kubikel else "DATA PHB-TR")
+        head_y -= 14
 
-    col = width / 2
-
-    def petugas_row(nama, jabatan):
-        nonlocal y
-        pdf.setFont(FONT_REG, 9)
-        pdf.drawString(x + 18, y, "Nama :")
-        pdf.drawString(x + col, y, "Jabatan :")
-        y -= 16
-        pdf.drawString(x + 30, y, _safe(nama) or "-")
-        pdf.drawString(x + col + 12, y, _safe(jabatan) or "-")
-        y -= 18
-
-    petugas_row(data.get("petugas1"), data.get("jabatan1"))
-    petugas_row(data.get("petugas2"), data.get("jabatan2"))
-    y -= 2
-
-    pengantar = ("Telah melakukan Pemeriksaan " + ("Kubikel Gardu " if kubikel else "Trafo ") + (_safe(data.get("nomorTrafo")) or "-")
-                 + ", Pada tanggal " + (_tanggal_panjang(data.get("tanggalPekerjaan")) or "-")
-                 + " dengan kondisi sebagai berikut :")
-    for line in _wrap(pengantar, FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-    y -= 26
-
-    gap, tab = 18, 20
-    col_w = (width - tab - gap) / 2
-    left_x = x + tab
-    right_x = left_x + col_w + gap
-    head_y = y
-    pdf.setFont(FONT_BOLD, 10)
-    pdf.drawString(left_x, head_y, "DATA TRAFO")
-    pdf.drawString(right_x, head_y, "DATA KUBIKEL" if kubikel else "DATA PHB-TR")
-    head_y -= 14
-
-    trafo_pairs = [
-        ("Nomor Gardu", data.get("nomorTrafo")),
-        ("Kapasitas", _kva(data.get("kapasitas"))),
-        ("Merk", data.get("merk")),
-        ("Nomor Seri", data.get("nomorSeri")),
-        ("Tahun", data.get("tahun")),
-        ("Konstruksi", data.get("konstruksi")),
-        ("Penyulang", data.get("penyulang")),
-        ("Section", data.get("section")),
-        ("Alamat", data.get("alamat")),
-    ]
-    ekor = [("Jumlah Jurusan", data.get("jurusan")), ("Koordinat", data.get("koordinat"))]
-    # kolom kanan digambar dulu (sama Pengoperasian): Alamat boleh selebar kertas hanya di bawah kolom kanan
-    if kubikel:
-        y_right = _draw_kubikel(pdf, right_x, head_y, col_w, data, ekor=ekor)
-    else:
-        y_right = _draw_defs(pdf, right_x, head_y, col_w, [
-            ("Merk PHB-TR", data.get("phbMerk")),
-            ("Nomor Seri PHB-TR", data.get("phbSeri")),
-            ("Tahun PHB-TR", data.get("phbTahun")),
-        ] + ekor, line_h=16)
-    tepi_kertas = PAGE_W - MARGIN_RIGHT
-    y_left = _draw_defs(pdf, left_x, head_y, col_w, trafo_pairs, line_h=16,
-                        batas_kanan=lambda y_atas: tepi_kertas if y_atas <= y_right + 0.5 else right_x - 6)
-    y = min(y_left, y_right) - 20
-
-    if _safe(data.get("kesimpulan")):
-        y = _paragraf_judul(pdf, x, y, width, "KESIMPULAN", _safe(data.get("kesimpulan")))
-    if _safe(data.get("catatan")):
-        y = _paragraf_judul(pdf, x, y, width, "CATATAN", _safe(data.get("catatan")))
-
-    pdf.setFont(FONT_REG, 9)
-    for line in _wrap("Demikian berita acara ini kami buat, untuk dapat dipergunakan sebagaimana mestinya.",
-                      FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-
-    _draw_signatures(pdf, x, y - 26, width, data)
-    _halaman(pdf, 1, total)
-    pdf.showPage()
-
-
-def _page2_pemeriksaan(pdf, sel, total):
-    x = MARGIN_LEFT
-    width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "Lampiran", "")
-    gap = 16
-    cols = 1 if len(sel) == 1 else 2
-    rows = (len(sel) + cols - 1) // cols
-    grid_top = y - 6
-    grid_bottom = MARGIN_Y + 20
-    cell_w = (width - gap * (cols - 1)) / cols
-    cell_h = (grid_top - grid_bottom - gap * (rows - 1)) / rows
-    for i, (judul, raw) in enumerate(sel):
-        r, c = divmod(i, cols)
-        _draw_photo_cell(pdf, x + c * (cell_w + gap), grid_top - r * (cell_h + gap), cell_w, cell_h, judul, "", _gambar(raw))
-    _halaman(pdf, 2, total)
-    pdf.showPage()
-
+        trafo_pairs = [
+            ("Nomor Gardu", data.get("nomorTrafo")),
+            ("Kapasitas", _kva(data.get("kapasitas"))),
+            ("Merk", data.get("merk")),
+            ("Nomor Seri", data.get("nomorSeri")),
+            ("Tahun", data.get("tahun")),
+            ("Konstruksi", data.get("konstruksi")),
+            ("Penyulang", data.get("penyulang")),
+            ("Section", data.get("section")),
+            ("Alamat", data.get("alamat")),
+        ]
+        ekor = [("Jumlah Jurusan", data.get("jurusan")), ("Koordinat", data.get("koordinat"))]
+        # kolom kanan digambar dulu (sama Pengoperasian): Alamat boleh selebar kertas hanya di bawah kolom kanan
+        if kubikel:
+            y_right = _draw_kubikel(pdf, right_x, head_y, col_w, data, ekor=ekor)
+        else:
+            y_right = _draw_defs(pdf, right_x, head_y, col_w, [
+                ("Merk PHB-TR", data.get("phbMerk")),
+                ("Nomor Seri PHB-TR", data.get("phbSeri")),
+                ("Tahun PHB-TR", data.get("phbTahun")),
+            ] + ekor, line_h=16)
+        tepi_kertas = PAGE_W - MARGIN_RIGHT
+        y_left = _draw_defs(pdf, left_x, head_y, col_w, trafo_pairs, line_h=16,
+                            batas_kanan=lambda y_atas: tepi_kertas if y_atas <= y_right + 0.5 else right_x - 6)
+        y = min(y_left, y_right) - 20
+        y = _paragraf_alur(pdf, alur, x, y, width, "KESIMPULAN", data.get("kesimpulan"))
+        y = _paragraf_alur(pdf, alur, x, y, width, "CATATAN", data.get("catatan"))
+        _penutup(pdf, alur, x, y, width, data)
+        return alur
+    return gambar
 
 def build_pemeriksaan_trafo(data, foto):
-    """Nameplate trafo (opsional) + lampiran 1..6; tanpa foto = PDF 1 halaman (sama v1)."""
+    """Nameplate trafo + lampiran 1..6; tanpa foto = PDF 1 halaman (sama v1)."""
     sel = ([("Nameplate Trafo", foto.get("NAMEPLATE"))] if foto.get("NAMEPLATE") else []) + _sel_pemeriksaan(foto)
-    total = 2 if sel else 1
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H))
-    pdf.setTitle("Berita Acara Pemeriksaan Trafo " + (_safe(data.get("nomorTrafo")) or ""))
-    pdf.setAuthor("SiSi ULP " + _pakai_ulp(data))
-    pdf.setCreator("sisi-pdf-engine")
-    _page1_pemeriksaan(pdf, data, total)
-    if sel:
-        _page2_pemeriksaan(pdf, sel, total)
-    pdf.save()
-    return buffer.getvalue()
-
+    return _bangun("Berita Acara Pemeriksaan Trafo", data, _isi_pemeriksaan(False), _lampiran_pemeriksaan(sel))
 
 def build_pemeriksaan_kubikel(data, foto):
     """BA Pemeriksaan Kubikel (gardu Beton): nameplate trafo, nameplate kubikel incoming + outgoing, lalu lampiran 1..6 opsional."""
@@ -1163,18 +1005,12 @@ def build_pemeriksaan_kubikel(data, foto):
         if foto.get(slot):
             sel.append((judul, foto.get(slot)))
     sel += _sel_pemeriksaan(foto)
-    total = 2 if sel else 1
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H))
-    pdf.setTitle("Berita Acara Pemeriksaan Kubikel " + (_safe(data.get("nomorTrafo")) or ""))
-    pdf.setAuthor("SiSi ULP " + _pakai_ulp(data))
-    pdf.setCreator("sisi-pdf-engine")
-    _page1_pemeriksaan(pdf, data, total, kubikel=True)
-    if sel:
-        _page2_pemeriksaan(pdf, sel, total)
-    pdf.save()
-    return buffer.getvalue()
+    return _bangun("Berita Acara Pemeriksaan Kubikel", data, _isi_pemeriksaan(True), _lampiran_pemeriksaan(sel))
 
+
+def _lampiran_pemeriksaan(sel):
+    """sel = [(judul, bytes)]; kosong = tanpa halaman lampiran."""
+    return (lambda pdf, ke, total: _lampiran(pdf, [(j, "", raw) for j, raw in sel], ke, total, satu_penuh=True)) if sel else None
 
 # =========================================================
 # SWITCHING (port v1 _build_page1_switching / _build_page2_switching, satu jalur untuk semua jenis switching)
@@ -1184,45 +1020,13 @@ def _switching_flags(data):
     return ("penggantian" in jl) or ("relokasi" in jl), ("pemeriksaan" in jl) or ("kerusakan" in jl)
 
 
-def _page1_switching(pdf, data):
+def _isi_switching(pdf, data, total):
     x = MARGIN_LEFT
     width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
     jenis = _safe(data.get("jenisPekerjaan")) or "Switching"
     perlu_sesudah, perlu_kerusakan = _switching_flags(data)
-    nomor = _safe(data.get("nomorBAFull")) or _safe(data.get("nomorBA")) or "-"
-    nomor = re.sub(r"^\s*No\.?\s*", "", nomor) or "-"
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "BERITA ACARA " + jenis.upper(), "No. " + nomor)
-
-    y -= 4
-    pdf.setFont(FONT_REG, 9)
-    for line in _wrap(_kalimat_pembuka(data.get("tanggalBA")), FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-    y -= 32
-
-    col = width / 2
-
-    def petugas_row(nama, jabatan):
-        nonlocal y
-        pdf.setFont(FONT_REG, 9)
-        pdf.drawString(x + 18, y, "Nama :")
-        pdf.drawString(x + col, y, "Jabatan :")
-        y -= 16
-        pdf.drawString(x + 30, y, _safe(nama) or "-")
-        pdf.drawString(x + col + 12, y, _safe(jabatan) or "-")
-        y -= 18
-
-    petugas_row(data.get("petugas1"), data.get("jabatan1"))
-    petugas_row(data.get("petugas2"), data.get("jabatan2"))
-    y -= 2
-
-    pengantar = ("Telah melakukan " + jenis + " " + (_safe(data.get("namaSwitching")) or "-")
-                 + ", Pada tanggal " + (_tanggal_panjang(data.get("tanggalPekerjaan")) or "-")
-                 + " dengan kondisi sebagai berikut :")
-    for line in _wrap(pengantar, FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
-    y -= 26
+    alur = _Alur("BERITA ACARA " + jenis.upper(), data, total)
+    y = _pembuka(pdf, data, alur.judul, jenis, objek=data.get("namaSwitching"), jarak=26)
 
     tab = 20
     sebelum = [
@@ -1274,21 +1078,10 @@ def _page1_switching(pdf, data):
         pdf.drawString(left_x, y, "KETERANGAN")
         y = _draw_defs(pdf, left_x, y - 14, width - tab, ket, line_h=16) - 14
 
-    pdf.setFont(FONT_REG, 9)
-    for line in _wrap("Demikian berita acara ini kami buat, untuk dapat dipergunakan sebagaimana mestinya.",
-                      FONT_REG, 9, width):
-        y -= 12
-        pdf.drawString(x, y, line)
+    _penutup(pdf, alur, x, y, width, data)
+    return alur
 
-    _draw_signatures(pdf, x, y - 26, width, data)
-    _halaman(pdf, 1, 2)
-    pdf.showPage()
-
-
-def _page2_switching(pdf, data, foto):
-    x = MARGIN_LEFT
-    width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
-    y = _draw_kop(pdf, PAGE_H - MARGIN_Y, "Lampiran", "")
+def _lampiran_switching(pdf, data, foto, ke, total):
     perlu_sesudah, _ = _switching_flags(data)
     # sama v1: nameplate hanya kalau fotonya ada, konstruksi selalu, SLD kalau ada
     sel = []
@@ -1307,33 +1100,13 @@ def _page2_switching(pdf, data, foto):
         sel.append(("SLD Sebelum", "", foto.get("SLD_SEBELUM")))
     if foto.get("SLD_SESUDAH"):
         sel.append(("SLD Sesudah", "", foto.get("SLD_SESUDAH")))
-    gap = 16
-    rows = max(1, (len(sel) + 1) // 2)
-    grid_top = y - 6
-    grid_bottom = MARGIN_Y + 20
-    cell_w = (width - gap) / 2
-    cell_h = (grid_top - grid_bottom - gap * (rows - 1)) / rows
-    for i, (judul, sub, raw) in enumerate(sel):
-        r, c = divmod(i, 2)
-        _draw_photo_cell(pdf, x + c * (cell_w + gap), grid_top - r * (cell_h + gap), cell_w, cell_h, judul, sub, _gambar(raw))
-    _halaman(pdf, 2, 2)
-    pdf.showPage()
-
+    _lampiran(pdf, sel, ke, total)
 
 def build_switching(data, foto):
     """Semua jenis BA Switching (jenisPekerjaan di data)."""
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H))
-    pdf.setTitle("Berita Acara " + (_safe(data.get("jenisPekerjaan")) or "Switching") + " " + (_safe(data.get("namaSwitching")) or ""))
-    pdf.setAuthor("SiSi ULP " + _pakai_ulp(data))
-    pdf.setCreator("sisi-pdf-engine")
-    _page1_switching(pdf, data)
-    _page2_switching(pdf, data, foto)
-    pdf.save()
-    return buffer.getvalue()
+    return _bangun("Berita Acara " + (_safe(data.get("jenisPekerjaan")) or "Switching"), data, _isi_switching,
+                   lambda pdf, ke, total: _lampiran_switching(pdf, data, foto, ke, total), nama=data.get("namaSwitching"))
 
-
-# jenis (path) -> (builder, slot foto yang diterima)
 JENIS = {
     "pengoperasian-trafo": (build_pengoperasian_trafo, SLOT_PENGOPERASIAN),
     "penggantian-trafo": (build_penggantian_trafo, SLOT_PENGGANTIAN),

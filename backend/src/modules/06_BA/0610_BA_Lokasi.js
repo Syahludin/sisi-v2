@@ -152,21 +152,11 @@ function simpanBaGarduLokasi_(sesi, data, tahunIni, platform) {
     installId: { tipe: 'uuid' }
   }, fieldLokasiBaruBa_(tahunIni, jenis)));
   if (d.kepemilikan === 'Non-PLN (Lisdes)') d.kepemilikan = 'Non-PLN';
-  var hariIni = tglJakarta_(new Date());
-  if (d.tanggalBa > hariIni) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalBa di masa depan');
-  if (d.tanggalPekerjaan > d.tanggalBa) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalPekerjaan sesudah tanggalBa');
-  if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
+  cekTanggalPetugasBa_(d, d.tanggalBa);
 
   var secSes = relokasi ? sectionBa_(d.sectionIdSesudah) : null;
   var pj = pejabatBa_(d.petugas1Id, d.petugas2Id);
-  var folders = folderUploadAdaBa_(d.jenis, d.baId);
-  var foto = {}, fotoMeta = {}, kurangFoto = [], wajibFoto = wajibFotoBa_(d.jenis, {});
-  slotFotoBa_(d.jenis).forEach(function (s) {
-    var f = cariFotoBaDi_(folders, d.baId + '-' + s.slot);
-    if (!f) { if (wajibFoto.indexOf(s.slot) !== -1) kurangFoto.push(s.label); return; }
-    foto[s.kolom] = 'https://drive.google.com/file/d/' + f.getId() + '/view';
-    fotoMeta[s.slot] = { fileId: f.getId() };
-  });
+  var up = fotoUploadBa_(d.jenis, d.baId), foto = up.foto, fotoMeta = up.meta, kurangFoto = up.kurang(wajibFotoBa_(d.jenis, {}));
 
   var tersimpan = null;
   var hasil = denganLock_(function () {
@@ -232,17 +222,11 @@ function ubahBaGarduLokasi_(sesi, data, awal, tahunIni, platform) {
     alasan: { tipe: 'teks', maks: 300 }
   }, fieldLokasiBaruBa_(tahunIni, jenis)));
   if (d.kepemilikan === 'Non-PLN (Lisdes)') d.kepemilikan = 'Non-PLN';
-  if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
-  if (d.tanggalPekerjaan > tglSelBa_(awal['Tanggal BA'])) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalPekerjaan sesudah tanggalBa');
+  cekTanggalPetugasBa_(d, tglSelBa_(awal['Tanggal BA']));
 
   var secSes = relokasi ? sectionBa_(d.sectionIdSesudah) : null;
   var pj = pejabatBa_(d.petugas1Id, d.petugas2Id);
-  var folders = [folderBa_(awal)].concat(folderUploadAdaBa_(jenis, d.baId));
-  var revisi = [];
-  slotFotoBa_(jenis).forEach(function (s) {
-    var f = cariFotoBaDi_(folders, penandaRevisiBa_(d.baId, s.slot));
-    if (f) revisi.push({ s: s, f: f });
-  });
+  var revisi = fotoRevisiBa_(awal, jenis, d.baId);
 
   var diubah = null;
   var hasil = denganLock_(function () {
@@ -263,25 +247,9 @@ function ubahBaGarduLokasi_(sesi, data, awal, tahunIni, platform) {
       'Petugas 2': pj.p2 ? teksBa_(pj.p2.nama) : '', 'Jabatan Petugas 2': pj.p2 ? teksBa_(pj.p2.jabatan) : '',
       pejabat_id_1: String(pj.p1.pejabat_id), pejabat_id_2: pj.p2 ? String(pj.p2.pejabat_id) : ''
     });
-    var beda = Object.keys(u).filter(function (k) {
-      var lama = r[k];
-      if (apakahTanggal_(lama)) lama = tglSelBa_(lama);
-      return String(lama === null || lama === undefined ? '' : lama) !== String(u[k] === null || u[k] === undefined ? '' : u[k]);
-    });
-    var meta = metaFotoBa_(r), buang = [];
-    revisi.forEach(function (x) {
-      if (meta[x.s.slot] && meta[x.s.slot].fileId) buang.push(String(meta[x.s.slot].fileId));
-      meta[x.s.slot] = { fileId: x.f.getId(), revisi: sekarang };
-      u[x.s.kolom] = 'https://drive.google.com/file/d/' + x.f.getId() + '/view';
-      beda.push('foto ' + x.s.label);
-    });
-    if (!beda.length) return Object.assign(jawabBa_(r, 'TIDAK_BERUBAH'), { revision: Number(r.revision) || 0, diubah: [] });
-    if (teksBa_(r.ttd_file_id)) u['Status TTD'] = 'TTD ULANG';
-    Object.assign(u, {
-      foto_meta: JSON.stringify(meta), 'Revisi BA': (Number(r['Revisi BA']) || 0) + 1, 'Status PDF': 'BELUM',
-      'Timestamp Update': sekarang, diubah_oleh: oleh
-    });
-    tulisBlok_(tR, [{ r: r, u: u }], [], { bolehId: ['pejabat_id_1', 'pejabat_id_2', 'section_id', 'section_id_sesudah'] });
+    var ubahan = tulisUbahBa_(tR, r, u, revisi, sekarang, oleh, ['pejabat_id_1', 'pejabat_id_2', 'section_id', 'section_id_sesudah']);
+    if (!ubahan) return Object.assign(jawabBa_(r, 'TIDAK_BERUBAH'), { revision: Number(r.revision) || 0, diubah: [] });
+    var beda = ubahan.beda;
     var peringatan = loc ? loc.peringatan.slice() : [];
     var g = tG.rows.filter(function (x) { return String(x.gardu_id) === teksBa_(r.gardu_id); })[0] || null;
     if (g && String(g.ba_id_terakhir) === d.baId) {
@@ -292,8 +260,7 @@ function ubahBaGarduLokasi_(sesi, data, awal, tahunIni, platform) {
     } else if (g) {
       peringatan.push('Master Gardu ' + teksBa_(g['No Gardu']) + ' tidak diubah: sudah ada BA lebih baru.');
     }
-    revisi.forEach(function (x) { try { x.f.setDescription(PENANDA_FOTO_ + d.baId + '-' + x.s.slot); } catch (eD) { /* penanda tetap REVISI */ } });
-    buang.forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (eB) { /* sudah tidak ada */ } });
+    pasangFotoRevisiBa_(revisi, ubahan.buang, d.baId);
     auditLog_(sesi, 'BA_GARDU_UBAH', teksBa_(r['ID BA']), beda.join(', ') + (d.alasan ? ' | ' + d.alasan : ''), platform, tLog);
     if (revisi.length) diubah = r;
     return Object.assign(jawabBa_(r, 'OK', { peringatan: peringatan }), { revision: Number(r.revision) || 0, revisiBa: u['Revisi BA'], diubah: beda });

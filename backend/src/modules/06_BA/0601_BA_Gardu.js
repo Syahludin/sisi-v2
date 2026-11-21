@@ -98,6 +98,29 @@ function slotFotoBa_(jenis) {
   return baSwitching_(jenis) ? slotFotoSwitching_(jenis) : [];
 }
 
+/** Foto upload BA baru (folder sementara, penanda <baId>-<slot>): { foto: {kolom: url}, meta: {slot: {fileId}}, kurang(wajib) }. */
+function fotoUploadBa_(jenis, baId) {
+  var folders = folderUploadAdaBa_(jenis, baId), o = { foto: {}, meta: {} }, hilang = [];
+  slotFotoBa_(jenis).forEach(function (s) {
+    var f = cariFotoBaDi_(folders, baId + '-' + s.slot);
+    if (!f) { hilang.push(s); return; }
+    o.foto[s.kolom] = 'https://drive.google.com/file/d/' + f.getId() + '/view';
+    o.meta[s.slot] = { fileId: f.getId() };
+  });
+  /** Label foto wajib yang belum ada, urut slot. wajib = daftar slot; kosong = slot yang wajib-nya tidak false. */
+  o.kurang = function (wajib) {
+    return hilang.filter(function (s) { return wajib ? wajib.indexOf(s.slot) !== -1 : s.wajib !== false; }).map(function (s) { return s.label; });
+  };
+  return o;
+}
+
+/** Cek umum isian BA: Tanggal BA tidak di masa depan, Tanggal Pekerjaan tidak sesudah Tanggal BA, Petugas 2 bukan Petugas 1. */
+function cekTanggalPetugasBa_(d, tanggalBa) {
+  if (tanggalBa > tglJakarta_(new Date())) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalBa di masa depan');
+  if (d.tanggalPekerjaan > tanggalBa) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalPekerjaan sesudah tanggalBa');
+  if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
+}
+
 /** Kunci slot foto yang WAJIB untuk satu BA. ctx = { konstruksi, konstruksiSesudah?, phbDiganti?, kubikelDiganti? } (konstruksiSesudah kosong = sama). */
 function wajibFotoBa_(jenis, ctx) {
   var c = ctx || {};
@@ -475,26 +498,13 @@ function simpanBaGarduPenggantian_(sesi, data, tahunIni, platform) {
     installId: { tipe: 'uuid' }
   }, fieldKubikelBa_(tahunIni)));
   if (d.kepemilikan === 'Non-PLN (Lisdes)') d.kepemilikan = 'Non-PLN';
-  var hariIni = tglJakarta_(new Date());
-  if (d.tanggalBa > hariIni) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalBa di masa depan');
-  if (d.tanggalPekerjaan > d.tanggalBa) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalPekerjaan sesudah tanggalBa');
-  if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
+  cekTanggalPetugasBa_(d, d.tanggalBa);
 
   var idSes = d.sectionIdSesudah || d.sectionId;
   var secSes = idSes ? sectionBa_(idSes) : null;
   var pj = pejabatBa_(d.petugas1Id, d.petugas2Id);
-  var folders = folderUploadAdaBa_(d.jenis, d.baId);
   // kewajiban foto bergantung konstruksi sebelum (dari master bila tidak dikirim): dihitung di dalam lock sesudah gardu ditemukan
-  var foto = {}, fotoMeta = {}, hilang = {};
-  slotFotoBa_(d.jenis).forEach(function (s) {
-    var f = cariFotoBaDi_(folders, d.baId + '-' + s.slot);
-    if (!f) {
-      hilang[s.slot] = s.label;
-      return;
-    }
-    foto[s.kolom] = 'https://drive.google.com/file/d/' + f.getId() + '/view';
-    fotoMeta[s.slot] = { fileId: f.getId() };
-  });
+  var up = fotoUploadBa_(d.jenis, d.baId), foto = up.foto, fotoMeta = up.meta;
 
   var tersimpan = null;
   var hasil = denganLock_(function () {
@@ -524,7 +534,7 @@ function simpanBaGarduPenggantian_(sesi, data, tahunIni, platform) {
     var konsSes = d.konstruksiSesudah || konsSeb;
     var ctxKons = { konstruksi: konsSeb, konstruksiSesudah: konsSes, kubikelDiganti: d.kubikelDiganti };
     var kubikelBaru = kubikelSesudahWajib_(ctxKons), phbBaru = konsSeb === 'Beton' && konsSes !== 'Beton';
-    var kurang = wajibFotoBa_(d.jenis, ctxKons).filter(function (k) { return hilang[k]; }).map(function (k) { return hilang[k]; });
+    var kurang = up.kurang(wajibFotoBa_(d.jenis, ctxKons));
     if (kurang.length) throw new SisiError_('FOTO_BELUM_LENGKAP', kurang.join(', '));
     if (kubikelBaru) KUBIKEL_KUNCI_.forEach(function (k) { if (d[k + 'Sesudah'] === undefined || d[k + 'Sesudah'] === '') throw new SisiError_('FIELD_WAJIB', k + 'Sesudah'); });
     if (phbBaru) ['merkPhbSesudah', 'seriPhbSesudah', 'tahunPhbSesudah'].forEach(function (k) { if (d[k] === undefined || d[k] === '') throw new SisiError_('FIELD_WAJIB', k); });
@@ -674,22 +684,11 @@ function simpanBaGarduPemeriksaan_(sesi, data, tahunIni, platform) {
     tanggalBa: { tipe: 'tanggal', wajib: true },
     installId: { tipe: 'uuid' }
   }, kubikel ? fieldPemeriksaanKubikelBa_(tahunIni) : fieldPemeriksaanBa_(tahunIni)));
-  var hariIni = tglJakarta_(new Date());
-  if (d.tanggalBa > hariIni) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalBa di masa depan');
-  if (d.tanggalPekerjaan > d.tanggalBa) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalPekerjaan sesudah tanggalBa');
-  if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
+  cekTanggalPetugasBa_(d, d.tanggalBa);
 
   var sec = d.sectionId ? sectionBa_(d.sectionId) : null;
   var pj = pejabatBa_(d.petugas1Id, d.petugas2Id);
-  var folders = folderUploadAdaBa_(d.jenis, d.baId);
-  // foto wajib: nameplate trafo (Pemeriksaan Trafo) / nameplate kubikel incoming + outgoing (Pemeriksaan Kubikel)
-  var foto = {}, fotoMeta = {}, kurangFoto = [], wajibFoto = wajibFotoBa_(d.jenis, {});
-  slotFotoBa_(d.jenis).forEach(function (s) {
-    var f = cariFotoBaDi_(folders, d.baId + '-' + s.slot);
-    if (!f) { if (wajibFoto.indexOf(s.slot) !== -1) kurangFoto.push(s.label); return; }
-    foto[s.kolom] = 'https://drive.google.com/file/d/' + f.getId() + '/view';
-    fotoMeta[s.slot] = { fileId: f.getId() };
-  });
+  var up = fotoUploadBa_(d.jenis, d.baId), foto = up.foto, fotoMeta = up.meta, kurangFoto = up.kurang(wajibFotoBa_(d.jenis, {}));
 
   var tersimpan = null;
   var hasil = denganLock_(function () {
@@ -773,24 +772,13 @@ function simpanBaGardu_(sesi, data, platform) {
   }, kubikelSebelumBa_(tahunIni)));
   if (BA_JENIS_SIAP_.indexOf(d.jenis) === -1) throw new SisiError_('JENIS_BA_BELUM_TERSEDIA', d.jenis);
   if (d.kepemilikan === 'Non-PLN (Lisdes)') d.kepemilikan = 'Non-PLN';
-  var hariIni = tglJakarta_(new Date());
-  if (d.tanggalBa > hariIni) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalBa di masa depan');
-  if (d.tanggalPekerjaan > d.tanggalBa) throw new SisiError_('TANGGAL_TIDAK_VALID', 'tanggalPekerjaan sesudah tanggalBa');
-  if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
+  cekTanggalPetugasBa_(d, d.tanggalBa);
 
   // di luar lock: master + Drive (tidak berubah oleh BA lain)
   var sec = sectionBa_(d.sectionId);
   var pj = pejabatBa_(d.petugas1Id, d.petugas2Id);
-  var folders = folderUploadAdaBa_(d.jenis, d.baId);
-  var foto = {}, fotoMeta = {}, kurang = [];
-  var wajibFoto = wajibFotoBa_(d.jenis, { konstruksi: d.konstruksi });
   if (d.konstruksi === 'Beton') KUBIKEL_KUNCI_.forEach(function (k) { if (d[k] === undefined || d[k] === '') throw new SisiError_('FIELD_WAJIB', k); });
-  slotFotoBa_(d.jenis).forEach(function (s) {
-    var f = cariFotoBaDi_(folders, d.baId + '-' + s.slot);
-    if (!f) { if (wajibFoto.indexOf(s.slot) !== -1) kurang.push(s.label); return; }
-    foto[s.kolom] = 'https://drive.google.com/file/d/' + f.getId() + '/view';
-    fotoMeta[s.slot] = { fileId: f.getId() };
-  });
+  var up = fotoUploadBa_(d.jenis, d.baId), foto = up.foto, fotoMeta = up.meta, kurang = up.kurang(wajibFotoBa_(d.jenis, { konstruksi: d.konstruksi }));
   var owner = ownerIdGardu_(sec.penyulang, sec.section, sec.section_id);
 
   var tersimpan = null;
