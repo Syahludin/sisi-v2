@@ -333,12 +333,17 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
   const kapasitasSesudah = Number(angkaIsian(isi.kvaSesudah)) || 0;
   const sw = baSwitching(jenis);   // v1.0.49 BA Switching: tanpa gardu / OwnerId, nama switching diketik
   const relokasi = jenis === 'Relokasi Trafo', bongkar = BA_BONGKAR.includes(jenis);
-  /** Penyulang + section SESUDAH (Penggantian / Relokasi): Master Gardu ikut, OwnerId dihitung ulang server bila section berubah. */
-  const lokasiSesudah = <>
-    {pilih('penyulangSesudah', 'Penyulang Sesudah *', penyulang, { kosong: 'Pilih penyulang', onUbah: (v) => ubah({ penyulangSesudah: v, sectionIdSesudah: '' }) })}
-    {pilih('sectionIdSesudah', 'Section Sesudah *', sectionSesudah.map((x) => [x.id, x.section]),
-      { kosong: isi.penyulangSesudah ? 'Pilih section' : 'Pilih penyulang dulu', mati: !isi.penyulangSesudah })}
-  </>;
+  /** Penyulang + section master jaringan. sf 'Sesudah' = lokasi sesudah; label = akhiran label; o.onPenyulang / o.onSection tambahan. */
+  const lokasi = (sf = '', label = '', o = {}) => {
+    const kp = 'penyulang' + sf, ks = 'sectionId' + sf;
+    return <>
+      {pilih(kp, 'Penyulang' + label + ' *', penyulang, { kosong: 'Pilih penyulang', onUbah: (v) => { ubah({ [kp]: v, [ks]: '' }); o.onPenyulang?.(); } })}
+      {pilih(ks, 'Section' + label + ' *', (sf ? sectionSesudah : section).map((x) => [x.id, x.section]),
+        { kosong: isi[kp] ? 'Pilih section' : 'Pilih penyulang dulu', mati: !isi[kp], onUbah: o.onSection })}
+    </>;
+  };
+  // Penggantian / Relokasi: Master Gardu ikut, OwnerId dihitung ulang server bila section berubah
+  const lokasiSesudah = lokasi('Sesudah', ' Sesudah');
   const tawarBatal = operasi && !edit && nomor && (nomor.batal || []).length > 0 && !isi.nomorBatalId && !lewatiBatal;
 
   return (
@@ -384,8 +389,7 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
       </>, 'baf-identitas')}
 
       {operasi && kartu('Data Trafo', 'listrik', <>
-        {pilih('penyulang', 'Penyulang *', penyulang, { kosong: 'Pilih penyulang', onUbah: (v) => { ubah({ penyulang: v, sectionId: '' }); setOwner(null); } })}
-        {pilih('sectionId', 'Section *', section.map((s) => [s.id, s.section]), { kosong: isi.penyulang ? 'Pilih section' : 'Pilih penyulang dulu', mati: !isi.penyulang, onUbah: pilihSection })}
+        {lokasi('', '', { onPenyulang: () => setOwner(null), onSection: pilihSection })}
         <div className="k-medan baf-penuh">
           <span className="k-label">OwnerId / External Reference</span>
           <p className="baf-owner">{sibuk === 'owner' ? 'Mencari...' : owner ? (owner.ownerId || '-') + ' / ' + (owner.externalReference || '-') + (owner.ditemukan ? '' : ' · ' + (owner.pesan || 'tidak ditemukan')) : 'Terisi otomatis saat section dipilih'}</p>
@@ -410,8 +414,7 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
       {sw && kartu(swSesudah(jenis) ? 'Data Switching Sebelum' : 'Data Switching', 'listrik', <>
         {pilih('jenisSwitching', 'Jenis Switching *', JENIS_ALAT_SWITCHING, { kosong: 'Pilih jenis' })}
         {teks('namaSwitching', 'Nama Switching *', { maks: 100, contoh: 'mis. LBS SPBU Bukit' })}
-        {pilih('penyulang', 'Penyulang *', penyulang, { kosong: 'Pilih penyulang', onUbah: (v) => ubah({ penyulang: v, sectionId: '' }) })}
-        {pilih('sectionId', 'Section *', section.map((x) => [x.id, x.section]), { kosong: isi.penyulang ? 'Pilih section' : 'Pilih penyulang dulu', mati: !isi.penyulang })}
+        {lokasi()}
         {teks('merk', 'Merk', { maks: 60 })}
         {teks('tipe', 'Tipe', { maks: 60 })}
         {teks('seri', 'Nomor Seri', { maks: 60 })}
@@ -420,9 +423,7 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
       {sw && swSesudah(jenis) && kartu('Data Switching Sesudah', 'ulang', <>
         {pilih('jenisSwitchingSesudah', 'Jenis Switching Sesudah *', JENIS_ALAT_SWITCHING, { kosong: 'Pilih jenis' })}
         {teks('namaSwitchingSesudah', 'Nama Switching Sesudah *', { maks: 100 })}
-        {pilih('penyulangSesudah', 'Penyulang *', penyulang, { kosong: 'Pilih penyulang', onUbah: (v) => ubah({ penyulangSesudah: v, sectionIdSesudah: '' }) })}
-        {pilih('sectionIdSesudah', 'Section *', sectionSesudah.map((x) => [x.id, x.section]),
-          { kosong: isi.penyulangSesudah ? 'Pilih section' : 'Pilih penyulang dulu', mati: !isi.penyulangSesudah })}
+        {lokasi('Sesudah')}
         {teks('merkSesudah', 'Merk Sesudah', { maks: 60 })}
         {teks('tipeSesudah', 'Tipe Sesudah', { maks: 60 })}
         {teks('seriSesudah', 'Nomor Seri Sesudah', { maks: 60 })}

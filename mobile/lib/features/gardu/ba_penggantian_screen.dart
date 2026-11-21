@@ -1,31 +1,22 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/api_client.dart';
 import '../../core/deps.dart';
-import '../../core/gps.dart';
 import '../../core/kode_error.dart';
 import '../../core/sesi.dart';
 import '../../core/wib.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/foto_slot.dart';
 import '../../widgets/kolom_pilih.dart';
 import '../../widgets/sisi_widgets.dart';
-import '../row/foto_repository.dart';
 import '../row/row_model.dart';
-import '../row/watermark.dart';
-import 'ba_antrean.dart';
+import 'ba_form_bersama.dart';
 import 'ba_bantu.dart';
 import 'ba_kubikel.dart';
 import 'ba_repository.dart';
 import 'gardu_model.dart';
-import '../../widgets/sisi_loader.dart';
 
 /// Pilihan asal trafo standar pada BA Penggantian Trafo. "Lainnya" = ketik sendiri.
 const asalTrafoBa = <String>[
@@ -82,16 +73,6 @@ String? cekKelengkapanPenggantianBa({
   return null;
 }
 
-class _FotoGanti {
-  _FotoGanti(this.path, this.sumber, {this.asli, this.wm, this.server = false});
-  String path;
-  final String sumber;
-  final bool server;
-  final String? asli;
-  DataWatermark? wm;
-  String? shaTerkirim;
-}
-
 /// v0.98.0: Form Berita Acara Penggantian Trafo (format cetak sesuai contoh BA Penggantian Trafo ULP Toboali).
 /// Memilih gardu dari Master Gardu (data trafo & PHB-TR sebelum terisi otomatis dan bisa dikoreksi),
 /// mengisi Data Trafo Sesudah + Asal Trafo + Data PHB-TR Sesudah, serta foto Nameplate Sebelum & Sesudah.
@@ -107,9 +88,7 @@ class BaPenggantianScreen extends StatefulWidget {
 
 class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
   static const _jenis = 'Penggantian Trafo';
-  static const _tanpa = '__TANPA__';
   static const _lainnya = '__LAINNYA__';
-  static const _lihat = '__LIHAT__';
 
   final _form = GlobalKey<FormState>();
   late final String _baId = widget.ubahBaId ?? const Uuid().v4();
@@ -182,7 +161,7 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
   final _kunci = {
     for (final k in ['identitas', 'sebelum', 'sesudah', 'phb', 'foto', 'pemeriksa']) k: GlobalKey(),
   };
-  final Map<String, _FotoGanti> _foto = {};
+  final Map<String, FotoBa> _foto = {};
   List<Map<String, dynamic>> _pejabat = const [];
   String? _petugas1;
   String? _petugas2;
@@ -249,14 +228,7 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
     setState(() => _galatDetail = null);
     try {
       final d = await _repo.detail(widget.sesi, _baId);
-      final dir = await getTemporaryDirectory();
-      final foto = <String, _FotoGanti>{};
-      for (final sl in (d['foto'] as List<dynamic>? ?? const <dynamic>[]).map((e) => '$e')) {
-        final b = await _repo.foto(widget.sesi, _baId, sl);
-        final f = File('${dir.path}/ba_edit_${_baId.substring(0, 8)}_${sl}_${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await f.writeAsBytes(b, flush: true);
-        foto[sl] = _FotoGanti(f.path, 'SERVER', server: true);
-      }
+      final foto = await unduhFotoBa(_repo, widget.sesi, _baId, d['foto'] as List<dynamic>?);
       // lokasi SESUDAH (BA lama tanpa kolom sesudah: server mengirim penyulang / section yang sama)
       final pnyD = '${d['penyulangSesudah'] ?? d['penyulang'] ?? ''}';
       final secIdD = '${d['sectionIdSesudah'] ?? d['sectionId'] ?? ''}';
@@ -346,7 +318,6 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
     }
   }
 
-  List<Map<String, dynamic>> get _pemeriksa => _pejabat.where((p) => p['peran'] == 'PEMERIKSA').toList();
   List<Map<String, dynamic>> get _mengetahui => _pejabat.where((p) => p['peran'] == 'MENGETAHUI').toList();
 
   void _ubah(VoidCallback f) => setState(() {
@@ -426,18 +397,9 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
     });
   }
 
-  Future<void> _pilihTanggal(bool ba) async {
-    final hariIni = DateTime.parse(Wib.tanggal(DateTime.now()));
-    final awal = DateTime.parse(ba ? _tglBa : _tglKerja);
-    final t = await showDatePicker(
-      context: context,
-      initialDate: awal.isAfter(hariIni) ? hariIni : awal,
-      firstDate: DateTime(2020, 1, 1),
-      lastDate: ba ? hariIni : DateTime.parse(_tglBa),
-      helpText: ba ? 'Tanggal BA' : 'Tanggal Pekerjaan',
-    );
-    if (t == null || !mounted) return;
-    final s = DateFormat('yyyy-MM-dd').format(t);
+Future<void> _pilihTanggal(bool ba) async {
+    final s = await pilihTanggalBa(context, ba: ba, tglBa: _tglBa, tglKerja: _tglKerja);
+    if (s == null || !mounted) return;
     _ubah(() {
       if (ba) {
         _tglBa = s;
@@ -448,88 +410,26 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
     });
   }
 
-  Future<void> _ambilFoto(String slot, String label) async {
-    final sumber = await showModalBottomSheet<Object>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.navy900)),
-          ),
-          if (_foto[slot] != null)
-            ListTile(
-              leading: const Icon(Icons.zoom_in_rounded, color: AppColors.brand700),
-              title: const Text('Lihat foto'),
-              subtitle: const Text('Perbesar dan cek watermark'),
-              onTap: () => Navigator.pop(c, _lihat),
-            ),
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Kamera'),
-            subtitle: const Text('Watermark otomatis: No Gardu, bagian foto, tanggal, koordinat'),
-            onTap: () => Navigator.pop(c, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Galeri'),
-            subtitle: const Text('Tanpa watermark'),
-            onTap: () => Navigator.pop(c, ImageSource.gallery),
-          ),
-          if (_foto[slot] != null)
-            ListTile(
-              leading: const Icon(Icons.delete_outline_rounded, color: AppColors.red600),
-              title: const Text('Hapus foto', style: TextStyle(color: AppColors.red600)),
-              onTap: () {
-                Navigator.pop(c);
-                _ubah(() => _foto.remove(slot));
-              },
-            ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
-    if (sumber == null || !mounted) return;
-    if (sumber == _lihat) {
-      final f = _foto[slot];
-      if (f != null) await lihatFoto(context, path: f.path, slot: label, keterangan: '$_noGardu · $label');
-      return;
-    }
-    if (sumber == ImageSource.camera && _noGardu.isEmpty) {
-      tampilPesan(context, 'Pilih gardu dari Master Gardu dulu supaya nomor gardu masuk watermark foto.');
-      return;
-    }
-    if (sumber is! ImageSource) return;
-    final x = await FotoRepository.ambil(sumber);
-    if (x == null || !mounted) return;
-    if (sumber == ImageSource.gallery) {
-      _ubah(() => _foto[slot] = _FotoGanti(x.path, 'GALERI'));
-      return;
-    }
-    final waktu = DateTime.now();
-    setState(() => _wmSlot = slot);
-    var koordinat = Koordinat.cek(_koordinat.text, wajib: true) == null ? _koordinat.text.trim() : '';
-    double? akurasi;
-    if (koordinat.isEmpty) {
-      final p = await Gps.sampelPertama(batas: const Duration(seconds: 8));
-      if (p != null && !p.isMocked) {
-        koordinat = Koordinat.format(p.latitude, p.longitude);
-        akurasi = p.accuracy;
-      }
-    }
-    final wm = watermarkBa(
-        ulp: widget.sesi.ulp, jenisBa: _jenis, noGardu: _noGardu, bagian: label, waktu: waktu, koordinat: koordinat, akurasiM: akurasi);
-    try {
-      final jadi = await pasangWatermarkBa(x.path, wm, '${_baId.substring(0, 8)}_$slot');
-      if (!mounted) return;
-      _ubah(() => _foto[slot] = _FotoGanti(jadi, 'KAMERA', asli: x.path, wm: wm));
-    } catch (_) {
-      if (mounted) tampilPesan(context, 'Watermark gagal dipasang. Coba ambil foto lagi.');
-    } finally {
-      if (mounted) setState(() => _wmSlot = null);
-    }
-  }
+Future<void> _ambilFoto(String slot, String label) => ambilFotoBa(
+        context,
+        slot: slot,
+        label: label,
+        foto: _foto[slot],
+        jenis: _jenis,
+        ulp: widget.sesi.ulp,
+        baId: _baId,
+        nama: _noGardu,
+        belumSiap: _noGardu.isEmpty ? 'Pilih gardu dari Master Gardu dulu supaya nomor gardu masuk watermark foto.' : null,
+        koordinat: _koordinat.text,
+        onUbah: (f) => _ubah(() {
+          if (f == null) {
+            _foto.remove(slot);
+          } else {
+            _foto[slot] = f;
+          }
+        }),
+        onSibuk: (b) => setState(() => _wmSlot = b ? slot : null),
+      );
 
   String? _wajib(String? v) => (v ?? '').trim().isEmpty ? 'Wajib diisi' : null;
 
@@ -636,22 +536,7 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
     };
   }
 
-  Map<String, dynamic> _isiUbah() {
-    final semua = _isi();
-    const tidak = {'baId', 'jenis', 'garduId', 'tanggalBa'};
-    return {
-      'baId': _baId,
-      'revision': (_detail?['revision'] as num?)?.toInt() ?? 0,
-      for (final e in semua.entries)
-        if (!tidak.contains(e.key)) e.key: e.value,
-    };
-  }
-
-  Map<String, dynamic>? _wmJson(_FotoGanti f) {
-    final w = f.wm;
-    if (w == null) return null;
-    return {'ulp': w.ulp, 'bagian': w.slot, 'waktu': w.waktu.toIso8601String(), 'koordinat': w.koordinat, 'akurasiM': w.akurasiM, 'noGardu': w.kodeEksekusi};
-  }
+Map<String, dynamic> _isiUbah() => isiUbahBa(_isi(), _baId, _detail, const {'baId', 'jenis', 'garduId', 'tanggalBa'});
 
   Future<void> _simpan() async {
     if (_kirim) return;
@@ -663,72 +548,25 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
       _gulirKe(salah?.kartu ?? (_garduId == null ? 'identitas' : _fotoAtur.wajib.any((w) => _foto[w] == null) ? 'foto' : 'pemeriksa'));
       return;
     }
-    if (_mengetahui.length != 1) {
-      tampilPesan(context, 'Pejabat MENGETAHUI aktif harus tepat satu di db_Pejabat_BA. Hubungi pemilik sistem.');
-      return;
-    }
-    if (AntreanBa.i.adaUntuk(_baId)) {
-      tampilPesan(context, 'BA ini masih diproses di latar belakang. Tunggu selesai di Daftar BA.');
-      return;
-    }
-    final foto = [
-      for (final sl in _fotoAtur.slot)
-        if (_foto[sl.$1] != null && !(_edit && _foto[sl.$1]!.server))
-          FotoTugasBa(
-            slot: sl.$1,
-            label: sl.$2,
-            path: _foto[sl.$1]!.path,
-            sumber: _foto[sl.$1]!.sumber,
-            asli: _foto[sl.$1]!.asli,
-            wm: _wmJson(_foto[sl.$1]!),
-            shaTerkirim: _foto[sl.$1]!.shaTerkirim,
-          ),
-    ];
-    if (_edit && foto.isEmpty && !_kotor) {
-      tampilPesan(context, 'Belum ada yang diubah.');
-      return;
-    }
-    setState(() => _kirim = true);
-    try {
-      final tugas = TugasBa(
-        baId: _baId,
-        userId: widget.sesi.userId,
-        mode: _edit ? 'UBAH' : 'BARU',
-        jenis: _jenis,
-        judul: '$_noGardu · $_jenis',
-        isi: _edit ? _isiUbah() : _isi(),
-        foto: foto,
-      );
-      await AntreanBa.i.tambah(widget.deps, widget.sesi, tugas);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _kirim = false);
-        tampilPesan(context, 'BA gagal masuk antrean (penyimpanan HP). Coba lagi.');
-      }
-      return;
-    }
-    if (!mounted) return;
-    _kotor = false;
-    tampilPesan(context,
-        _edit ? 'Perubahan BA dikirim di latar belakang, PDF dibuat ulang otomatis.' : 'BA dikirim di latar belakang: foto, simpan, lalu PDF. Pantau di Daftar BA.');
-    Navigator.pop(context, true);
+    await kirimFormBa(
+      context,
+      deps: widget.deps,
+      sesi: widget.sesi,
+      baId: _baId,
+      jenis: _jenis,
+      judul: '$_noGardu · $_jenis',
+      edit: _edit,
+      kotor: _kotor,
+      jumlahMengetahui: _mengetahui.length,
+      slot: _fotoAtur.slot,
+      foto: _foto,
+      isi: () => _edit ? _isiUbah() : _isi(),
+      onKirim: (v) => setState(() => _kirim = v),
+      onTerkirim: () => _kotor = false,
+    );
   }
 
-  Future<bool> _bolehKeluar() async {
-    if (!_kotor) return true;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Buang isian BA?'),
-        content: const Text('Isian dan foto yang belum disimpan akan hilang.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Lanjut isi')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Buang')),
-        ],
-      ),
-    );
-    return ok == true;
-  }
+Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context);
 
   @override
   Widget build(BuildContext context) {
@@ -834,9 +672,9 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
         ),
       const SizedBox(height: 12),
       Row(children: [
-        Expanded(child: _KolomTanggal(label: 'Tanggal BA', nilai: _tglBa, onTap: _edit ? null : () => _pilihTanggal(true))),
+        Expanded(child: KolomTanggalBa(label: 'Tanggal BA', nilai: _tglBa, onTap: _edit ? null : () => _pilihTanggal(true))),
         const SizedBox(width: 10),
-        Expanded(child: _KolomTanggal(label: 'Tanggal Pekerjaan', nilai: _tglKerja, onTap: () => _pilihTanggal(false))),
+        Expanded(child: KolomTanggalBa(label: 'Tanggal Pekerjaan', nilai: _tglKerja, onTap: () => _pilihTanggal(false))),
       ]),
     ]);
   }
@@ -1019,7 +857,7 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
           onUbah: () => _kotor = true,
           fotoArah: (arah) => [
             for (final s in slotKubikelArah(_fotoAtur.slot, arah, sesudah: true))
-              _KotakFotoGanti(
+              KotakFotoBa(
                 label: s.$2,
                 wajib: _fotoAtur.wajib.contains(s.$1),
                 foto: _foto[s.$1],
@@ -1199,7 +1037,7 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
   /// Foto yang tampil di kartu data ([kartuFotoBa]): nameplate trafo, PHB-TR sesudah.
   List<Widget> _fotoDi(String kartu) => gridFotoBa([
         for (final s in fotoKartuBa(_fotoAtur.slot, kartu))
-          _KotakFotoGanti(
+          KotakFotoBa(
             label: s.$2,
             wajib: _fotoAtur.wajib.contains(s.$1),
             foto: _foto[s.$1],
@@ -1235,7 +1073,7 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
             childAspectRatio: 1.05,
             children: [
               for (final s in daftarSlot)
-                _KotakFotoGanti(
+                KotakFotoBa(
                   label: s.$2,
                   wajib: wajibSlot.contains(s.$1),
                   foto: _foto[s.$1],
@@ -1247,167 +1085,23 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
         ]);
   }
 
-  Widget _kartuPemeriksa() {
-    final tahu = _mengetahui;
-    if (_pejabat.isEmpty) {
-      return SectionCard(judul: 'Pemeriksa', ikon: Icons.groups_outlined, children: [
-        const Text('Daftar pejabat BA belum ada di HP. Download Master Gardu di Pengaturan (perlu internet).',
-            style: TextStyle(fontSize: 12, color: AppColors.accent700, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () async {
-            try {
-              await widget.deps.gardu.segarkan(widget.sesi);
-              await _muatMaster();
-            } catch (e) {
-              if (mounted) tampilPesan(context, _pesanGagal(e));
-            }
-          },
-          icon: const Icon(Icons.download_rounded),
-          label: const Text('Download sekarang'),
-        ),
-      ]);
-    }
-    return SectionCard(judul: 'Pemeriksa', ikon: Icons.groups_outlined, children: [
-      KolomPilih(
-        label: 'Petugas 1 *',
-        judulSheet: 'Petugas 1',
-        pilihan: [for (final p in _pemeriksa) PilihanItem('${p['id']}', '${p['nama']} · ${p['jabatan']}')],
-        nilaiAwal: _petugas1,
-        validator: (v) => v == null ? 'Wajib dipilih' : null,
-        onChanged: (v) => _ubah(() {
+Widget _kartuPemeriksa() => KartuPemeriksaBa(
+        pejabat: _pejabat,
+        petugas1: _petugas1,
+        petugas2: _petugas2,
+        onPetugas1: (v) => _ubah(() {
           _petugas1 = v;
           if (_petugas2 == v) _petugas2 = null;
         }),
-      ),
-      const SizedBox(height: 12),
-      KolomPilih(
-        key: ValueKey('p2-$_petugas1-$_petugas2'),
-        label: 'Petugas 2',
-        judulSheet: 'Petugas 2 (opsional)',
-        pilihan: [
-          const PilihanItem(_tanpa, 'Tidak ada'),
-          for (final p in _pemeriksa.where((p) => '${p['id']}' != _petugas1)) PilihanItem('${p['id']}', '${p['nama']} · ${p['jabatan']}'),
-        ],
-        nilaiAwal: _petugas2,
-        onChanged: (v) => _ubah(() => _petugas2 = v == _tanpa ? null : v),
-      ),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: AppColors.neutral50, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.neutral200)),
-        child: tahu.length == 1
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const SizedBox(width: 100, child: Text('Mengetahui', style: TextStyle(fontSize: 12, color: AppColors.neutral500))),
-                Expanded(
-                    child: Text('${tahu.first['nama']} · ${tahu.first['jabatan']}',
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.navy900))),
-              ])
-            : const Text('Pejabat MENGETAHUI aktif harus tepat satu di db_Pejabat_BA.',
-                style: TextStyle(fontSize: 12, color: AppColors.red700, fontWeight: FontWeight.w600)),
-      ),
-    ]);
-  }
-}
-
-class _KolomTanggal extends StatelessWidget {
-  const _KolomTanggal({required this.label, required this.nilai, required this.onTap});
-  final String label;
-  final String nilai;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: InputDecorator(
-          decoration: sisiInput(label,
-              suffix: Icon(onTap == null ? Icons.lock_outline_rounded : Icons.calendar_month_rounded, color: AppColors.neutral500)),
-          child: Text(DateFormat('d MMM yyyy', 'id_ID').format(DateTime.parse(nilai)),
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.navy900)),
-        ),
+        onPetugas2: (v) => _ubah(() => _petugas2 = v),
+        onUnduh: () async {
+          try {
+            await widget.deps.gardu.segarkan(widget.sesi);
+            await _muatMaster();
+          } catch (e) {
+            if (mounted) tampilPesan(context, _pesanGagal(e));
+          }
+        },
       );
 }
 
-class _KotakFotoGanti extends StatelessWidget {
-  const _KotakFotoGanti({required this.label, required this.wajib, required this.foto, required this.onTap, this.sibuk = false});
-  final String label;
-  final bool wajib;
-  final _FotoGanti? foto;
-  final VoidCallback? onTap;
-  final bool sibuk;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = foto;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: f == null ? AppColors.neutral300 : AppColors.success600, width: f == null ? 1 : 2),
-      ),
-      child: Material(
-        color: f == null ? AppColors.neutral50 : Colors.black,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(fit: StackFit.expand, children: [
-            if (f != null) Image.file(File(f.path), key: ValueKey(f.path), fit: BoxFit.cover, cacheWidth: 400),
-            if (f == null)
-              Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: const BoxDecoration(color: AppColors.brand100, shape: BoxShape.circle),
-                  child: const Icon(Icons.add_a_photo_outlined, size: 24, color: AppColors.brand700),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(wajib ? '$label *' : label,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.navy900)),
-                ),
-                Text(wajib ? 'Ketuk untuk ambil' : 'Opsional', style: const TextStyle(fontSize: 10.5, color: AppColors.neutral500)),
-              ]),
-            if (f != null) ...[
-              Positioned(
-                top: 6,
-                right: 6,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(color: AppColors.success600, shape: BoxShape.circle),
-                  child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  color: Colors.black54,
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-                    ),
-                    const Icon(Icons.edit_rounded, size: 13, color: Colors.white70),
-                  ]),
-                ),
-              ),
-            ],
-            if (sibuk)
-              const ColoredBox(
-                color: Color(0xB3FFFFFF),
-                child: Center(child: SisiLoader(ukuran: 26)),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
