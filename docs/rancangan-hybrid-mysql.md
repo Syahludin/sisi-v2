@@ -1,6 +1,6 @@
 # Rancangan: salinan baca MySQL (Hostinger) untuk website admin
 
-Status: **disetujui 27 Okt 2026, dibangun di staging**. Modul pertama: **History Gangguan**. Kode: `backend/src/modules/93_Mysql.js`,
+Status: **disetujui 27 Okt 2026, dibangun di staging**. Modul pertama: **History Gangguan**. Kode: `backend/src/modules/02_Sistem/0205_Mysql.js`,
 `hosting/sisi-api/`, `web/src/apiBaca.js`; uji integrasi `tests/php-api.test.js` (butuh `PHP_BIN`).
 
 ## 1. Tujuan dan batas
@@ -31,7 +31,7 @@ website admin ──baca──> /sisi-api/gangguan.php  (tiket web bertanda HMAC
 
 ## 4. Tabel MySQL (modul History Gangguan)
 
-Kolom = header tab `ggn_*` yang sudah ada (63_Gangguan.js `GGN_TAB_`), jadi tidak ada pemetaan baru.
+Kolom = header tab `ggn_*` yang sudah ada (0804_Gangguan.js `GGN_TAB_`), jadi tidak ada pemetaan baru.
 
 ```sql
 CREATE TABLE ggn_penyulang (
@@ -52,7 +52,7 @@ CREATE TABLE sinkron_info (modul VARCHAR(40) PRIMARY KEY, sidik VARCHAR(32), jum
 - Di `sinkronGgn_` (pemicu harian 18.00 + tombol "Perbarui dari sumber"), sesudah tab `ggn_X` ditulis karena **sidik berubah**:
   kirim seluruh baris jenis itu ke `sinkron.php` (ganti penuh per jenis dalam satu transaksi: `DELETE` + `INSERT` batch).
   Data ~ ribuan baris per jenis, payload perkiraan 1–3 MB (batas UrlFetch 50 MB).
-- Permintaan bertanda seperti mesin PDF (`41_BA_Pdf.js`): header `X-SiSi-Waktu` + `X-SiSi-Tanda` = HMAC-SHA256(rahasia,
+- Permintaan bertanda seperti mesin PDF (`0602_BA_Pdf.js`): header `X-SiSi-Waktu` + `X-SiSi-Tanda` = HMAC-SHA256(rahasia,
   `waktu.sha256(body)`), selisih jam maks 5 menit, body JSON ASCII.
 - Idempoten: `sinkron_info.sidik` sama = jawab "sudah", tidak menulis.
 - Gagal kirim tidak menggagalkan sinkron Sheet (dicatat di log, info sinkron menandai `mysql: GAGAL`). Sinkron berikutnya
@@ -126,7 +126,7 @@ Tidak ada tabel baru (tabel `jawaban` + `jawaban_hapus` yang sama, dibuat otomat
 - Sengaja TIDAK: `getLaporanUp3` / `getLaporanUiw` (jawaban memuat `bisaUbah` per peran, sedangkan kunci jawaban tidak memuat pengguna),
   `getLaporanGangguan` (menyinkron sumber saat dibaca), foto / PDF, `getAbsensi` (per pengabsen), semua endpoint tulis.
 - Aturan keamanan: menu tiket di `AKSI_JAWABAN` (PHP) SAMA dengan menu router; dijaga tes `review 8 Nov 2026 MySQL`.
-- Kode: `backend/src/modules/94_Mysql_Jawaban.js` (`MYSQL_JAWABAN_`, `MYSQL_HAPUS_MENU_`, `grupHapusBaca_`), `hosting/sisi-api/jawaban.php`
+- Kode: `backend/src/modules/02_Sistem/0206_Mysql_Jawaban.js` (`MYSQL_JAWABAN_`, `MYSQL_HAPUS_MENU_`, `grupHapusBaca_`), `hosting/sisi-api/jawaban.php`
   (`AKSI_JAWABAN`, `UMUR_GRUP`), `web/src/apiBaca.js` (`AKSI_BACA`). `ADMIN_bersihkanCache` membuang semua grup.
 - Rilis: push backend + unggah `hosting/sisi-api/jawaban.php` (+ zip web) per lingkungan. Rollback = kosongkan `apiBacaUrl`, atau hapus aksi dari `AKSI_JAWABAN`.
 - Belum terbukti di Hostinger / Apps Script nyata; tes integrasi PHP (`PHP_BIN`) tidak dijalankan dari sesi ini.

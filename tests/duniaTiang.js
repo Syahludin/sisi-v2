@@ -1,6 +1,6 @@
 const assert = require('node:assert');
 const { buatKonteks } = require('./harness');
-const { sheetPalsu, kodeError, j } = require('./gudangUji');
+const { sheetPalsu, kodeError, j, barisJaringan } = require('./gudangUji');
 
 const PROPS = { ENV: 'staging', MASTER_SHEET_ID: 'm', AUTH_SHEET_ID: 'a', KODE_ULP: '16130', ADMIN_EMAIL: 'x@y.z', TIANG_SHEET_ID: 't', MASTER_ITB_SHEET_ID: 'i', TIANG_FOTO_FOLDER_ID: 'f' };
 const KONS = '11111111-1111-4111-8111-111111111111';
@@ -14,8 +14,8 @@ function dunia() {
   const sk = g.skemaHeader_();
   const sheets = {
     m: {
-      db_Jaringan: buat('db_Jaringan', [sk.MASTER_SHEET_ID.db_Jaringan.slice(), ['s1', 'TOBOALI 1', 'PMT TOBOALI 1', '', 10, true, 1, '', ''],
-        ['s2', 'TOBOALI 1', 'LBS AIR BARA', 's1', 20, true, 1, '', ''], ['s3', 'PAYUNG', 'PMT PAYUNG', '', 10, true, 1, '', '']]),
+      db_Jaringan: buat('db_Jaringan', barisJaringan(sk.MASTER_SHEET_ID.db_Jaringan, [['s1', 'TOBOALI 1', 'PMT TOBOALI 1', '', 10, true, 1, '', ''],
+        ['s2', 'TOBOALI 1', 'LBS AIR BARA', 's1', 20, true, 1, '', ''], ['s3', 'PAYUNG', 'PMT PAYUNG', '', 10, true, 1, '', '']])),
     },
     a: { log_Audit: buat('log_Audit', [['waktu', 'user_id', 'username', 'role', 'aksi', 'target', 'detail', 'platform', 'device_id']]) },
     t: {},

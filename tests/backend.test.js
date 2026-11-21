@@ -1054,7 +1054,7 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
   const menuAdminWo = { getWoAdmin: 'OPS_PENERUSAN_WO', getFotoWoAdmin: 'OPS_PENERUSAN_WO', teruskanWo: 'OPS_PENERUSAN_WO',
                         tarikWo: 'OPS_PINDAH_TIM_TO', getWoPindah: 'OPS_PINDAH_TIM_TO', getFotoWoPindah: 'OPS_PINDAH_TIM_TO', pindahWo: 'OPS_PINDAH_TIM_TO' };
   for (const k of Object.keys(menuAdminWo)) {
-    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
+    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data(, tanpaBatas)?\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
     assert.strictEqual(ep[k].menu, menuAdminWo[k], k);
   }
   for (const k of epWo.filter((k) => !menuAdminWo[k])) {
@@ -1066,13 +1066,13 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
   const epGanda = Object.keys(ep).filter((k) => /WoGanda_$/.test(ep[k].fn.name)).sort();
   assert.deepStrictEqual(epGanda, ['getFotoWoGanda', 'getWoGanda', 'putuskanWoGanda']);
   for (const k of epGanda) {
-    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
+    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data(, tanpaBatas)?\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
     assert.strictEqual(ep[k].menu, 'OPS_WO_GANDA', k);
   }
   assert.deepStrictEqual(epGanda.filter((k) => ep[k].tulis), ['putuskanWoGanda']);
   // v1.0.50: peta Temuan Inspeksi = admin paling awal, menu OPS_PETA_TEMUAN, baca saja
   for (const k of ['getPetaTemuan', 'getFotoPetaTemuan', 'getRekapJenisTemuan']) {
-    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
+    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data(, tanpaBatas)?\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
     assert.deepStrictEqual([ep[k].menu, !!ep[k].tulis], ['OPS_PETA_TEMUAN', false], k);
   }
   const tulisInsJar = Object.keys(ep).filter((k) => /InsJar|TemuanInspeksi|C4A/.test(ep[k].fn.name) && ep[k].tulis).sort();
@@ -2515,7 +2515,7 @@ test('v0.62.4: versi app di Pengaturan = pubspec; tidak ada string >= 40 karakte
   // v0.81.0: versi backend = versi app (notifikasi update membandingkan keduanya)
   // v1.0.56: backend boleh tertinggal dari app (rilis khusus app); app tidak boleh tertinggal dari backend
   const gb = buatKonteks(PROPS);
-  assert.ok(gb.bandingVersi_(gb.VERSI_BACKEND_, pub) <= 0, 'VERSI_BACKEND_ (09_Versi.js) tidak boleh lebih baru dari pubspec');
+  assert.ok(gb.bandingVersi_(gb.VERSI_BACKEND_, pub) <= 0, 'VERSI_BACKEND_ (0110_Versi.js) tidak boleh lebih baru dari pubspec');
   const panjang = [];
   const jalan = (d) => {
     for (const f of fs.readdirSync(d)) {
@@ -3970,8 +3970,8 @@ test('v0.66.2: matriks guard: tiap endpoint bersesi hanya lolos untuk akun + pla
 });
 
 // ---------- v0.67.0: sheet Gardu + BA (struktur dikunci) dan Ganti Password ----------
-test('v0.67.0: header Rekap_BA 112 / db_Gardu 228 (v1.0.23 blok LWBP + cover, v1.0.35 + 137 kolom HI + 2 sinkron) / db_Pejabat_BA 9, unik, masuk skema; kategori beban v1; beda struktur', () => {
-  assert.deepStrictEqual([g.REKAP_BA_HEADER_.length, g.DB_GARDU_HEADER_DASAR_.length, g.DB_GARDU_HEADER_.length, g.DB_PEJABAT_BA_HEADER_.length], [112, 89, 228, 9]);
+test('v0.67.0: header Rekap_BA 137 / db_Gardu 234 (v1.0.23 blok LWBP + cover, v1.0.35 + 137 kolom HI + 2 sinkron) / db_Pejabat_BA 9, unik, masuk skema; kategori beban v1; beda struktur', () => {
+  assert.deepStrictEqual([g.REKAP_BA_HEADER_.length, g.DB_GARDU_HEADER_DASAR_.length, g.DB_GARDU_HEADER_.length, g.DB_PEJABAT_BA_HEADER_.length], [137, 95, 234, 9]);
   // v1.0.35: kolom HI + sinkron disisip sebelum 'Diubah Oleh', struktur dasar tetap urut; katalog 182 isian semua punya kolom
   const H = [...g.DB_GARDU_HEADER_], iHi = H.indexOf('Lokasi Kelas Gardu');
   assert.deepStrictEqual([H[iHi - 1], H[H.indexOf('Diubah Oleh') - 1], g.HI_GARDU_KOLOM_BARU_.length], ['Jumperan Bawah', 'Hasil Sinkron Sheet Lama', 137]);
@@ -4469,6 +4469,29 @@ test('v0.70.0: simpanBaGardu Pengoperasian Trafo: foto wajib, nomor dari server,
   assert.deepStrictEqual([r3.noGardu, r3.idBa], ['TB0423', `BA-GRD-TBL-${x.y}${x.m}-011`]);
 });
 
+test('BA kubikel: simpanBaGardu Pengoperasian Trafo konstruksi Beton: 4 foto kubikel + 6 isian wajib, PHB-TR kosong, kolom kubikel di Rekap_BA dan db_Gardu', () => {
+  const x = siapkanBa();
+  const baId = U();
+  const kub = { merkKubikelIncoming: 'ABB', seriKubikelIncoming: 'KI-1', tahunKubikelIncoming: 2024, merkKubikelOutgoing: 'Schneider', seriKubikelOutgoing: 'KO-1', tahunKubikelOutgoing: 2025 };
+  const beton = (tambah = {}) => x.isi(baId, { konstruksi: 'Beton', ...kub, ...tambah });
+  const fotoKub = (slot) => x.foto(baId, slot);
+  ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'FOTO_KUBIKEL_INCOMING'].forEach(fotoKub);
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, beton())), 'FOTO_BELUM_LENGKAP', 'FOTO_KUBIKEL_OUTGOING belum ada');
+  fotoKub('FOTO_KUBIKEL_OUTGOING');
+  const { seriKubikelOutgoing, ...tanpaSeri } = kub;
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, x.isi(baId, { konstruksi: 'Beton', ...tanpaSeri }))), 'FIELD_WAJIB');
+  const r = JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, beton())));
+  assert.strictEqual(r.status, 'OK');
+  const rek = x.objek(x.HR, x.sheets.g.Rekap_BA.data.at(-1)), gar = x.objek(x.HG, x.sheets.g.db_Gardu.data.find((b) => b[x.HG.indexOf('No Gardu')] === r.noGardu));
+  for (const o of [rek, gar]) {
+    assert.deepStrictEqual([o.Konstruksi, o['Merk PHB-TR'], o['Nomor Seri PHB-TR'], o['Tahun PHB-TR']], ['Beton', '', '', '']);
+    assert.deepStrictEqual([o['Merk Kubikel Incoming'], o['Nomor Seri Kubikel Incoming'], o['Tahun Kubikel Incoming'], o['Merk Kubikel Outgoing'], o['Nomor Seri Kubikel Outgoing'], o['Tahun Kubikel Outgoing']],
+      ['ABB', 'KI-1', 2024, 'Schneider', 'KO-1', 2025]);
+  }
+  assert.ok(String(rek['Foto Kubikel Outgoing']).includes('drive.google.com') && String(rek['Foto Nameplate Kubikel Incoming']).includes('drive.google.com'));
+  assert.strictEqual(rek['Foto Nameplate PHB-TR'], '', 'foto PHB-TR tidak dipakai Beton');
+});
+
 test('v0.70.0: simpanBaGardu pakai ulang nomor BATAL (baris & gardu_id sama), validasi isian, perbaikan kiriman setengah jadi', () => {
   const x = siapkanBa();
   const id1 = U(); x.semuaFoto(id1);
@@ -4488,7 +4511,8 @@ test('v0.70.0: simpanBaGardu pakai ulang nomor BATAL (baris & gardu_id sama), va
   assert.strictEqual(salah({ petugas1Id: x.pj.tahu }), 'PEJABAT_TIDAK_VALID', 'MENGETAHUI bukan pemeriksa');
   assert.strictEqual(salah({ petugas1Id: x.pj.mati }), 'PEJABAT_TIDAK_VALID', 'nonaktif');
   assert.strictEqual(salah({ petugas2Id: x.pj.a }), 'PEJABAT_TIDAK_VALID', 'petugas 2 = petugas 1');
-  assert.strictEqual(salah({ jenis: 'Pembongkaran Trafo' }), 'JENIS_BA_BELUM_TERSEDIA');
+  // 21 Nov 2026: Pembongkaran Trafo punya form sendiri (gardu dari Master Gardu): isian Pengoperasian ditolak
+  assert.strictEqual(salah({ jenis: 'Pembongkaran Trafo' }), 'FIELD_TIDAK_DIKENAL');
   assert.strictEqual(salah({ konstruksi: 'Menara' }), 'PILIHAN_TIDAK_VALID');
   assert.strictEqual(salah({ koordinat: '-6.2, 106.8' }), 'KOORDINAT_DI_LUAR_AREA');
   assert.strictEqual(salah({ jurusan: 0 }), 'DI_LUAR_RENTANG');
@@ -4645,7 +4669,7 @@ test('v0.71.0: buatPdfBaGardu: sedang dibuat ditolak, BA batal / tidak ada / jen
   assert.strictEqual(kodeError(() => x.gg.buatPdfBaGardu_({ ...x.admin, role: 'ADMIN_ES' }, { baId: x.baId })), 'AKSES_DITOLAK');
   assert.strictEqual(kodeError(() => x.gg.getDaftarBaGardu_({ ...x.admin, role: 'PETUGAS' }, {})), 'AKSES_DITOLAK');
   const kolom = (k) => x.HR.indexOf(k);
-  x.sheets.g.Rekap_BA.data[2][kolom('Jenis Pekerjaan')] = 'Pembongkaran Trafo';
+  x.sheets.g.Rekap_BA.data[2][kolom('Jenis Pekerjaan')] = 'Kerusakan Trafo';
   assert.strictEqual(kodeError(() => x.gg.buatPdfBaGardu_(x.admin, { baId: x.baId })), 'PDF_JENIS_BELUM_TERSEDIA');
   x.sheets.g.Rekap_BA.data[2][kolom('Jenis Pekerjaan')] = 'Pengoperasian Trafo';
   // daftar
@@ -4683,7 +4707,7 @@ test('v0.71.0: tandaPdf_ = HMAC engine (Python), jsonAscii_ bisa dibaca ulang, s
   const py = fs.readFileSync(path.join(__dirname, '..', 'engines', 'sisi-pdf-engine', 'render_ba.py'), 'utf8');
   assert.match(py, /"pengoperasian-trafo": \(build_pengoperasian_trafo, SLOT_PENGOPERASIAN\)/);
   assert.match(py, /SLOT_PENGOPERASIAN = \["NAMEPLATE", "FULL_GARDU", "NAMEPLATE_PHB", "BOX_PHB"\]/);
-  assert.deepStrictEqual([...g.BA_SLOT_FOTO_['Pengoperasian Trafo'].map((s) => s.slot)], ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_PHB', 'BOX_PHB']);
+  assert.deepStrictEqual([...g.BA_SLOT_FOTO_['Pengoperasian Trafo'].map((s) => s.slot)], ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_PHB', 'BOX_PHB', 'NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'FOTO_KUBIKEL_INCOMING', 'FOTO_KUBIKEL_OUTGOING']);   // kubikel: konstruksi Beton (wajibFotoBa_)
   assert.strictEqual(g.PDF_JENIS_['Pengoperasian Trafo'].jalur, '/v2/ba/pengoperasian-trafo');
 });
 
@@ -5422,6 +5446,77 @@ function sheetLamaPalsu(data, rumus = {}, id = 0) {
   };
   return sh;
 }
+
+test('BA kubikel: ADMIN_rombakRekapBa menyusun ulang Rekap_BA menurut nama kolom (22 kolom baru di tengah), isi ikut kolomnya; kolom asing = batal', () => {
+  const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000', GARDU_SHEET_ID: 'g' });
+  const buat = sheetPalsu([]);
+  const H = [...gg.REKAP_BA_HEADER_];
+  const baru = H.filter((h) => /Kubikel/.test(h) || h === 'Konstruksi Sesudah');
+  assert.strictEqual(baru.length, 22);
+  assert.strictEqual(H[H.indexOf('Tahun PHB-TR') + 1], 'Merk Kubikel Incoming');
+  assert.strictEqual(H[H.indexOf('Nama Peralatan Sesudah') + 1], 'Konstruksi Sesudah');
+  assert.strictEqual(H[H.indexOf('Tahun PHB-TR Sesudah') + 1], 'Kubikel Diganti');
+  assert.strictEqual(H[H.indexOf('Foto Box PHB-TR') + 1], 'Foto Nameplate Kubikel Incoming');
+  const lama = H.filter((h) => !baru.includes(h));
+  const isi = (h) => 'v:' + h;
+  const sheets = { m: {}, g: { Rekap_BA: buat('Rekap_BA', [[...lama], lama.map(isi), lama.map(isi)]) } };
+  gg.SpreadsheetApp = { openById: (id) => ({ getSheetByName: (n) => sheets[id][n] }) };
+  gg.pastikanPemilik_ = () => {};
+  assert.strictEqual(kodeError(() => gg.cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA')), 'STRUKTUR_BERUBAH');
+  const r = JSON.parse(JSON.stringify(gg.ADMIN_rombakRekapBa()));
+  assert.deepStrictEqual([r.status, r.baris, r.tambah], ['OK', 2, baru]);
+  const d = sheets.g.Rekap_BA.data;
+  assert.deepStrictEqual(d[0], H);
+  for (const h of lama) assert.strictEqual(d[1][H.indexOf(h)], isi(h), h);
+  assert.deepStrictEqual(baru.map((h) => d[2][H.indexOf(h)]), new Array(22).fill(''));
+  assert.strictEqual(gg.ADMIN_rombakRekapBa().status, 'SUDAH');
+  sheets.g.Rekap_BA = buat('Rekap_BA', [[...lama, 'Kolom Asing'], [...lama.map(isi), 'x']]);
+  const sebelum = JSON.stringify(sheets.g.Rekap_BA.data);
+  assert.strictEqual(gg.ADMIN_rombakRekapBa().status, 'BATAL');
+  assert.strictEqual(JSON.stringify(sheets.g.Rekap_BA.data), sebelum);
+});
+
+test('BA kubikel: wajibFotoBa_, kubikelSesudahWajib_, masterKonstruksiBa_, slot foto', () => {
+  const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000' });
+  const J = (v) => JSON.parse(JSON.stringify(v));
+  assert.deepStrictEqual(J(gg.BA_KONSTRUKSI_), ['Portal', 'Cantol', 'Beton']);
+  const KUB = ['NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'FOTO_KUBIKEL_INCOMING', 'FOTO_KUBIKEL_OUTGOING'];
+  assert.deepStrictEqual(J(gg.wajibFotoBa_('Pengoperasian Trafo', { konstruksi: 'Portal' })), ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_PHB', 'BOX_PHB']);
+  assert.deepStrictEqual(J(gg.wajibFotoBa_('Pengoperasian Trafo', { konstruksi: 'Beton' })), ['NAMEPLATE', 'FULL_GARDU', ...KUB]);
+  const P = (c) => J(gg.wajibFotoBa_('Penggantian Trafo', c));
+  assert.deepStrictEqual(P({ konstruksi: 'Portal' }), ['NAMEPLATE', 'NAMEPLATE_SESUDAH']);
+  assert.deepStrictEqual(P({ konstruksi: 'Portal', konstruksiSesudah: 'Cantol', phbDiganti: true }), ['NAMEPLATE', 'NAMEPLATE_SESUDAH']);
+  assert.deepStrictEqual(P({ konstruksi: 'Beton' }), ['NAMEPLATE', 'NAMEPLATE_SESUDAH']);
+  assert.deepStrictEqual(P({ konstruksi: 'Beton', konstruksiSesudah: 'Beton', kubikelDiganti: true }), ['NAMEPLATE', 'NAMEPLATE_SESUDAH', ...KUB.map((k) => k + '_SESUDAH')]);
+  assert.deepStrictEqual(P({ konstruksi: 'Portal', konstruksiSesudah: 'Beton' }), ['NAMEPLATE', 'NAMEPLATE_SESUDAH', ...KUB.map((k) => k + '_SESUDAH')]);
+  assert.deepStrictEqual(P({ konstruksi: 'Beton', konstruksiSesudah: 'Portal' }), ['NAMEPLATE', 'NAMEPLATE_SESUDAH', 'NAMEPLATE_PHB_SESUDAH', 'BOX_PHB_SESUDAH']);
+  assert.deepStrictEqual(J(gg.wajibFotoBa_('Pemeriksaan Kubikel', {})), ['NAMEPLATE', 'NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING']);
+  assert.deepStrictEqual(J(gg.wajibFotoBa_('Pemeriksaan Trafo', {})), ['NAMEPLATE']);
+  assert.strictEqual(gg.kubikelSesudahWajib_({ konstruksi: 'Beton', konstruksiSesudah: 'Beton' }), false);
+  assert.strictEqual(gg.kubikelSesudahWajib_({ konstruksi: 'Beton', kubikelDiganti: true }), true, 'konstruksiSesudah kosong = sama');
+  assert.strictEqual(gg.kubikelSesudahWajib_({ konstruksi: 'Portal', konstruksiSesudah: 'Beton' }), true);
+  assert.strictEqual(gg.kubikelSesudahWajib_({ konstruksi: 'Portal', kubikelDiganti: true }), false);
+  // slot statis: semua slot kubikel ada, tidak wajib; kolom Rekap_BA nyata
+  const semua = (j) => J(gg.slotFotoBa_(j));
+  for (const j of ['Pengoperasian Trafo', 'Penggantian Trafo', 'Pemeriksaan Kubikel']) {
+    for (const s of semua(j)) assert.ok(gg.REKAP_BA_HEADER_.includes(s.kolom), j + ' ' + s.kolom);
+  }
+  assert.deepStrictEqual(semua('Pemeriksaan Kubikel').map((s) => s.slot), ['NAMEPLATE', 'NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'LAMPIRAN_1', 'LAMPIRAN_2', 'LAMPIRAN_3', 'LAMPIRAN_4', 'LAMPIRAN_5', 'LAMPIRAN_6']);
+  assert.ok(semua('Pengoperasian Trafo').some((s) => s.slot === 'FOTO_KUBIKEL_OUTGOING' && s.wajib === false));
+  assert.ok(semua('Penggantian Trafo').some((s) => s.slot === 'NAMEPLATE_KUBIKEL_INCOMING_SESUDAH' && s.wajib === false));
+  // pemetaan master: keluarga yang tidak dipakai dikosongkan
+  const phb = ['MP', 'SP', 2020], kub = ['MI', 'SI', 2021, 'MO', 'SO', 2022];
+  const beton = J(gg.masterKonstruksiBa_('Beton', phb, kub));
+  assert.deepStrictEqual([beton.Konstruksi, beton['Merk PHB-TR'], beton['Nomor Seri PHB-TR'], beton['Tahun PHB-TR']], ['Beton', '', '', '']);
+  assert.deepStrictEqual([beton['Merk Kubikel Incoming'], beton['Tahun Kubikel Incoming'], beton['Merk Kubikel Outgoing'], beton['Tahun Kubikel Outgoing']], ['MI', 2021, 'MO', 2022]);
+  const portal = J(gg.masterKonstruksiBa_('Cantol', phb, kub));
+  assert.deepStrictEqual([portal.Konstruksi, portal['Merk PHB-TR'], portal['Tahun PHB-TR'], portal['Merk Kubikel Incoming'], portal['Nomor Seri Kubikel Outgoing']], ['Cantol', 'MP', 2020, '', '']);
+  // nilai kubikel: isian > asal; kolom dari baris
+  const d = { merkKubikelIncoming: 'BARU' };
+  assert.deepStrictEqual(J(gg.nilaiKubikelBa_(d, '', ['a', 'b', 1, 'c', 'd', 2])), ['BARU', 'b', 1, 'c', 'd', 2]);
+  assert.deepStrictEqual(J(gg.nilaiKubikelBa_({ seriKubikelOutgoingSesudah: 'X' }, 'Sesudah', ['a', 'b', 1, 'c', 'd', 2])), ['a', 'b', 1, 'c', 'X', 2]);
+  assert.deepStrictEqual(J(gg.kubikelDariBaris_({ 'Merk Kubikel Incoming Sesudah': 'Z', 'Tahun Kubikel Outgoing Sesudah': 2024 }, ' Sesudah')), ['Z', '', '', '', '', 2024]);
+});
 
 test('v0.80.0: ADMIN_rombakDbGardu: db_Gardu lama disusun ulang menurut nama kolom (10 kolom pengukuran di tengah), isi ikut kolomnya; kolom asing = batal', () => {
   const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000', GARDU_SHEET_ID: 'g' });
@@ -6438,7 +6533,7 @@ test('fix2 temuan 6: endpoint publik tidak punya flag tulis (hanya endpoint bers
   for (const k of Object.keys(ep).filter((n) => ep[n].publik)) assert.strictEqual(ep[k].tulis, undefined, k);
 });
 
-// ---------- v0.87.0: inputan Hartek petugas (modules/50_Hartek.js) ----------
+// ---------- v0.87.0: inputan Hartek petugas (modules/07_Inspeksi/0701_Hartek.js) ----------
 /** v1.0.57: material hanya terlihat tim yang punya izin di db_Material_Tim; fixture memberi izin semua material ke [timId]. */
 function izinMaterialUji(buat, h, sheetsM, timId) {
   const baris = sheetsM.db_Material.data.slice(1).filter((r) => r[4]).map((r, i) => [i + 1, 'izin-' + i, r[4], timId, true, 1, '', '']);
@@ -7225,7 +7320,7 @@ test('v0.95.0: section dropdown urut kolom urutan db_Jaringan; PG gardu tanpa ko
 });
 
 test('v0.95.0: Master Gardu boleh dibaca petugas HARTEK (menu OPS_HARTEK_INPUT), akun lain tanpa menu ditolak', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../backend/src/modules/31_Gardu_Master.js'), 'utf8');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../backend/src/modules/05_Gardu/0502_Gardu_Master.js'), 'utf8');
   assert.match(src, /sesi\.jenisTim === 'HARTEK' && !!aksesUntuk_\(sesi\.role, sesi\.jenisTim, 'OPS_HARTEK_INPUT', aturanAkses_\(\)\)/);
   const x = konteksHartek();
   const buat = sheetPalsu([]);
@@ -7500,6 +7595,240 @@ test('v0.98.0: BA Penggantian Trafo: simpan dari gardu ada (AKTIF / TIDAK AKTIF 
   assert.strictEqual(x.objek(x.HG, x.sheets.g.db_Gardu.data[1]).Merk, 'UNINDO');
 });
 
+test('BA kubikel: Penggantian Trafo mengikuti konstruksi sebelum/sesudah (Beton<->Portal, kubikel diganti), master = konstruksi sesudah, wajib foto + isian', () => {
+  const x = siapkanPdf();
+  x.atur();
+  const baris = () => x.sheets.g.db_Gardu.data[1];
+  const KUB_SEB = { merkKubikelIncoming: 'ABB', seriKubikelIncoming: 'KI-1', tahunKubikelIncoming: 2020, merkKubikelOutgoing: 'SCH', seriKubikelOutgoing: 'KO-1', tahunKubikelOutgoing: 2021 };
+  const KUB_SES = { merkKubikelIncomingSesudah: 'ABB2', seriKubikelIncomingSesudah: 'KI-2', tahunKubikelIncomingSesudah: 2025, merkKubikelOutgoingSesudah: 'SCH2', seriKubikelOutgoingSesudah: 'KO-2', tahunKubikelOutgoingSesudah: 2026 };
+  const jalan = (konstruksi, tambah, slotFoto) => {
+    const baId = U(), garduId = x.objek(x.HG, baris()).gardu_id;
+    const up = (slot) => { const buf = jpeg(800, 600); return x.gg.uploadFotoBaGardu_(x.admin, { baId, jenis: 'Penggantian Trafo', slot, sumber: 'KAMERA',
+      sha256: crypto.createHash('sha256').update(buf).digest('hex'), ukuranByte: buf.length, data: buf.toString('base64') }); };
+    ['NAMEPLATE', 'NAMEPLATE_SESUDAH'].forEach(up);
+    const isi = { baId, jenis: 'Penggantian Trafo', garduId, tanggalBa: x.hari, tanggalPekerjaan: x.hari, sectionId: x.sec.kb, alamat: 'Jl X', koordinat: '-3.012345, 106.456789',
+      konstruksi, kva: 100, merk: 'TRAFINDO', seri: '1', tahun: 2015, jurusan: 2, kepemilikan: 'PLN', kvaSesudah: 50, merkSesudah: 'SINARINDO', seriSesudah: '2', tahunSesudah: 2016,
+      asalTrafo: 'Gudang ULP', petugas1Id: x.pj.a, petugas2Id: x.pj.b, ...tambah };
+    return { baId, up, isi, simpan: () => JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi))) };
+  };
+  const rekapAkhir = () => x.objek(x.HR, x.sheets.g.Rekap_BA.data.at(-1));
+  // 1. Beton -> Beton tanpa ganti kubikel: tanpa foto/isian sesudah; sesudah = sebelum
+  let t = jalan('Beton', { ...KUB_SEB, konstruksiSesudah: 'Beton' });
+  let r = t.simpan();
+  assert.strictEqual(r.status, 'OK');
+  let rek = rekapAkhir(), g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([rek.Konstruksi, rek['Konstruksi Sesudah'], rek['Kubikel Diganti'], rek['Merk Kubikel Incoming'], rek['Merk Kubikel Incoming Sesudah'], rek['Merk PHB-TR']], ['Beton', 'Beton', 'TIDAK', 'ABB', 'ABB', '']);
+  assert.deepStrictEqual([g.Konstruksi, g['Merk Kubikel Incoming'], g['Tahun Kubikel Outgoing'], g['Merk PHB-TR']], ['Beton', 'ABB', 2021, '']);
+  // 2. Beton -> Beton kubikel diganti: foto + isian sesudah wajib
+  t = jalan('Beton', { ...KUB_SEB, konstruksiSesudah: 'Beton', kubikelDiganti: true });
+  assert.strictEqual(kodeError(() => t.simpan()), 'FOTO_BELUM_LENGKAP');
+  ['NAMEPLATE_KUBIKEL_INCOMING_SESUDAH', 'NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH', 'FOTO_KUBIKEL_INCOMING_SESUDAH', 'FOTO_KUBIKEL_OUTGOING_SESUDAH'].forEach(t.up);
+  assert.strictEqual(kodeError(() => t.simpan()), 'FIELD_WAJIB');
+  t.isi.merkKubikelIncomingSesudah = 'ABB2'; Object.assign(t.isi, KUB_SES);
+  r = t.simpan();
+  rek = rekapAkhir(); g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([r.status, rek['Kubikel Diganti'], rek['Merk Kubikel Incoming'], rek['Merk Kubikel Incoming Sesudah'], g['Merk Kubikel Incoming'], g['Tahun Kubikel Outgoing']], ['OK', 'YA', 'ABB', 'ABB2', 'ABB2', 2026]);
+  assert.ok(String(rek['Foto Kubikel Outgoing Sesudah']).includes('drive.google.com'));
+  // 3. Beton -> Portal: PHB baru wajib (foto + isian), master PHB terisi, kubikel kosong; riwayat Rekap_BA menyimpan kubikel sebelum
+  t = jalan('Beton', { ...KUB_SEB, konstruksiSesudah: 'Portal' });
+  assert.strictEqual(kodeError(() => t.simpan()), 'FOTO_BELUM_LENGKAP');
+  ['NAMEPLATE_PHB_SESUDAH', 'BOX_PHB_SESUDAH'].forEach(t.up);
+  assert.strictEqual(kodeError(() => t.simpan()), 'FIELD_WAJIB');
+  Object.assign(t.isi, { merkPhbSesudah: 'MZM', seriPhbSesudah: 'P-9', tahunPhbSesudah: 2026 });
+  r = t.simpan();
+  rek = rekapAkhir(); g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([r.status, rek['PHB-TR Diganti'], rek['Konstruksi Sesudah'], rek['Merk Kubikel Incoming'], rek['Merk Kubikel Incoming Sesudah'], rek['Merk PHB-TR Sesudah']], ['OK', 'YA', 'Portal', 'ABB', '', 'MZM']);
+  assert.deepStrictEqual([g.Konstruksi, g['Merk PHB-TR'], g['Tahun PHB-TR'], g['Merk Kubikel Incoming'], g['Tahun Kubikel Outgoing']], ['Portal', 'MZM', 2026, '', '']);
+  // 4. Portal -> Beton: kubikel baru wajib, master kubikel terisi, PHB kosong
+  t = jalan('Portal', { merkPhb: 'MZM', seriPhb: '195', tahunPhb: 2016, konstruksiSesudah: 'Beton' });
+  assert.strictEqual(kodeError(() => t.simpan()), 'FOTO_BELUM_LENGKAP');
+  ['NAMEPLATE_KUBIKEL_INCOMING_SESUDAH', 'NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH', 'FOTO_KUBIKEL_INCOMING_SESUDAH', 'FOTO_KUBIKEL_OUTGOING_SESUDAH'].forEach(t.up);
+  Object.assign(t.isi, KUB_SES);
+  r = t.simpan();
+  rek = rekapAkhir(); g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([r.status, rek['Kubikel Diganti'], rek['Merk PHB-TR'], rek['Merk Kubikel Incoming'], rek['Merk Kubikel Incoming Sesudah']], ['OK', 'YA', 'MZM', '', 'ABB2']);
+  assert.deepStrictEqual([g.Konstruksi, g['Merk PHB-TR'], g['Merk Kubikel Incoming'], g['Nomor Seri Kubikel Outgoing']], ['Beton', '', 'ABB2', 'KO-2']);
+  // 5. Portal -> Portal tidak berubah: kolom kubikel kosong
+  t = jalan('Cantol', { merkPhb: 'MZM', seriPhb: '195', tahunPhb: 2016, kubikelDiganti: true });
+  r = t.simpan();
+  rek = rekapAkhir(); g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([r.status, rek['Kubikel Diganti'], rek['Konstruksi Sesudah'], rek['Merk Kubikel Incoming'], g.Konstruksi, g['Merk PHB-TR'], g['Merk Kubikel Incoming']], ['OK', 'TIDAK', 'Cantol', '', 'Cantol', 'MZM', '']);
+});
+
+test('BA kubikel: koreksi Penggantian (kubikel diganti, aturan wajib tetap), update master + teks EAM mengikuti konstruksi sesudah', () => {
+  const x = siapkanPdf();
+  x.atur();
+  const baris = () => x.sheets.g.db_Gardu.data[1];
+  const KUB_SEB = { merkKubikelIncoming: 'ABB', seriKubikelIncoming: 'KI-1', tahunKubikelIncoming: 2020, merkKubikelOutgoing: 'SCH', seriKubikelOutgoing: 'KO-1', tahunKubikelOutgoing: 2021 };
+  const KUB_SES = { merkKubikelIncomingSesudah: 'ABB2', seriKubikelIncomingSesudah: 'KI-2', tahunKubikelIncomingSesudah: 2025, merkKubikelOutgoingSesudah: 'SCH2', seriKubikelOutgoingSesudah: 'KO-2', tahunKubikelOutgoingSesudah: 2026 };
+  const SLOT_SES = ['NAMEPLATE_KUBIKEL_INCOMING_SESUDAH', 'NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH', 'FOTO_KUBIKEL_INCOMING_SESUDAH', 'FOTO_KUBIKEL_OUTGOING_SESUDAH'];
+  const baId = U(), garduId = x.objek(x.HG, baris()).gardu_id;
+  const up = (slot, revisi = false) => { const buf = jpeg(800, 600); return x.gg.uploadFotoBaGardu_(x.admin, { baId, jenis: 'Penggantian Trafo', slot, sumber: 'KAMERA',
+    sha256: crypto.createHash('sha256').update(buf).digest('hex'), ukuranByte: buf.length, data: buf.toString('base64'), ...(revisi ? { revisi: true } : {}) }); };
+  ['NAMEPLATE', 'NAMEPLATE_SESUDAH'].forEach((s) => up(s));
+  const isi = { baId, jenis: 'Penggantian Trafo', garduId, tanggalBa: x.hari, tanggalPekerjaan: x.hari, sectionId: x.sec.kb, alamat: 'Jl X', koordinat: '-3.012345, 106.456789',
+    konstruksi: 'Beton', konstruksiSesudah: 'Beton', ...KUB_SEB, kva: 100, merk: 'TRAFINDO', seri: '1', tahun: 2015, jurusan: 2, kepemilikan: 'PLN', kvaSesudah: 50, merkSesudah: 'SINARINDO',
+    seriSesudah: '2', tahunSesudah: 2016, asalTrafo: 'Gudang ULP', petugas1Id: x.pj.a, petugas2Id: x.pj.b };
+  assert.strictEqual(JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi))).status, 'OK');
+  const rekAkhir = () => x.objek(x.HR, x.sheets.g.Rekap_BA.data.at(-1));
+  const detail = () => JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
+  const { jenis: _j, garduId: _g, tanggalBa: _t, ...dasarUbah } = isi;
+  const ubah = (tambah) => JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...dasarUbah, revision: detail().revision, ...tambah })));
+  // koreksi tanpa perubahan kubikel: tidak berubah
+  assert.strictEqual(ubah({}).status, 'TIDAK_BERUBAH');
+  // kubikel diganti lewat koreksi: foto + isian sesudah wajib
+  assert.strictEqual(kodeError(() => ubah({ kubikelDiganti: true })), 'FOTO_BELUM_LENGKAP');
+  SLOT_SES.forEach((s) => up(s, true));
+  assert.strictEqual(kodeError(() => ubah({ kubikelDiganti: true })), 'FIELD_WAJIB');
+  const u1 = ubah({ kubikelDiganti: true, ...KUB_SES });
+  assert.strictEqual(u1.status, 'OK');
+  let rek = rekAkhir(), g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([rek['Kubikel Diganti'], rek['Merk Kubikel Incoming'], rek['Merk Kubikel Incoming Sesudah'], g['Merk Kubikel Incoming'], g['Tahun Kubikel Outgoing'], g['Merk PHB-TR']],
+    ['YA', 'ABB', 'ABB2', 'ABB2', 2026, '']);
+  assert.strictEqual(detail().kubikel.kubikelDiganti, true);
+  // update master + EAM sesudah TTD: master = kubikel sesudah; teks EAM memuat kubikel, bukan PHB-TR
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  kirimTtd(x, baId, pdfPalsu(3000));
+  const baru = baris(); baru[x.HG.indexOf('Merk Kubikel Incoming')] = 'LAMA'; baru[x.HG.indexOf('Merk PHB-TR')] = 'LAMA-PHB';
+  const um = JSON.parse(JSON.stringify(x.gg.updateMasterGarduBa_(x.admin, { baId })));
+  g = x.objek(x.HG, baris());
+  assert.deepStrictEqual([g['Merk Kubikel Incoming'], g['Merk Kubikel Outgoing'], g['Merk PHB-TR'], g['Nomor Seri PHB-TR'], g['Tahun PHB-TR'], g.Konstruksi], ['ABB2', 'SCH2', '', '', '', 'Beton']);
+  const eam = JSON.parse(JSON.stringify(x.gg.kirimEamBaGardu_(x.admin, { baId })));
+  assert.ok(eam.teks.includes('*DATA KUBIKEL SEBELUM*') && eam.teks.includes('*DATA KUBIKEL SESUDAH*'));
+  assert.ok(eam.teks.includes('Merk Kubikel Incoming : ABB') && eam.teks.includes('Merk Kubikel Incoming : ABB2'));
+  assert.ok(!eam.teks.includes('PHB-TR'), 'Beton tidak mencetak PHB-TR');
+});
+
+test('BA kubikel: koreksi Pengoperasian Beton (kubikel wajib, PHB-TR kosong) + teks EAM kubikel; konstruksi ke Beton lewat koreksi butuh foto kubikel', () => {
+  const x = siapkanPdf();
+  x.atur();
+  const baId = U();
+  const KUB = { merkKubikelIncoming: 'ABB', seriKubikelIncoming: 'KI-1', tahunKubikelIncoming: 2020, merkKubikelOutgoing: 'SCH', seriKubikelOutgoing: 'KO-1', tahunKubikelOutgoing: 2021 };
+  const up = (slot, revisi = false) => { const buf = jpeg(800, 600); return x.gg.uploadFotoBaGardu_(x.admin, { baId, jenis: 'Pengoperasian Trafo', slot, sumber: 'KAMERA',
+    sha256: crypto.createHash('sha256').update(buf).digest('hex'), ukuranByte: buf.length, data: buf.toString('base64'), ...(revisi ? { revisi: true } : {}) }); };
+  ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_PHB', 'BOX_PHB'].forEach((s) => up(s));
+  const isi = { baId, jenis: 'Pengoperasian Trafo', prefix: 'TB', tanggalBa: x.hari, tanggalPekerjaan: x.hari, sectionId: x.sec.kb, alamat: 'Jl X', koordinat: '-3.012345, 106.456789',
+    konstruksi: 'Portal', kva: 100, merk: 'TRAFINDO', seri: '1', tahun: 2015, jurusan: 2, merkPhb: 'MZM', seriPhb: '195', tahunPhb: 2016, kepemilikan: 'PLN',
+    petugas1Id: x.pj.a, petugas2Id: x.pj.b };
+  assert.strictEqual(JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi))).status, 'OK');
+  const detail = () => JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
+  const { jenis: _j, prefix: _p, tanggalBa: _t, ...dasar } = isi;
+  const ubah = (tambah) => JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...dasar, revision: detail().revision, ...tambah })));
+  const rekAkhir = () => x.objek(x.HR, x.sheets.g.Rekap_BA.data.at(-1));
+  // ke Beton tanpa isian kubikel / tanpa foto kubikel ditolak
+  assert.strictEqual(kodeError(() => ubah({ konstruksi: 'Beton' })), 'FIELD_WAJIB');
+  assert.strictEqual(kodeError(() => ubah({ konstruksi: 'Beton', ...KUB })), 'FOTO_BELUM_LENGKAP');
+  ['NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'FOTO_KUBIKEL_INCOMING', 'FOTO_KUBIKEL_OUTGOING'].forEach((s) => up(s, true));
+  const u = ubah({ konstruksi: 'Beton', ...KUB });
+  assert.strictEqual(u.status, 'OK');
+  const rek = rekAkhir(), g = x.objek(x.HG, x.sheets.g.db_Gardu.data.find((b) => b[x.HG.indexOf('No Gardu')] === detail().noGardu));
+  assert.deepStrictEqual([rek.Konstruksi, rek['Merk PHB-TR'], rek['Nomor Seri PHB-TR'], rek['Tahun PHB-TR'], rek['Merk Kubikel Incoming'], rek['Tahun Kubikel Outgoing']], ['Beton', '', '', '', 'ABB', 2021]);
+  assert.deepStrictEqual([g.Konstruksi, g['Merk PHB-TR'], g['Merk Kubikel Outgoing']], ['Beton', '', 'SCH']);
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  kirimTtd(x, baId, pdfPalsu(3000));
+  const eam = JSON.parse(JSON.stringify(x.gg.kirimEamBaGardu_(x.admin, { baId })));
+  assert.ok(eam.teks.includes('*DATA KUBIKEL*') && eam.teks.includes('Merk Kubikel Incoming : ABB') && eam.teks.includes('Tahun Kubikel Outgoing : 2021'));
+  assert.ok(!eam.teks.includes('PHB-TR'));
+});
+
+test('BA kubikel: barisGarduHp_ dan dataPdfBa_ memuat kubikel (Beton), gardu Portal tetap kosong', () => {
+  const x = siapkanPdf();
+  const J = (v) => JSON.parse(JSON.stringify(v));
+  const beton = { gardu_id: 'g1', 'No Gardu': 'TB0001', Konstruksi: 'Beton', 'Merk Kubikel Incoming': 'ABB', 'Nomor Seri Kubikel Incoming': 'KI-1', 'Tahun Kubikel Incoming': 2020,
+    'Merk Kubikel Outgoing': 'SCH', 'Nomor Seri Kubikel Outgoing': 'KO-1', 'Tahun Kubikel Outgoing': 2021 };
+  const hp = J(x.gg.barisGarduHp_(beton));
+  assert.deepStrictEqual(hp.kubikel, { incoming: { merk: 'ABB', seri: 'KI-1', tahun: 2020 }, outgoing: { merk: 'SCH', seri: 'KO-1', tahun: 2021 } });
+  const portal = J(x.gg.barisGarduHp_({ gardu_id: 'g2', 'No Gardu': 'TB0002', Konstruksi: 'Portal', 'Merk PHB-TR': 'MZM' }));
+  assert.deepStrictEqual([portal.kubikel.incoming.merk, portal.kubikel.outgoing.tahun, portal.merkPhb], ['', null, 'MZM']);
+  // PDF Penggantian Portal -> Beton
+  const rek = { 'Jenis Pekerjaan': 'Penggantian Trafo', Konstruksi: 'Portal', 'Konstruksi Sesudah': 'Beton', 'Kubikel Diganti': 'YA', 'Merk PHB-TR': 'MZM',
+    'Merk Kubikel Incoming Sesudah': 'ABB2', 'Nomor Seri Kubikel Incoming Sesudah': 'KI-2', 'Tahun Kubikel Incoming Sesudah': 2025,
+    'Merk Kubikel Outgoing Sesudah': 'SCH2', 'Nomor Seri Kubikel Outgoing Sesudah': 'KO-2', 'Tahun Kubikel Outgoing Sesudah': 2026 };
+  const p = J(x.gg.dataPdfBa_(rek));
+  assert.deepStrictEqual([p.konstruksi, p.konstruksiSesudah, p.kubikelDiganti, p.phbMerk, p.kubikelIncomingMerk, p.kubikelIncomingMerkSesudah, p.kubikelIncomingSeriSesudah, p.kubikelOutgoingTahunSesudah],
+    ['Portal', 'Beton', 'YA', 'MZM', '', 'ABB2', 'KI-2', '2026']);
+  assert.ok(Object.values(p).every((v) => ['string', 'number'].includes(typeof v)), 'engine hanya menerima teks / angka');
+  // Portal lama: kunci kubikel kosong, kunci lama tidak berubah
+  const lama = J(x.gg.dataPdfBa_({ 'Jenis Pekerjaan': 'Pengoperasian Trafo', Konstruksi: 'Portal', 'Merk PHB-TR': 'MZM' }));
+  assert.deepStrictEqual([lama.phbMerk, lama.kubikelIncomingMerk, lama.kubikelOutgoingTahun], ['MZM', '', '']);
+  assert.strictEqual('konstruksiSesudah' in lama, false);
+});
+
+test('OwnerId: ADMIN_cekOwnerId melaporkan section yang kosong + komponen yang tidak ketemu; koreksi Pengoperasian tidak menimpa OwnerId dengan kosong', () => {
+  const x = siapkanPdf();
+  x.gg.pastikanPemilik_ = () => {};
+  const J = (v) => JSON.parse(JSON.stringify(v));
+  // semua section aktif ketemu
+  let c = J(x.gg.ADMIN_cekOwnerId());
+  assert.deepStrictEqual([c.tabAda, c.total, c.ketemu, c.kosong.length], [true, 1, 1, 0]);
+  // koreksi saat pencarian gagal (id Feeder hilang): OwnerId yang sudah ada tetap
+  const baris = () => x.sheets.g.Rekap_BA.data.at(-1);
+  const sebelum = [x.objek(x.HR, baris()).OwnerId, x.objek(x.HR, baris())['External Reference']];
+  assert.deepStrictEqual(sebelum, ['07020304', 'SECTION - LBS - LBS Kampung Baru']);
+  x.sheets.lama.OwnerId.data.forEach((b) => { b[4] = ''; });
+  c = J(x.gg.ADMIN_cekOwnerId());
+  assert.deepStrictEqual([c.ketemu, c.kosong.length, c.kosong[0].kurang], [0, 1, ['id Feeder']]);
+  const d = x.gg.getBaGardu_(x.admin, { baId: x.baId });
+  const ub = J(x.gg.ubahBaGardu_(x.admin, { baId: x.baId, revision: d.revision, tanggalPekerjaan: d.tanggalPekerjaan, sectionId: d.sectionId, alamat: 'Jl. Baru 2',
+    koordinat: '-3.1, 106.4', konstruksi: 'Portal', kva: 100, merk: d.merk, seri: d.seri, tahun: d.tahun, jurusan: d.jurusan, kepemilikan: 'PLN', petugas1Id: x.pj.a }));
+  assert.strictEqual(ub.status, 'OK');
+  const rek = x.objek(x.HR, baris());
+  assert.deepStrictEqual([rek.OwnerId, rek['External Reference']], sebelum, 'Rekap_BA tetap');
+  const g = x.objek(x.HG, x.sheets.g.db_Gardu.data.find((row) => row[x.HG.indexOf('gardu_id')] === x.r.garduId));
+  assert.deepStrictEqual([g.OwnerId, g['External Reference']], sebelum, 'master tetap');
+  // tab OwnerId tidak ada: diagnosis jelas, tidak error
+  delete x.sheets.lama.OwnerId;
+  c = J(x.gg.ADMIN_cekOwnerId());
+  assert.deepStrictEqual([c.tabAda, c.total], [false, 0]);
+});
+
+test('OwnerId: pemetaan section_id (db_OwnerId_Section) dibaca lebih dulu, ADMIN_isiPemetaanOwnerId + ADMIN_isiOwnerIdGardu', () => {
+  const x = siapkanPdf();
+  x.gg.pastikanPemilik_ = () => {};
+  const J = (v) => JSON.parse(JSON.stringify(v));
+  const H = [...x.gg.DB_OWNER_SECTION_HEADER_];
+  assert.deepStrictEqual(H, ['section_id', 'penyulang', 'section', 'OwnerId', 'External Reference', 'sumber', 'diubah_pada', 'diubah_oleh']);
+  // tab belum ada: pencarian nama lama tetap jalan, ADMIN memberi tahu
+  assert.strictEqual(J(x.gg.getOwnerIdGardu_(x.admin, { sectionId: x.sec.kb })).ownerId, '07020304');
+  assert.strictEqual(J(x.gg.ADMIN_isiPemetaanOwnerId()).tabAda, false);
+  x.sheets.m.db_OwnerId_Section = sheetPalsu([])('db_OwnerId_Section', [H]);
+  const tab = () => x.sheets.m.db_OwnerId_Section.data.slice(1).map((b) => x.objek(H, b));
+  // isi dari pencocokan nama
+  let n = J(x.gg.ADMIN_isiPemetaanOwnerId());
+  assert.deepStrictEqual([n.total, n.otomatis, n.manual, n.kosong, n.ditambah], [1, 1, 0, 0, 1]);
+  assert.deepStrictEqual([tab()[0].section_id, tab()[0].OwnerId, tab()[0]['External Reference'], tab()[0].sumber], [x.sec.kb, '07020304', 'SECTION - LBS - LBS Kampung Baru', 'OTOMATIS']);
+  // diulang: tidak ada perubahan
+  n = J(x.gg.ADMIN_isiPemetaanOwnerId());
+  assert.deepStrictEqual([n.ditambah, n.diubah], [0, 0]);
+  // isi tangan (MANUAL) menang atas pencocokan nama dan tidak ditimpa ADMIN; angka tanpa 0 di depan dipulihkan
+  const b = x.sheets.m.db_OwnerId_Section.data[1];
+  b[H.indexOf('OwnerId')] = 7029999; b[H.indexOf('External Reference')] = 'SECTION - PMT - GI Manual'; b[H.indexOf('sumber')] = 'MANUAL';
+  const o = J(x.gg.getOwnerIdGardu_(x.admin, { sectionId: x.sec.kb }));
+  assert.deepStrictEqual([o.ownerId, o.externalReference, o.ditemukan], ['07029999', 'SECTION - PMT - GI Manual', true]);
+  n = J(x.gg.ADMIN_isiPemetaanOwnerId());
+  assert.deepStrictEqual([n.manual, n.otomatis, n.diubah], [1, 0, 0]);
+  assert.strictEqual(String(x.sheets.m.db_OwnerId_Section.data[1][H.indexOf('OwnerId')]), '7029999', 'baris MANUAL tidak ditimpa');
+  // BA Pengoperasian baru memakai pemetaan
+  const baId = U(); x.semuaFoto(baId);
+  const r = J(x.gg.simpanBaGardu_(x.admin, x.isi(baId)));
+  assert.strictEqual(r.ownerId, '07029999');
+  // gardu kosong diisi dari pemetaan; yang sudah terisi tidak diubah; section tanpa pemetaan dihitung
+  const HG = x.HG, dataG = x.sheets.g.db_Gardu.data;
+  const g = dataG.find((row) => row[HG.indexOf('gardu_id')] === r.garduId);
+  g[HG.indexOf('OwnerId')] = ''; g[HG.indexOf('External Reference')] = '';
+  const lain = dataG.slice(1).find((row) => row[HG.indexOf('gardu_id')] !== r.garduId && row[HG.indexOf('gardu_id')]);
+  lain[HG.indexOf('OwnerId')] = '12345678'; lain[HG.indexOf('section_id')] = x.sec.kb;
+  const t = J(x.gg.ADMIN_isiOwnerIdGardu());
+  assert.strictEqual(t.diisi, 1);
+  assert.deepStrictEqual([g[HG.indexOf('OwnerId')], g[HG.indexOf('External Reference')]], ['07029999', 'SECTION - PMT - GI Manual']);
+  assert.strictEqual(lain[HG.indexOf('OwnerId')], '12345678');
+  // pencocokan nama gagal + baris sumber KOSONG: tidak ketemu, bukan error
+  x.sheets.m.db_OwnerId_Section.data[1][H.indexOf('sumber')] = 'OTOMATIS'; x.sheets.m.db_OwnerId_Section.data[1][H.indexOf('OwnerId')] = '';
+  delete x.sheets.lama.OwnerId;
+  n = J(x.gg.ADMIN_isiPemetaanOwnerId());
+  assert.deepStrictEqual([n.kosong, tab()[0].sumber, tab()[0].OwnerId], [1, 'KOSONG', '']);
+});
+
 test('v1.0.46: BA Pemeriksaan Trafo: data trafo dari Master Gardu (boleh dikoreksi), lampiran 1..6 opsional, kesimpulan + catatan, PDF /v2/ba/pemeriksaan-trafo, ubah, master tidak berubah', () => {
   const x = siapkanPdf();
   x.atur();
@@ -7511,10 +7840,12 @@ test('v1.0.46: BA Pemeriksaan Trafo: data trafo dari Master Gardu (boleh dikorek
     return x.gg.uploadFotoBaGardu_(x.admin, { baId, jenis: 'Pemeriksaan Trafo', slot, sumber: 'GALERI',
       sha256: crypto.createHash('sha256').update(buf).digest('hex'), ukuranByte: buf.length, data: buf.toString('base64'), ...(revisi ? { revisi: true } : {}) });
   };
-  assert.strictEqual(kodeError(() => up('NAMEPLATE')), 'FORMAT_SALAH', 'slot jenis lain ditolak');
+  assert.strictEqual(kodeError(() => up('NAMEPLATE_PHB')), 'FORMAT_SALAH', 'slot jenis lain ditolak');
   up('LAMPIRAN_1'); up('LAMPIRAN_3');
   const isi = (tambah = {}) => ({ baId, jenis: 'Pemeriksaan Trafo', garduId, tanggalBa: x.hari, tanggalPekerjaan: x.hari, merk: 'KOREKSI',
     kesimpulan: 'Tahanan isolasi baik, trafo layak operasi.', catatan: 'Megger 5 kV', petugas1Id: x.pj.a, petugas2Id: x.pj.b, ...tambah });
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi())), 'FOTO_BELUM_LENGKAP', 'nameplate trafo wajib');
+  up('NAMEPLATE');
   const r = JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi())));
   assert.deepStrictEqual([r.status, r.noGardu, r.garduId], ['OK', gAwal['No Gardu'], garduId]);
   assert.strictEqual(JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi()))).status, 'DUPLIKAT');
@@ -7522,7 +7853,7 @@ test('v1.0.46: BA Pemeriksaan Trafo: data trafo dari Master Gardu (boleh dikorek
   assert.deepStrictEqual([gSesudah.Merk, gSesudah['Jenis BA Terakhir'], gSesudah['Jumlah BA']], [gAwal.Merk, gAwal['Jenis BA Terakhir'], gAwal['Jumlah BA']], 'Master Gardu tetap');
   const det = JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
   assert.deepStrictEqual([det.jenis, det.merk, det.seri, det.kesimpulan, det.catatan, det.foto],
-    ['Pemeriksaan Trafo', 'KOREKSI', String(gAwal['Nomor Seri']), 'Tahanan isolasi baik, trafo layak operasi.', 'Megger 5 kV', ['LAMPIRAN_1', 'LAMPIRAN_3']]);
+    ['Pemeriksaan Trafo', 'KOREKSI', String(gAwal['Nomor Seri']), 'Tahanan isolasi baik, trafo layak operasi.', 'Megger 5 kV', ['NAMEPLATE', 'LAMPIRAN_1', 'LAMPIRAN_3']]);
   x.panggil.length = 0;
   const pdf = JSON.parse(JSON.stringify(x.gg.buatPdfBaGardu_(x.admin, { baId })));
   assert.deepStrictEqual([pdf.statusPdf, pdf.namaFile, pdf.fotoHilang], ['SELESAI', `BA-Pemeriksaan-${r.idBa}.pdf`, []]);
@@ -7530,19 +7861,71 @@ test('v1.0.46: BA Pemeriksaan Trafo: data trafo dari Master Gardu (boleh dikorek
   assert.strictEqual(post.url, 'https://sisi2-pdf-staging-xyz.a.run.app/v2/ba/pemeriksaan-trafo');
   const payload = JSON.parse(post.o.payload);
   assert.deepStrictEqual([payload.data.nomorTrafo, payload.data.merk, payload.data.kesimpulan, payload.data.catatan, Object.keys(payload.foto).sort()],
-    [gAwal['No Gardu'], 'KOREKSI', 'Tahanan isolasi baik, trafo layak operasi.', 'Megger 5 kV', ['LAMPIRAN_1', 'LAMPIRAN_3']]);
+    [gAwal['No Gardu'], 'KOREKSI', 'Tahanan isolasi baik, trafo layak operasi.', 'Megger 5 kV', ['LAMPIRAN_1', 'LAMPIRAN_3', 'NAMEPLATE']]);
   // ubah: kesimpulan + lampiran pengganti, PDF perlu dibuat ulang
   up('LAMPIRAN_2', true);
   const { jenis: _j, garduId: _g, tanggalBa: _t, ...isiUbah } = isi({ kesimpulan: 'Perlu pengujian ulang.' });
   const ub = JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...isiUbah, revision: x.gg.getBaGardu_(x.admin, { baId }).revision })));
   assert.deepStrictEqual([ub.status, ub.diubah.includes('Kesimpulan'), ub.diubah.includes('foto Lampiran 2')], ['OK', true, true]);
   const det2 = JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
-  assert.deepStrictEqual([det2.kesimpulan, det2.statusPdf, det2.foto], ['Perlu pengujian ulang.', 'BELUM', ['LAMPIRAN_1', 'LAMPIRAN_2', 'LAMPIRAN_3']]);
+  assert.deepStrictEqual([det2.kesimpulan, det2.statusPdf, det2.foto], ['Perlu pengujian ulang.', 'BELUM', ['NAMEPLATE', 'LAMPIRAN_1', 'LAMPIRAN_2', 'LAMPIRAN_3']]);
   // TTD lalu Update Master / EAM: tidak tersedia untuk Pemeriksaan (gardu tidak berubah, v1 tanpa teks EAM)
   x.gg.buatPdfBaGardu_(x.admin, { baId });
   kirimTtd(x, baId, pdfPalsu(3000));
   assert.strictEqual(kodeError(() => x.gg.updateMasterGarduBa_(x.admin, { baId })), 'JENIS_BA_BELUM_TERSEDIA');
   assert.strictEqual(kodeError(() => x.gg.kirimEamBaGardu_(x.admin, { baId })), 'JENIS_BA_BELUM_TERSEDIA');
+});
+
+test('BA kubikel: Pemeriksaan Kubikel: hanya gardu Beton, foto nameplate incoming + outgoing wajib, data kubikel dari master (boleh dikoreksi), master tidak berubah, PDF /v2/ba/pemeriksaan-kubikel, ubah, tanpa update master', () => {
+  const x = siapkanPdf();
+  x.atur();
+  const baris = x.sheets.g.db_Gardu.data[1];
+  const gAwal = x.objek(x.HG, baris);
+  const garduId = gAwal.gardu_id;
+  const baId = U();
+  const up = (slot, revisi = false) => {
+    const buf = jpeg(800, 600);
+    return x.gg.uploadFotoBaGardu_(x.admin, { baId, jenis: 'Pemeriksaan Kubikel', slot, sumber: 'GALERI',
+      sha256: crypto.createHash('sha256').update(buf).digest('hex'), ukuranByte: buf.length, data: buf.toString('base64'), ...(revisi ? { revisi: true } : {}) });
+  };
+  const isi = (tambah = {}) => ({ baId, jenis: 'Pemeriksaan Kubikel', garduId, tanggalBa: x.hari, tanggalPekerjaan: x.hari,
+    kesimpulan: 'Kubikel baik.', catatan: 'Cek visual', petugas1Id: x.pj.a, petugas2Id: x.pj.b, ...tambah });
+  const simpan = (t) => JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi(t))));
+  up('NAMEPLATE'); up('NAMEPLATE_KUBIKEL_INCOMING'); up('LAMPIRAN_2');
+  // gardu bukan Beton ditolak
+  assert.notStrictEqual(baris[x.HG.indexOf('Konstruksi')], 'Beton');
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi())), 'KONSTRUKSI_TIDAK_SESUAI');
+  // jadikan Beton + isi kubikel master
+  const set = (k, v) => { baris[x.HG.indexOf(k)] = v; };
+  set('Konstruksi', 'Beton'); set('Merk Kubikel Incoming', 'ABB'); set('Nomor Seri Kubikel Incoming', 'KI-1'); set('Tahun Kubikel Incoming', 2020);
+  set('Merk Kubikel Outgoing', 'SCH'); set('Nomor Seri Kubikel Outgoing', 'KO-1'); set('Tahun Kubikel Outgoing', 2021);
+  const gBeton = x.objek(x.HG, baris);
+  // nameplate outgoing belum ada
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi())), 'FOTO_BELUM_LENGKAP');
+  up('NAMEPLATE_KUBIKEL_OUTGOING');
+  const r = simpan({ merkKubikelIncoming: 'KOREKSI' });
+  assert.deepStrictEqual([r.status, r.noGardu, r.garduId], ['OK', gBeton['No Gardu'], garduId]);
+  assert.strictEqual(simpan({ merkKubikelIncoming: 'KOREKSI' }).status, 'DUPLIKAT');
+  const rek = x.objek(x.HR, x.sheets.g.Rekap_BA.data[x.sheets.g.Rekap_BA.data.length - 1]);
+  assert.deepStrictEqual([rek['Jenis Pekerjaan'], rek['Jenis Peralatan'], rek.Konstruksi, rek['Merk PHB-TR'], rek['Merk Kubikel Incoming'], rek['Nomor Seri Kubikel Incoming'], rek['Merk Kubikel Outgoing'], rek['Tahun Kubikel Outgoing'], rek['Diterapkan ke Master']],
+    ['Pemeriksaan Kubikel', 'TRAFO', 'Beton', '', 'KOREKSI', 'KI-1', 'SCH', 2021, 'TIDAK']);
+  const gSesudah = x.objek(x.HG, baris);
+  assert.deepStrictEqual([gSesudah['Merk Kubikel Incoming'], gSesudah['Jenis BA Terakhir'], gSesudah['Jumlah BA']], ['ABB', gBeton['Jenis BA Terakhir'], gBeton['Jumlah BA']], 'Master Gardu tetap');
+  const det = JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
+  assert.deepStrictEqual([det.jenis, det.foto], ['Pemeriksaan Kubikel', ['NAMEPLATE', 'NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'LAMPIRAN_2']]);
+  x.panggil.length = 0;
+  const pdf = JSON.parse(JSON.stringify(x.gg.buatPdfBaGardu_(x.admin, { baId })));
+  assert.deepStrictEqual([pdf.statusPdf, pdf.namaFile], ['SELESAI', `BA-Pemeriksaan-Kubikel-${r.idBa}.pdf`]);
+  assert.strictEqual(x.panggil.find((p) => p.metode === 'post').url, 'https://sisi2-pdf-staging-xyz.a.run.app/v2/ba/pemeriksaan-kubikel');
+  // ubah: kesimpulan + kubikel dikoreksi, revisi naik, PDF perlu dibuat ulang
+  const { jenis: _j, garduId: _g, tanggalBa: _t, ...isiUbah } = isi({ kesimpulan: 'Perlu pengujian ulang.', merkKubikelOutgoing: 'LAIN' });
+  const ub = JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...isiUbah, revision: x.gg.getBaGardu_(x.admin, { baId }).revision })));
+  assert.strictEqual(ub.status, 'OK');
+  const rek2 = x.objek(x.HR, x.sheets.g.Rekap_BA.data[x.sheets.g.Rekap_BA.data.length - 1]);
+  assert.deepStrictEqual([rek2.Kesimpulan, rek2['Merk Kubikel Outgoing'], rek2['Revisi BA']], ['Perlu pengujian ulang.', 'LAIN', 1]);
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  kirimTtd(x, baId, pdfPalsu(3000));
+  assert.strictEqual(kodeError(() => x.gg.updateMasterGarduBa_(x.admin, { baId })), 'JENIS_BA_BELUM_TERSEDIA');
 });
 
 test('v1.0.49: BA Switching: nomor SWC, foto wajib Konstruksi + SLD, Penggantian = data sesudah, PDF /v2/ba/switching, folder Switching/<nama>, ubah, tanpa EAM / master', () => {
@@ -7861,7 +8244,7 @@ test('v0.99.0: getLaporanTimYandal: status login per shift, HP aktif, rekap & da
   assert.deepStrictEqual(g.endpoints_().getLaporanTimYandal.menu, 'ROW_LAPORAN');
 });
 
-// ---------- v1.0.0: Inspeksi Jaringan (modules/52_InsJar.js) ----------
+// ---------- v1.0.0: Inspeksi Jaringan (modules/07_Inspeksi/0703_InsJar.js) ----------
 function konteksInsJar() {
   const h = buatKonteks({ ...PROPS, INSJAR_SHEET_ID: 'i', TEMUAN_SHEET_ID: 't', KODE_ULP: '16130' });
   const log = [];
@@ -8263,7 +8646,7 @@ test('v1.0.2 guard hartek + insjar: slot prototipe ditolak, Laporan Utama non-AK
   assert.strictEqual(kodeError(() => y.h.simpanRealisasiInsJar_(y.sesi, { headerId: hd.headerId, penyulang: 'PNY-A', tier: 'Tier 2', totalTiang: 1, section: 'SEC-1' })), 'SUDAH_BATAL');
 });
 
-/* ===== v1.0.8 Inspeksi Gardu (53_InsDu.js) ===== */
+/* ===== v1.0.8 Inspeksi Gardu (0704_InsDu.js) ===== */
 
 function konteksInsDu() {
   const x = konteksInsJar();
@@ -8500,7 +8883,7 @@ test('v1.0.8 ADMIN_siapkanSheetInsDu: buat 3 tab SiSi_InsDu + kolom baru temuan,
   assert.strictEqual(x.h.dataInspeksiGarduHari_(x.hariIni).komulatif, 0);
 });
 
-/* ===== v1.0.10 WO tindak lanjut temuan (56_TindakLanjut.js) ===== */
+/* ===== v1.0.10 WO tindak lanjut temuan (0707_TindakLanjut.js) ===== */
 
 function barisTemuanWo(h, isi) {
   const H = h.TEMUAN_HEADER_.db_temuan_inspeksi;
@@ -10854,6 +11237,13 @@ test('v1.0.58 getWoAdmin selisih: hanya temuan berubah, ringkas penuh, tim, kurs
   assert.strictEqual(x.j(x.h.getWoAdmin_(x.admin, { status: 'BARU', sejak: penuh.kursor })).temuan.length, 1, 'status diabaikan pada selisih');
 });
 
+test('getPetaTemuan tanpa batas 500, getWoAdmin tetap 500 terbaru', () => {
+  const x = konteksWo();
+  for (let i = 0; i < 502; i++) x.temuan({});
+  assert.strictEqual(x.j(x.h.getWoAdmin_(x.admin, { status: 'SEMUA' })).temuan.length, 500);
+  assert.strictEqual(x.j(x.h.getPetaTemuan_(x.admin, { status: 'SEMUA' })).temuan.length, 502);
+});
+
 test('v1.0.58 selisih: pekerjaan tim dan WO ganda tanpa menyentuh baris temuan ikut selisih', () => {
   const x = konteksWo();
   const lama = new Date(Date.now() - 3600e3).toISOString();
@@ -10957,7 +11347,7 @@ test('review 8 Nov 2026 MySQL: jawaban jadi menu admin lain (grup, penghapus per
   assert.deepStrictEqual(hb('x', { tulis: true, menu: 'constructor' }), [], 'menu bernama milik prototipe objek');
   // setiap aksi baca yang disimpan terdaftar di PHP dengan menu SAMA dengan router (PHP tidak boleh lebih longgar)
   const php = require('fs').readFileSync(require('path').join(__dirname, '..', 'hosting', 'sisi-api', 'jawaban.php'), 'utf8');
-  const router = require('fs').readFileSync(require('path').join(__dirname, '..', 'backend', 'src', '02_Router.js'), 'utf8');
+  const router = require('fs').readFileSync(require('path').join(__dirname, '..', 'backend', 'src', 'modules', '01_Inti', '0103_Router.js'), 'utf8');
   Object.keys(gx.MYSQL_JAWABAN_).filter((a) => a !== 'getMaster').forEach((a) => {
     const m = new RegExp("'" + a + "' => \\[([^\\]]*)\\]").exec(php), r = new RegExp(a + ": \\{[^}]*menu: '([A-Z0-9_]+)'").exec(router);
     assert.ok(m && r, a + ' terdaftar di PHP dan router');
@@ -11133,4 +11523,148 @@ test('rencanaHitungUlangRealisasi_: jenis dari jenis_id, cadangan teks Jenis Pek
   assert.strictEqual(r.sama, 1, 'a sudah sama (angka teks "2" = 2)');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r.tanpaEksekusi.map((x) => x.realisasi_id))), ['d'], 'tanpa eksekusi AKTIF: tidak diubah');
   assert.strictEqual(r.tanpaJenis, 1);
+});
+
+// ---- 21 Nov 2026: lokasi sesudah Penggantian, Relokasi Trafo, Pembongkaran (0610_BA_Lokasi.js) ----
+function siapkanLokasi() {
+  const x = siapkanPdf();
+  x.atur();
+  const secS = U();
+  x.sheets.m.db_Jaringan.data.push([secS, 'TB-02', 'Serdang', '', 3, true]);   // tanpa pemetaan OwnerId
+  const iG = x.sheets.g.db_Gardu.data.findIndex((b) => b[x.HG.indexOf('No Gardu')] === 'TB0422');
+  const gardu = () => x.objek(x.HG, x.sheets.g.db_Gardu.data[iG]);
+  const ubahGardu = (k, v) => { x.sheets.g.db_Gardu.data[iG][x.HG.indexOf(k)] = v; };
+  const rekap = (baId) => x.objek(x.HR, x.sheets.g.Rekap_BA.data.find((b) => b[x.HR.indexOf('ba_id')] === baId));
+  const up = (baId, jenis, slot, revisi = false) => {
+    const buf = jpeg(800, 600);
+    return x.gg.uploadFotoBaGardu_(x.admin, { baId, jenis, slot, sumber: 'GALERI', sha256: crypto.createHash('sha256').update(buf).digest('hex'),
+      ukuranByte: buf.length, data: buf.toString('base64'), ...(revisi ? { revisi: true } : {}) });
+  };
+  const postAkhir = () => x.panggil.filter((p) => p.metode === 'post').pop();
+  const post = () => JSON.parse(postAkhir().o.payload);
+  return { ...x, secS, gardu, ubahGardu, rekap, up, post, postAkhir };
+}
+
+test('21 Nov 2026: Penggantian Trafo: lokasi sebelum dari master, section sesudah -> penyulang / OwnerId baru (kosong + peringatan bila tidak ketemu), master + PDF + koreksi', () => {
+  const x = siapkanLokasi();
+  const g0 = x.gardu(), baId = U();
+  assert.deepStrictEqual([g0.Penyulang, g0.OwnerId, g0.section_id], ['TB-01', '07020304', x.sec.kb]);
+  x.up(baId, 'Penggantian Trafo', 'NAMEPLATE'); x.up(baId, 'Penggantian Trafo', 'NAMEPLATE_SESUDAH');
+  const isi = (t = {}) => ({ baId, jenis: 'Penggantian Trafo', garduId: g0.gardu_id, tanggalBa: x.hari, tanggalPekerjaan: x.hari,
+    kvaSesudah: 160, merkSesudah: 'UNINDO', seriSesudah: 'U-1', tahunSesudah: 2026, asalTrafo: 'Gudang ULP',
+    sectionIdSesudah: x.secS, petugas1Id: x.pj.a, ...t });
+  const r = JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi())));
+  assert.strictEqual(r.status, 'OK');
+  assert.match(r.peringatan.join(' '), /OwnerId \/ External Reference sesudah kosong \(TB-02 \/ Serdang\)/);
+  const b = x.rekap(baId);
+  assert.deepStrictEqual([b.Penyulang, b.Section, b.section_id, b.OwnerId], ['TB-01', 'Kampung Baru - TB0005', x.sec.kb, '07020304'], 'sebelum = master');
+  assert.deepStrictEqual([b['Penyulang Sesudah'], b['Section Sesudah'], b.section_id_sesudah, b['OwnerId Sesudah'], b['External Reference Sesudah']],
+    ['TB-02', 'Serdang', x.secS, '', '']);
+  const g1 = x.gardu();
+  assert.deepStrictEqual([g1.Penyulang, g1.Section, g1['PTS/LBS'], g1.section_id, g1.OwnerId, g1['External Reference'], g1.Merk],
+    ['TB-02', 'Serdang', 'Serdang', x.secS, '', '', 'UNINDO'], 'master = lokasi sesudah, OwnerId dikosongkan');
+  const det = JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
+  assert.deepStrictEqual([det.penyulang, det.sectionId, det.penyulangSesudah, det.sectionIdSesudah, det.ownerIdSesudah], ['TB-01', x.sec.kb, 'TB-02', x.secS, '']);
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  const p = x.post();
+  assert.deepStrictEqual([p.data.penyulang, p.data.ownerId, p.data.penyulangSesudah, p.data.sectionSesudah, p.data.ownerIdSesudah], ['TB-01', '07020304', 'TB-02', 'Serdang', '']);
+  // koreksi: section sesudah kembali ke section lama -> OwnerId dihitung lagi (07020304), tanpa peringatan
+  const { jenis: _j, garduId: _g, tanggalBa: _t, ...ubah } = isi({ sectionIdSesudah: x.sec.kb });
+  const ub = JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...ubah, revision: x.gg.getBaGardu_(x.admin, { baId }).revision })));
+  assert.deepStrictEqual([ub.status, ub.peringatan], ['OK', []]);
+  assert.deepStrictEqual([x.rekap(baId)['OwnerId Sesudah'], x.gardu().OwnerId, x.gardu().Penyulang], ['07020304', '07020304', 'TB-01']);
+  // sesudah TTD, updateMaster memakai lokasi sesudah
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  kirimTtd(x, baId, pdfPalsu(3000));
+  const eam = JSON.parse(JSON.stringify(x.gg.kirimEamBaGardu_(x.admin, { baId })));
+  assert.ok(!eam.teks.includes('*LOKASI SESUDAH*'), 'section tidak berubah = tanpa blok lokasi sesudah');
+  x.ubahGardu('Penyulang', 'LAMA');
+  x.gg.updateMasterGarduBa_(x.admin, { baId });
+  assert.strictEqual(x.gardu().Penyulang, 'TB-01');
+});
+
+test('21 Nov 2026: BA Relokasi Trafo: nameplate + konstruksi lokasi baru wajib, master pindah lokasi (alamat, koordinat, penyulang, OwnerId), PDF /v2/ba/relokasi-trafo, koreksi, EAM', () => {
+  const x = siapkanLokasi();
+  const g0 = x.gardu(), baId = U();
+  x.up(baId, 'Relokasi Trafo', 'NAMEPLATE');
+  const isi = (t = {}) => ({ baId, jenis: 'Relokasi Trafo', garduId: g0.gardu_id, tanggalBa: x.hari, tanggalPekerjaan: x.hari,
+    alamatSesudah: 'Jl. Relokasi', koordinatSesudah: '-3.02, 106.47', sectionIdSesudah: x.secS, vendor: 'CV Pindah', petugas1Id: x.pj.a, ...t });
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi({ alamatSesudah: '' }))), 'FIELD_WAJIB');
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi())), 'FOTO_BELUM_LENGKAP', 'konstruksi lokasi baru wajib');
+  x.up(baId, 'Relokasi Trafo', 'FULL_GARDU_SESUDAH');
+  const r = JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi())));
+  assert.deepStrictEqual([r.status, r.noGardu, r.peringatan.length], ['OK', 'TB0422', 1]);
+  const g1 = x.gardu();
+  assert.deepStrictEqual([g1['Status Gardu'], g1.Alamat, g1.Lat, g1.Long, g1.Penyulang, g1.section_id, g1.Merk, g1['No Gardu'], g1['Jenis BA Terakhir']],
+    ['AKTIF', 'Jl. Relokasi', -3.02, 106.47, 'TB-02', x.secS, 'Trafindo', 'TB0422', 'Relokasi Trafo']);
+  const b = x.rekap(baId);
+  assert.deepStrictEqual([b.Alamat, b['Alamat Sesudah'], b['Lat Sesudah'], b.Penyulang, b['Penyulang Sesudah'], b['Status Gardu Sesudah BA'], b['Nama Peralatan Sesudah'], b['Diterapkan ke Master']],
+    ['Jl. Raya Toboali – Desa Kampung Baru', 'Jl. Relokasi', -3.02, 'TB-01', 'TB-02', 'AKTIF', 'TB0422', 'YA']);
+  const pdf = JSON.parse(JSON.stringify(x.gg.buatPdfBaGardu_(x.admin, { baId })));
+  assert.deepStrictEqual([pdf.statusPdf, pdf.namaFile], ['SELESAI', `BA-Relokasi-${r.idBa}.pdf`]);
+  assert.strictEqual(x.postAkhir().url, 'https://sisi2-pdf-staging-xyz.a.run.app/v2/ba/relokasi-trafo');
+  const p = x.post();
+  assert.deepStrictEqual([p.data.alamat, p.data.alamatSesudah, p.data.koordinatSesudah, p.data.penyulangSesudah], ['Jl. Raya Toboali – Desa Kampung Baru', 'Jl. Relokasi', '-3.02, 106.47', 'TB-02']);
+  assert.deepStrictEqual(Object.keys(p.foto).sort(), ['FULL_GARDU_SESUDAH', 'NAMEPLATE']);
+  const det = JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId })));
+  assert.deepStrictEqual([det.jenis, det.alamatSesudah, det.koordinatSesudah, det.sectionIdSesudah, det.foto], ['Relokasi Trafo', 'Jl. Relokasi', '-3.02, 106.47', x.secS, ['NAMEPLATE', 'FULL_GARDU_SESUDAH']]);
+  const { jenis: _j, garduId: _g, tanggalBa: _t, ...ubah } = isi({ alamatSesudah: 'Jl. Koreksi', sectionIdSesudah: x.sec.kb });
+  const ub = JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...ubah, revision: det.revision })));
+  assert.deepStrictEqual([ub.status, x.gardu().Alamat, x.gardu().OwnerId], ['OK', 'Jl. Koreksi', '07020304']);
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  kirimTtd(x, baId, pdfPalsu(3000));
+  const eam = JSON.parse(JSON.stringify(x.gg.kirimEamBaGardu_(x.admin, { baId })));
+  assert.ok(eam.teks.includes('*RELOKASI TRAFO ULP TOBOALI*') && eam.teks.includes('*LOKASI SESUDAH*') && eam.teks.includes('Alamat : Jl. Koreksi'));
+  x.ubahGardu('Alamat', 'LAMA');
+  x.gg.updateMasterGarduBa_(x.admin, { baId });
+  assert.strictEqual(x.gardu().Alamat, 'Jl. Koreksi', 'update master = lokasi sesudah, bukan lokasi lama');
+});
+
+test('21 Nov 2026: Pembongkaran Sementara (AKTIF -> TIDAK AKTIF) lalu Pembongkaran Trafo (-> BATAL, nomor bisa dipakai ulang), alasan + lokasi penyimpanan wajib, PDF', () => {
+  const x = siapkanLokasi();
+  const g0 = x.gardu(), baS = U(), baP = U();
+  const isi = (baId, jenis, t = {}) => ({ baId, jenis, garduId: g0.gardu_id, tanggalBa: x.hari, tanggalPekerjaan: x.hari,
+    alasanBongkar: 'Trafo dipindah sementara karena pelebaran jalan', lokasiPenyimpanan: 'Gudang ULP Toboali', petugas1Id: x.pj.a, ...t });
+  x.up(baS, 'Pembongkaran Sementara Trafo', 'NAMEPLATE');
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi(baS, 'Pembongkaran Sementara Trafo', { lokasiPenyimpanan: '' }))), 'FIELD_WAJIB');
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi(baS, 'Pembongkaran Sementara Trafo'))), 'FOTO_BELUM_LENGKAP');
+  x.up(baS, 'Pembongkaran Sementara Trafo', 'FULL_GARDU');
+  const r = JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi(baS, 'Pembongkaran Sementara Trafo'))));
+  assert.strictEqual(r.status, 'OK');
+  assert.deepStrictEqual([x.gardu()['Status Gardu'], x.gardu()['No Gardu'], x.gardu().Merk], ['TIDAK AKTIF', 'TB0422', 'Trafindo'], 'nomor + data trafo tetap');
+  const b = x.rekap(baS);
+  assert.deepStrictEqual([b['Alasan Pembongkaran'], b['Lokasi Penyimpanan'], b['Status Gardu Sesudah BA']], ['Trafo dipindah sementara karena pelebaran jalan', 'Gudang ULP Toboali', 'TIDAK AKTIF']);
+  const pdf = JSON.parse(JSON.stringify(x.gg.buatPdfBaGardu_(x.admin, { baId: baS })));
+  assert.strictEqual(pdf.namaFile, `BA-Bongkar-Sementara-${r.idBa}.pdf`);
+  assert.deepStrictEqual([x.post().data.alasanBongkar, x.post().data.statusGarduSesudah], ['Trafo dipindah sementara karena pelebaran jalan', 'TIDAK AKTIF']);
+  // gardu TIDAK AKTIF: bongkar sementara lagi ditolak, pembongkaran permanen boleh
+  const baS2 = U();
+  x.up(baS2, 'Pembongkaran Sementara Trafo', 'NAMEPLATE'); x.up(baS2, 'Pembongkaran Sementara Trafo', 'FULL_GARDU');
+  assert.strictEqual(kodeError(() => x.gg.simpanBaGardu_(x.admin, isi(baS2, 'Pembongkaran Sementara Trafo'))), 'GARDU_TIDAK_AKTIF');
+  x.up(baP, 'Pembongkaran Trafo', 'NAMEPLATE'); x.up(baP, 'Pembongkaran Trafo', 'FULL_GARDU');
+  const rp = JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, isi(baP, 'Pembongkaran Trafo', { alasanBongkar: 'Gardu dibongkar permanen' }))));
+  assert.strictEqual(rp.status, 'OK');
+  assert.strictEqual(x.gardu()['Status Gardu'], 'BATAL');
+  assert.ok(JSON.parse(JSON.stringify(x.gg.getNomorGarduBaru_(x.admin, { prefix: 'TB' }))).batal.some((y) => y.noGardu === 'TB0422'), 'nomor ditawarkan ulang');
+  x.gg.buatPdfBaGardu_(x.admin, { baId: baP });
+  assert.strictEqual(x.postAkhir().url, 'https://sisi2-pdf-staging-xyz.a.run.app/v2/ba/pembongkaran-trafo');
+  // koreksi alasan (BA terakhir) -> master tetap BATAL
+  const det = JSON.parse(JSON.stringify(x.gg.getBaGardu_(x.admin, { baId: baP })));
+  assert.deepStrictEqual([det.alasanBongkar, det.lokasiPenyimpanan, det.statusGarduSesudah], ['Gardu dibongkar permanen', 'Gudang ULP Toboali', 'BATAL']);
+  const { jenis: _j, garduId: _g, tanggalBa: _t, ...ubah } = isi(baP, 'Pembongkaran Trafo', { alasanBongkar: 'Koreksi alasan' });
+  assert.strictEqual(JSON.parse(JSON.stringify(x.gg.ubahBaGardu_(x.admin, { ...ubah, revision: det.revision }))).status, 'OK');
+  assert.deepStrictEqual([x.rekap(baP)['Alasan Pembongkaran'], x.gardu()['Status Gardu']], ['Koreksi alasan', 'BATAL']);
+});
+
+test('21 Nov 2026: ADMIN_tambahKolomRekapBa: kolom baru ditambah di ujung bila header lama = awalan, selain itu tidak menulis', () => {
+  const x = siapkanBa();
+  x.gg.Session = { getActiveUser: () => ({ getEmail: () => 'x@y.z' }) };
+  const H = x.sheets.g.Rekap_BA.data[0];
+  H.splice(H.length - 3, 3);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.gg.ADMIN_tambahKolomRekapBa())), { ditambah: 3, beda: 0 });
+  assert.deepStrictEqual(H.slice(-3), ['Alamat Sesudah', 'OwnerId Sesudah', 'External Reference Sesudah']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(x.gg.ADMIN_tambahKolomRekapBa())), { ditambah: 0, beda: 0 }, 'diulang aman');
+  H.splice(H.length - 3, 3); H[1] = 'GESER';
+  assert.strictEqual(x.gg.ADMIN_tambahKolomRekapBa().ditambah, 0);
+  assert.strictEqual(H.length, x.gg.REKAP_BA_HEADER_.length - 3, 'header bergeser tidak ditulis');
 });

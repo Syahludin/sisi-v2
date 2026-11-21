@@ -1,4 +1,4 @@
-// Langkah 0 optimasi kecepatan (6 Nov 2026): ukur lama tiap permintaan doPost / rpc (backend/src/08_Ukur.js).
+// Langkah 0 optimasi kecepatan (6 Nov 2026): ukur lama tiap permintaan doPost / rpc (backend/src/modules/01_Inti/0109_Ukur.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const { buatKonteks } = require('./harness');

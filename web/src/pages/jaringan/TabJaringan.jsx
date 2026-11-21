@@ -96,6 +96,25 @@ function FormSection({ awal, section, onTutup, onKirim }) {
           {galat.section && <small className="k-galat">{galat.section}</small>}
         </label>
         <label className="vt-isian">
+          <span className="k-label">GI</span>
+          <input className="k-input" value={i.gi} maxLength={80} placeholder="mis. TOBOALI" onChange={(e) => ubah({ gi: e.target.value })} />
+        </label>
+        {[['kodeGi', 'Kode GI'], ['kodePenyulang', 'Kode Penyulang'], ['kodeSection', 'Kode Section']].map(([k, label]) => (
+          <label key={k} className="vt-isian">
+            <span className="k-label">{label} (2 digit)</span>
+            <input className={'k-input' + (galat[k] ? ' k-input--galat' : '')} value={i[k]} maxLength={2} inputMode="numeric" placeholder="mis. 07" onChange={(e) => ubah({ [k]: e.target.value })} />
+            {galat[k] && <small className="k-galat">{galat[k]}</small>}
+          </label>
+        ))}
+        <label className="vt-isian">
+          <span className="k-label">Jenis Pemutus</span>
+          <input className="k-input" value={i.jenisPemutus} maxLength={80} placeholder="mis. PMT, LBS, RECLOSER" onChange={(e) => ubah({ jenisPemutus: e.target.value })} />
+        </label>
+        <label className="vt-isian">
+          <span className="k-label">Nama Pemutus</span>
+          <input className="k-input" value={i.namaPemutus} maxLength={80} onChange={(e) => ubah({ namaPemutus: e.target.value })} />
+        </label>
+        <label className="vt-isian">
           <span className="k-label">Section Induk</span>
           <select className="k-input" value={i.parentSectionId} onChange={(e) => ubah({ parentSectionId: e.target.value })}>
             <option value="">Tidak ada</option>

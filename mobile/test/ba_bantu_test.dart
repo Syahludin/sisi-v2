@@ -64,17 +64,22 @@ void main() {
     for (final j in KatalogBa.trafo) {
       expect(j.kapan.isNotEmpty, isTrue, reason: j.nama);
     }
-    expect(KatalogBa.trafo.where((j) => j.siap).map((j) => j.nama), ['Pengoperasian Trafo', 'Penggantian Trafo', 'Pemeriksaan Trafo']);
+    // 21 Nov 2026: semua jenis trafo siap (+ Relokasi, Pembongkaran Sementara, Pembongkaran)
+    expect(KatalogBa.trafo.where((j) => j.siap).map((j) => j.nama), ['Pengoperasian Trafo', 'Penggantian Trafo', 'Relokasi Trafo', 'Pemeriksaan Trafo',
+      'Pemeriksaan Kubikel', 'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo']);
+    expect(KatalogBa.trafo.every((j) => jenisBaForm.contains(j.nama)), isTrue);
+    expect(KatalogBa.trafo.firstWhere((j) => j.nama == 'Pembongkaran Trafo').alur, [('AKTIF', 'BATAL'), ('TIDAK AKTIF', 'BATAL')]);
     expect(KatalogBa.trafo.first.alur, [('', 'AKTIF')]);
     expect(KatalogBa.trafo.firstWhere((j) => j.nama == 'Penggantian Trafo').alur, [('AKTIF', 'AKTIF'), ('TIDAK AKTIF', 'AKTIF')]);
     expect(KatalogBa.trafo.firstWhere((j) => j.nama == 'Pemeriksaan Trafo').alur, isEmpty);
   });
 
-  test('v1.0.46: Pemeriksaan Trafo: gardu + Petugas 1 wajib, lampiran 1..6 opsional, tanpa EAM / Update Master', () {
+  test('v1.0.46: Pemeriksaan Trafo: gardu + nameplate + Petugas 1 wajib, lampiran 1..6 opsional, tanpa EAM / Update Master', () {
     expect(cekKelengkapanPemeriksaanBa(garduId: null, petugas1Id: 'p1'), 'Pilih gardu dari Master Gardu dulu.');
-    expect(cekKelengkapanPemeriksaanBa(garduId: 'g1', petugas1Id: null), 'Pilih Petugas 1.');
-    expect(cekKelengkapanPemeriksaanBa(garduId: 'g1', petugas1Id: 'p1'), isNull);
-    expect(slotFotoPemeriksaan.map((s) => s.$1), ['LAMPIRAN_1', 'LAMPIRAN_2', 'LAMPIRAN_3', 'LAMPIRAN_4', 'LAMPIRAN_5', 'LAMPIRAN_6']);
+    expect(cekKelengkapanPemeriksaanBa(garduId: 'g1', petugas1Id: null, slotTerisi: {'NAMEPLATE'}), 'Pilih Petugas 1.');
+    expect(cekKelengkapanPemeriksaanBa(garduId: 'g1', petugas1Id: 'p1'), 'Foto belum lengkap: Nameplate Trafo.');
+    expect(cekKelengkapanPemeriksaanBa(garduId: 'g1', petugas1Id: 'p1', slotTerisi: {'NAMEPLATE'}), isNull);
+    expect(slotFotoPemeriksaan.map((s) => s.$1), ['NAMEPLATE', 'LAMPIRAN_1', 'LAMPIRAN_2', 'LAMPIRAN_3', 'LAMPIRAN_4', 'LAMPIRAN_5', 'LAMPIRAN_6']);
     expect(jenisBaForm.contains('Pemeriksaan Trafo'), isTrue);
     expect([jenisBaMaster('Pengoperasian Trafo'), jenisBaMaster('Penggantian Trafo'), jenisBaMaster('Pemeriksaan Trafo')], [true, true, false]);
   });

@@ -13,15 +13,24 @@ import 'ba_pengoperasian_screen.dart';
 import 'daftar_ba_screen.dart';
 
 /// Jenis BA yang punya form di HP (BA_JENIS_SIAP_ server).
-const jenisBaForm = {'Pengoperasian Trafo', 'Penggantian Trafo', 'Pemeriksaan Trafo', ...jenisBaSwitching};   // v1.0.49 + switching
+const jenisBaForm = {
+  'Pengoperasian Trafo', 'Penggantian Trafo', 'Relokasi Trafo', 'Pemeriksaan Trafo', 'Pemeriksaan Kubikel',
+  'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo', ...jenisBaSwitching, // v1.0.49 + switching, 21 Nov 2026 + relokasi / pembongkaran
+};
 
 /// v1.0.46: jenis BA yang mengubah Master Gardu + punya teks EAM v1 (BA_JENIS_MASTER_ server). Pemeriksaan tidak.
-bool jenisBaMaster(String jenis) => jenis == 'Pengoperasian Trafo' || jenis == 'Penggantian Trafo';
+bool jenisBaMaster(String jenis) =>
+    const {'Pengoperasian Trafo', 'Penggantian Trafo', 'Relokasi Trafo', 'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo'}.contains(jenis);
 
 /// Layar form BA baru / edit ([ubahBaId]) untuk [jenis] (harus anggota [jenisBaForm]).
 Widget layarFormBa(Deps deps, Sesi sesi, String jenis, {String? ubahBaId}) => switch (jenis) {
       'Penggantian Trafo' => BaPenggantianScreen(deps: deps, sesi: sesi, ubahBaId: ubahBaId),
       'Pemeriksaan Trafo' => BaPemeriksaanScreen(deps: deps, sesi: sesi, ubahBaId: ubahBaId),
+      'Pemeriksaan Kubikel' => BaPemeriksaanScreen(deps: deps, sesi: sesi, ubahBaId: ubahBaId, kubikel: true),
+      'Relokasi Trafo' ||
+      'Pembongkaran Sementara Trafo' ||
+      'Pembongkaran Trafo' =>
+        BaPemeriksaanScreen(deps: deps, sesi: sesi, ubahBaId: ubahBaId, jenis: jenis),
       _ when jenisBaSwitching.contains(jenis) => BaSwitchingScreen(deps: deps, sesi: sesi, jenis: jenis, ubahBaId: ubahBaId),
       _ => BaPengoperasianScreen(deps: deps, sesi: sesi, ubahBaId: ubahBaId),
     };
@@ -71,9 +80,14 @@ class KatalogBa {
       kapan: 'Pemasangan Gardu Baru untuk didaftarkan di EAM',
       alur: [('', 'AKTIF')],
       sumber: 'Input baru (bukan dari Master Gardu)',
-      kartu: ['Identitas BA (prefix, nomor gardu, tanggal BA & pekerjaan)', 'Identitas Trafo', 'Identitas PHB-TR',
-              'Data Pengoperasian (kepemilikan, OwnerId, External Ref, perluasan SUTM, vendor)', 'Pemeriksa & Mengetahui'],
-      foto: ['Nameplate Trafo', 'Foto Full Gardu', 'Nameplate PHB-TR', 'Box PHB-TR'],
+      kartu: [
+        'Identitas BA (prefix, nomor gardu, tanggal BA & pekerjaan)',
+        'Identitas Trafo',
+        'Identitas PHB-TR',
+        'Data Pengoperasian (kepemilikan, OwnerId, External Ref, perluasan SUTM, vendor)',
+        'Pemeriksa & Mengetahui'
+      ],
+      foto: ['Nameplate Trafo', 'Foto Full Gardu', 'Nameplate PHB-TR', 'Box PHB-TR (gardu Beton: nameplate + foto kubikel incoming / outgoing)'],
       siap: true,
     ),
     JenisBa(
@@ -83,9 +97,36 @@ class KatalogBa {
       kapan: 'Penggantian Trafo / Box PHB-TR dengan Nomor Gardu yang sudah terdaftar di EAM',
       alur: [('AKTIF', 'AKTIF'), ('TIDAK AKTIF', 'AKTIF')],
       sumber: 'Pilih gardu dari Master Gardu',
-      kartu: ['Identitas BA', 'Data Trafo Awal + PHB-TR Lama', 'Data Trafo Sesudah (asal trafo, jurusan)',
-              'PHB-TR Sesudah (saklar: PHB-TR diganti / tetap)', 'Pemeriksa & Mengetahui'],
-      foto: ['Nameplate Trafo Sebelum', 'Nameplate Trafo Sesudah', 'Konstruksi Trafo Sebelum & Sesudah (opsional)', 'Nameplate & Box PHB-TR Sesudah (jika PHB-TR diganti)'],
+      kartu: [
+        'Identitas BA',
+        'Data Trafo Awal + PHB-TR Lama',
+        'Data Trafo Sesudah (asal trafo, jurusan)',
+        'PHB-TR Sesudah (saklar: PHB-TR diganti / tetap)',
+        'Pemeriksa & Mengetahui'
+      ],
+      foto: [
+        'Nameplate Trafo Sebelum',
+        'Nameplate Trafo Sesudah',
+        'Konstruksi Trafo Sebelum & Sesudah (opsional)',
+        'Nameplate & Box PHB-TR Sesudah (jika PHB-TR diganti)',
+        'Nameplate & foto kubikel Sesudah (gardu Beton, jika kubikel diganti / konstruksi berubah ke Beton)'
+      ],
+      siap: true,
+    ),
+    JenisBa(
+      nama: 'Relokasi Trafo',
+      ikon: Icons.local_shipping_outlined,
+      warna: AppColors.navy700,
+      kapan: 'Gardu PINDAH LOKASI: trafo dan PHB-TR tetap, alamat / koordinat / penyulang / section baru. Nomor gardu tetap.',
+      alur: [('AKTIF', 'AKTIF'), ('TIDAK AKTIF', 'AKTIF')],
+      sumber: 'Pilih gardu dari Master Gardu',
+      kartu: [
+        'Identitas BA',
+        'Data Trafo & PHB-TR',
+        'Lokasi Sesudah (alamat, koordinat, penyulang, section, vendor, catatan)',
+        'Pemeriksa & Mengetahui'
+      ],
+      foto: ['Nameplate Trafo (wajib)', 'Konstruksi Lokasi Baru (wajib)', 'Konstruksi Lokasi Lama, Nameplate & Box PHB-TR (opsional)'],
       siap: true,
     ),
     JenisBa(
@@ -96,7 +137,18 @@ class KatalogBa {
       alur: [],
       sumber: 'Pilih gardu dari Master Gardu',
       kartu: ['Identitas BA', 'Data Trafo', 'Lampiran Pemeriksaan 1-6', 'Kesimpulan & Catatan', 'Pemeriksa & Mengetahui'],
-      foto: ['Lampiran 1 s.d. 6 (opsional)'],
+      foto: ['Nameplate Trafo (wajib)', 'Lampiran 1 s.d. 6 (opsional)'],
+      siap: true,
+    ),
+    JenisBa(
+      nama: 'Pemeriksaan Kubikel',
+      ikon: Icons.view_in_ar_outlined,
+      warna: AppColors.cyan600,
+      kapan: 'Kubikel incoming + outgoing gardu Beton DIPERIKSA. Gardu tidak berubah.',
+      alur: [],
+      sumber: 'Pilih gardu Beton dari Master Gardu',
+      kartu: ['Identitas BA', 'Data Trafo & Kubikel', 'Kesimpulan & Catatan', 'Pemeriksa & Mengetahui'],
+      foto: ['Nameplate Trafo, Nameplate Kubikel Incoming & Outgoing (wajib)', 'Lampiran 1 s.d. 6 (opsional)'],
       siap: true,
     ),
     JenisBa(
@@ -107,17 +159,19 @@ class KatalogBa {
       alur: [('AKTIF', 'TIDAK AKTIF')],
       sumber: 'Pilih gardu dari Master Gardu',
       kartu: ['Identitas BA', 'Data Trafo', 'Pembongkaran (alasan, lokasi penyimpanan, catatan)', 'Pemeriksa & Mengetahui'],
-      foto: ['Nameplate Trafo', 'Foto Full Gardu'],
+      foto: ['Nameplate Trafo (wajib)', 'Gardu Sebelum Dibongkar (wajib)', 'Lokasi Sesudah Dibongkar, Nameplate PHB-TR (opsional)'],
+      siap: true,
     ),
     JenisBa(
       nama: 'Pembongkaran Trafo',
       ikon: Icons.remove_circle_outline_rounded,
       warna: AppColors.red700,
-      kapan: 'Gardu DIBONGKAR PERMANEN.',
-      alur: [('AKTIF', 'BONGKAR RAMPUNG'), ('TIDAK AKTIF', 'BONGKAR RAMPUNG')],
+      kapan: 'Gardu DIBONGKAR PERMANEN. Nomor gardu menjadi BATAL dan bisa dipakai ulang untuk Pengoperasian.',
+      alur: [('AKTIF', 'BATAL'), ('TIDAK AKTIF', 'BATAL')],
       sumber: 'Pilih gardu dari Master Gardu',
       kartu: ['Identitas BA', 'Data Trafo', 'Pembongkaran (alasan, lokasi penyimpanan, catatan)', 'Pemeriksa & Mengetahui'],
-      foto: ['Nameplate Trafo', 'Foto Full Gardu'],
+      foto: ['Nameplate Trafo (wajib)', 'Gardu Sebelum Dibongkar (wajib)', 'Lokasi Sesudah Dibongkar, Nameplate PHB-TR (opsional)'],
+      siap: true,
     ),
   ];
 
@@ -249,7 +303,8 @@ class BeritaAcaraScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: AppColors.accent100, borderRadius: BorderRadius.circular(12)),
-              child: const Text('Form jenis BA ini sedang disiapkan. Untuk sekarang yang sudah bisa: Pengoperasian, Penggantian, Pemeriksaan Trafo, dan semua BA Switching.',
+              child: const Text(
+                  'Form jenis BA ini sedang disiapkan. Untuk sekarang yang sudah bisa: Pengoperasian, Penggantian, Pemeriksaan Trafo, Pemeriksaan Kubikel, dan semua BA Switching.',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.accent700)),
             ),
             const SizedBox(height: 12),
@@ -331,7 +386,8 @@ class _Panduan extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 6),
-            Text(teks, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, height: 1.25, color: Colors.white, fontWeight: FontWeight.w600)),
+            Text(teks,
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, height: 1.25, color: Colors.white, fontWeight: FontWeight.w600)),
           ]),
         );
     Widget panah() => const Padding(
@@ -482,7 +538,8 @@ class _AlurChip extends StatelessWidget {
       for (final a in j.alur)
         Row(mainAxisSize: MainAxisSize.min, children: [
           _chip(a.$1),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Icon(Icons.arrow_forward_rounded, size: 13, color: AppColors.neutral400)),
+          const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 3), child: Icon(Icons.arrow_forward_rounded, size: 13, color: AppColors.neutral400)),
           _chip(a.$2),
         ]),
     ]);

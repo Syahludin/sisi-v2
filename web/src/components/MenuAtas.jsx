@@ -116,7 +116,7 @@ export default function MenuAtas({ feeder, rel, aktif, tutup, onPilih, onLepas, 
                 {m.nama}
                 <span className="ma-tip" role="tooltip"><b>{m.nama}</b>{m.desc}</span>
               </button>
-              <button type="button" className="ma-x" aria-label={'Tutup ' + m.nama} title={'Tutup ' + m.nama} onClick={() => onLepas(m.kode)}>×</button>
+              <button type="button" className="ma-x" aria-label={'Tutup ' + m.nama} title={'Tutup ' + m.nama} onClick={() => onLepas(m.kode)}><svg viewBox="0 0 10 10" width="7" height="7" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg></button>
               </div>
             </div>
           );
@@ -135,7 +135,7 @@ export default function MenuAtas({ feeder, rel, aktif, tutup, onPilih, onLepas, 
                       <button type="button" className="ma-lagi-buka" onClick={() => { setLagiBuka(false); pilih(m); }}>
                         <code>FEEDER {noFeeder.get(m.kode)}</code><span>{m.nama}</span>
                       </button>
-                      <button type="button" className="ma-lagi-x" aria-label={'Tutup ' + m.nama} title={'Tutup ' + m.nama} onClick={() => onLepas(m.kode)}>×</button>
+                      <button type="button" className="ma-lagi-x" aria-label={'Tutup ' + m.nama} title={'Tutup ' + m.nama} onClick={() => onLepas(m.kode)}><svg viewBox="0 0 10 10" width="7" height="7" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg></button>
                     </li>
                   ))}
                 </ul>

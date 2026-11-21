@@ -14,7 +14,7 @@ export const BUKAN_PERBESAR = 'button, a, summary, select, input, label, table, 
  * teks, CSS memakai --ggn-s untuk ukuran huruf.
  */
 export const SKALA_BESAR = 1.6;
-const SkalaGrafik = createContext(1);
+export const SkalaGrafik = createContext(1);
 
 /**
  * Kartu grafik: klik area kosong kartu = isi kartu yang sama dibuka besar di dialog (Esc / klik latar / Tutup = kembali).

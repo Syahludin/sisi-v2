@@ -81,7 +81,35 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(self.kirim(p, {"versi": 1, "data": {}, "foto": {"SLD": jpeg_b64()}}).get_json()["kode"], "FORMAT_SALAH")
         self.assertEqual(self.kirim(p, {"versi": 1, "data": {"a": "x" * 3000}}).get_json()["kode"], "FORMAT_SALAH")
         self.assertEqual(self.kirim(p, {"versi": 1, "data": {"a": {"b": 1}}}).get_json()["kode"], "FORMAT_SALAH")
-        self.assertEqual(self.kirim("/v2/ba/pembongkaran-trafo", {"versi": 1, "data": {}}).get_json()["kode"], "JENIS_TIDAK_ADA")
+        self.assertEqual(self.kirim("/v2/ba/kerusakan-trafo", {"versi": 1, "data": {}}).get_json()["kode"], "JENIS_TIDAK_ADA")
+
+    def test_render_lokasi_bongkar(self):
+        """21 Nov 2026: Penggantian semua komponen berubah, Relokasi, Pembongkaran Sementara / Permanen."""
+        halaman = lambda b: b.count(b"/Type /Page" + bytes([10])) + b.count(b"/Type /Page ")
+        kub = {"kubikelIncomingMerk": "ABB", "kubikelIncomingSeri": "KI-1", "kubikelIncomingTahun": "2020",
+               "kubikelOutgoingMerk": "Schneider", "kubikelOutgoingSeri": "KO-1", "kubikelOutgoingTahun": "2021"}
+        ganti = {**DATA, **{k + "Sesudah": v for k, v in kub.items()}, "jenisPekerjaan": "Penggantian Trafo",
+                 "konstruksiSesudah": "Beton", "kapasitasSesudah": "400", "merkSesudah": "UNINDO", "nomorSeriSesudah": "U-1",
+                 "tahunSesudah": "2026", "asalTrafo": "TB0100", "penyulangSesudah": "TB-02", "sectionSesudah": "Serdang",
+                 "ownerIdSesudah": "", "externalRefSesudah": "", "jurusanSesudah": "6", "catatan": "Semua komponen diganti."}
+        r = self.kirim("/v2/ba/penggantian-trafo", {"versi": 1, "idBa": DATA["nomorBA"], "data": ganti,
+                                                    "foto": {"NAMEPLATE": jpeg_b64(), "NAMEPLATE_SESUDAH": jpeg_b64()}})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertEqual(halaman(r.data), 3, "isi lanjut ke halaman 2 + lampiran")
+        relok = {**DATA, "jenisPekerjaan": "Relokasi Trafo", "alamatSesudah": "Jl. Baru", "koordinatSesudah": "-3.02, 106.47",
+                 "penyulangSesudah": "TB-02", "sectionSesudah": "Serdang", "ownerIdSesudah": "07020399", "externalRefSesudah": "X"}
+        r = self.kirim("/v2/ba/relokasi-trafo", {"versi": 1, "idBa": DATA["nomorBA"], "data": relok,
+                                                 "foto": {"NAMEPLATE": jpeg_b64(), "FULL_GARDU_SESUDAH": jpeg_b64()}})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertIn(halaman(r.data), (2, 3))
+        for jalur in ("pembongkaran-sementara-trafo", "pembongkaran-trafo"):
+            bongkar = {**DATA, "alasanBongkar": "Pelebaran jalan", "lokasiPenyimpanan": "Gudang ULP", "statusGarduSesudah": "TIDAK AKTIF"}
+            r = self.kirim("/v2/ba/" + jalur, {"versi": 1, "idBa": DATA["nomorBA"], "data": bongkar,
+                                               "foto": {"NAMEPLATE": jpeg_b64(), "FULL_GARDU": jpeg_b64()}})
+            self.assertEqual(r.status_code, 200, r.data[:300])
+            self.assertEqual(halaman(r.data), 2, "isi 1 halaman + lampiran")
+        # slot jenis lain ditolak
+        self.assertEqual(self.kirim("/v2/ba/relokasi-trafo", {"versi": 1, "data": relok, "foto": {"LAMPIRAN_1": jpeg_b64()}}).get_json()["kode"], "FORMAT_SALAH")
 
     def test_render_penggantian(self):
         data = {
@@ -102,14 +130,14 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.data[:300])
         self.assertEqual(r.mimetype, "application/pdf")
         self.assertTrue(r.data.startswith(b"%PDF"))
-        self.assertEqual(r.data.count(b"/Type /Page\n") + r.data.count(b"/Type /Page "), 2)
+        self.assertEqual(r.data.count(b"/Type /Page\n") + r.data.count(b"/Type /Page "), 3)
 
     def test_render_pemeriksaan(self):
         data = {**DATA, "jenisPekerjaan": "Pemeriksaan Trafo",
                 "kesimpulan": "Tahanan isolasi baik, trafo layak operasi. " * 6, "catatan": "Megger 5 kV"}
         halaman = lambda b: b.count(b"/Type /Page" + bytes([10])) + b.count(b"/Type /Page ")
         r = self.kirim("/v2/ba/pemeriksaan-trafo", {"versi": 1, "idBa": data["nomorBA"], "data": data,
-                                                    "foto": {"LAMPIRAN_1": jpeg_b64(), "LAMPIRAN_4": jpeg_b64(900, 1600), "LAMPIRAN_6": jpeg_b64()}})
+                                                    "foto": {"NAMEPLATE": jpeg_b64(), "LAMPIRAN_1": jpeg_b64(), "LAMPIRAN_4": jpeg_b64(900, 1600), "LAMPIRAN_6": jpeg_b64()}})
         self.assertEqual(r.status_code, 200, r.data[:300])
         self.assertTrue(r.data.startswith(b"%PDF"))
         self.assertEqual(halaman(r.data), 2)
@@ -117,6 +145,50 @@ class EngineTest(unittest.TestCase):
         r = self.kirim("/v2/ba/pemeriksaan-trafo", {"versi": 1, "idBa": data["nomorBA"], "data": data, "foto": {}})
         self.assertEqual(r.status_code, 200, r.data[:300])
         self.assertEqual(halaman(r.data), 1)
+
+    def test_render_kubikel(self):
+        """BA kubikel (konstruksi Beton): Pengoperasian, Penggantian Portal -> Beton, Pemeriksaan Kubikel."""
+        halaman = lambda b: b.count(b"/Type /Page" + bytes([10])) + b.count(b"/Type /Page ")
+        kub = {"kubikelIncomingMerk": "ABB", "kubikelIncomingSeri": "KI-1", "kubikelIncomingTahun": "2020",
+               "kubikelOutgoingMerk": "Schneider", "kubikelOutgoingSeri": "KO-1", "kubikelOutgoingTahun": "2021"}
+        ses = {k + "Sesudah": v.replace("1", "2") for k, v in kub.items()}
+        foto_kub = {k: jpeg_b64() for k in ("NAMEPLATE_KUBIKEL_INCOMING", "NAMEPLATE_KUBIKEL_OUTGOING",
+                                            "FOTO_KUBIKEL_INCOMING", "FOTO_KUBIKEL_OUTGOING")}
+        # Pengoperasian Beton: 6 foto (nameplate trafo, konstruksi, 4 kubikel), tanpa PHB-TR
+        op = {**DATA, "konstruksi": "Beton", "phbMerk": "", "phbSeri": "", "phbTahun": "", **kub}
+        r = self.kirim("/v2/ba/pengoperasian-trafo", {"versi": 1, "idBa": op["nomorBA"], "data": op,
+                                                      "foto": {"NAMEPLATE": jpeg_b64(), "FULL_GARDU": jpeg_b64(), **foto_kub}})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertEqual(halaman(r.data), 2)
+        # Penggantian Portal -> Beton: kubikel baru wajib sesudah, PHB-TR sebelum tetap tampil
+        gt = {**DATA, "jenisPekerjaan": "Penggantian Trafo", "konstruksiSesudah": "Beton", "kubikelDiganti": "YA", **ses,
+              "kapasitasSesudah": "50", "merkSesudah": "SINARINDO", "nomorSeriSesudah": "163308344", "tahunSesudah": "2016",
+              "asalTrafo": "Gudang UP3", "jurusanSesudah": "2"}
+        foto = {"NAMEPLATE": jpeg_b64(), "NAMEPLATE_SESUDAH": jpeg_b64(), **{k + "_SESUDAH": v for k, v in foto_kub.items()}}
+        r = self.kirim("/v2/ba/penggantian-trafo", {"versi": 1, "idBa": gt["nomorBA"], "data": gt, "foto": foto})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertEqual(halaman(r.data), 3)   # 21 Nov 2026: tabel sebelum | sesudah 2 halaman + lampiran
+        # Penggantian Beton -> Portal: kubikel sebelum tampil, PHB-TR baru sesudah
+        bp = {**DATA, "jenisPekerjaan": "Penggantian Trafo", "konstruksi": "Beton", "konstruksiSesudah": "Portal", **kub,
+              "phbMerkSesudah": "MZM", "phbSeriSesudah": "195", "phbTahunSesudah": "2026", "kapasitasSesudah": "50"}
+        r = self.kirim("/v2/ba/penggantian-trafo", {"versi": 1, "idBa": bp["nomorBA"], "data": bp,
+                                                    "foto": {"NAMEPLATE": jpeg_b64(), "NAMEPLATE_SESUDAH": jpeg_b64(), "NAMEPLATE_PHB_SESUDAH": jpeg_b64()}})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        # Pemeriksaan Kubikel: nameplate incoming + outgoing + lampiran; tanpa foto = 1 halaman
+        pk = {**DATA, "jenisPekerjaan": "Pemeriksaan Kubikel", "konstruksi": "Beton", "kesimpulan": "Kubikel baik.", "catatan": "Cek visual", **kub}
+        r = self.kirim("/v2/ba/pemeriksaan-kubikel", {"versi": 1, "idBa": pk["nomorBA"], "data": pk,
+                                                      "foto": {"NAMEPLATE_KUBIKEL_INCOMING": jpeg_b64(), "NAMEPLATE_KUBIKEL_OUTGOING": jpeg_b64(), "LAMPIRAN_2": jpeg_b64()}})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertTrue(r.data.startswith(b"%PDF"))
+        self.assertEqual(halaman(r.data), 2)
+        r = self.kirim("/v2/ba/pemeriksaan-kubikel", {"versi": 1, "idBa": pk["nomorBA"], "data": pk, "foto": {}})
+        self.assertEqual(r.status_code, 200, r.data[:300])
+        self.assertEqual(halaman(r.data), 1)
+        # slot kubikel ditolak di jenis lain
+        r = self.kirim("/v2/ba/pemeriksaan-trafo", {"versi": 1, "idBa": "x", "data": DATA, "foto": {"NAMEPLATE_KUBIKEL_INCOMING": jpeg_b64()}})
+        self.assertEqual(r.status_code, 400)
+        r = self.kirim("/v2/cek", {})
+        self.assertIn("pemeriksaan-kubikel", r.get_json()["jenis"])
 
     def test_render_switching(self):
         halaman = lambda b: b.count(b"/Type /Page" + bytes([10])) + b.count(b"/Type /Page ")

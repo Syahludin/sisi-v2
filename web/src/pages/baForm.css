@@ -3,7 +3,26 @@
 .baf .hlm-judul .k-tautan { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 6px; font-size: 12.5px; }
 .baf-kartu { margin-bottom: 14px; padding: 16px; border: 1px solid var(--neutral-200); border-radius: 14px; background: var(--putih); }
 .baf-judul { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; font-weight: 800; color: var(--brand-950); }
-.baf-grid { display: grid; gap: 12px 14px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.baf-grid { display: grid; gap: 12px 14px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: start; }
+/* semua kolom isian setinggi dropdown SiSi (42px) supaya sejajar dalam satu baris */
+.baf .k-input:not(textarea) { height: 42px; padding: 0 12px; border-radius: 12px; font-size: 14px; }
+.baf-tetap { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border: 1px solid var(--neutral-200); border-radius: 12px;
+  background: var(--brand-50); font-size: 14px; font-weight: 800; color: var(--brand-900); }
+.baf-tanya { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.baf-tanya-judul { font-size: 13.5px; font-weight: 800; color: var(--brand-950); }
+.baf-tanya .k-catatan { flex-basis: 100%; }
+.baf-toggle { position: relative; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--neutral-500); cursor: pointer; }
+.baf-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.baf-toggle i { position: relative; width: 44px; height: 24px; border-radius: 999px; background: var(--neutral-300); transition: background .15s; }
+.baf-toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--putih);
+  box-shadow: 0 1px 3px rgba(12, 30, 21, .25); transition: transform .15s; }
+.baf-toggle--iya i { background: var(--brand-600); }
+.baf-toggle--iya i::after { transform: translateX(20px); }
+.baf-toggle-tidak { color: var(--brand-950); }
+.baf-toggle--iya .baf-toggle-tidak { color: var(--neutral-500); }
+.baf-toggle--iya .baf-toggle-iya { color: var(--brand-950); }
+.baf-toggle input:focus-visible + i { box-shadow: 0 0 0 3px rgba(60, 154, 96, .25); }
+.baf-toggle:has(input:disabled) { cursor: not-allowed; opacity: .7; }
 .baf-penuh { grid-column: 1 / -1; }
 .baf-area { resize: vertical; min-height: 64px; font-family: inherit; }
 .baf-nomor { display: flex; align-items: baseline; gap: 8px; margin: 0; min-height: 38px; font-size: 20px; font-weight: 900; color: var(--brand-950); }
@@ -12,6 +31,15 @@
 .baf-centang { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; color: var(--brand-950); }
 .baf-centang small { font-weight: 600; color: var(--neutral-500); }
 .baf-centang input { width: 18px; height: 18px; }
+
+/* kartu kubikel: satu kartu kecil per arah (incoming hijau, outgoing kuning) berisi isian + foto arah itu */
+.baf-sub { grid-column: 1 / -1; padding: 12px 14px; border: 1px solid var(--neutral-200); border-left-width: 5px; border-radius: 12px; background: var(--neutral-50); }
+.baf-sub--incoming { border-left-color: var(--brand-600); }
+.baf-sub--outgoing { border-left-color: var(--accent-600); }
+.baf-sub-judul { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13.5px; font-weight: 800; color: var(--brand-950); }
+.baf-sub-foto { margin-top: 12px; }
+.baf-konstruksi { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--brand-50); font-size: 13px; font-weight: 700; color: var(--brand-900); }
+.baf-konstruksi b { font-size: 15px; }
 
 .baf-foto { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: 10px; }
 .baf-slot { display: grid; gap: 6px; padding: 8px; border: 1px dashed var(--neutral-300); border-radius: 12px; background: var(--neutral-50); }

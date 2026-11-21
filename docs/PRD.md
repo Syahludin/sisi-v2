@@ -34,7 +34,7 @@ Link PRD: <!-- tempel link Doc "PRD SiSi v2" di sini -->
 - PATCH sudah 99: MINOR + 1, PATCH = 0 (contoh 1.0.99 lalu 1.1.0).
 - MINOR sudah 99 lalu naik lagi: MAJOR + 1, MINOR dan PATCH kembali 0 (contoh 1.99.99 lalu 2.0.0; 0.99.x lalu 1.0.0, bukan 0.100.0).
 - Nomor build pubspec (`+N`) selalu naik 1 tiap rilis.
-- Versi saat ini: **1.0.74** (`VERSI_BACKEND_` di 09_Versi.js, `versiApp` di versi.dart, `version: 1.0.74+248` di pubspec).
+- Versi saat ini: **1.0.74** (`VERSI_BACKEND_` di 0110_Versi.js, `versiApp` di versi.dart, `version: 1.0.74+248` di pubspec).
 - Salin bagian ini ke PRD SiSi v2 di ClickUp (bagian versi / rilis).
 
 ## Rilis website (zip) per lingkungan
@@ -43,3 +43,15 @@ Link PRD: <!-- tempel link Doc "PRD SiSi v2" di sini -->
   atau `npm run zip:production` (folder `/sisi/`) dari folder `web`; zip dari build biasa (base `/sisi/`) membuat staging kosong.
   Langkah lengkap + pemecahan halaman kosong: `web/README.md` bagian "Upload ke Hostinger".
 - Salin aturan ini ke PRD SiSi v2 di ClickUp (7. Staging, aturan rilis) dan catat v1.0.51 di 10. Riwayat Perubahan.
+
+## Rilis PDF engine (zip) (keputusan Master Guswan 21 Nov 2026)
+
+- Paket PDF engine untuk Cloud Shell ditulis **`sisi-pdf-engine-v<VERSI>`**, `<VERSI>` = `VERSI` di
+  `engines/sisi-pdf-engine/app.py` (format `MAJOR.MINOR.PATCH`). Contoh: `sisi-pdf-engine-v1.1.2.zip`.
+- Isi zip berada di folder dengan nama yang sama (`sisi-pdf-engine-v1.1.2/`), jadi `unzip` di Cloud Shell langsung
+  membuat folder berversi itu. Folder versi lama tidak dipakai ulang: tiap rilis memakai folder baru.
+- Folder repo `engines/sisi-pdf-engine` dan nama service Cloud Run (`sisi2-pdf-staging` / production) tidak berubah.
+- Deploy staging dari folder berversi itu: **`ROTASI=1 bash deploy.sh sisi2-pdf-staging`** (rahasia baru tiap rilis).
+  Sesudah deploy, salin `PDF_ENGINE_SECRET` yang tampil sekali di layar ke Script Properties Apps Script **staging**;
+  sebelum diganti, pembuatan PDF BA staging ditolak engine (tanda tangan tidak cocok).
+- Salin aturan ini ke PRD SiSi v2 di ClickUp (7. Staging, aturan rilis).

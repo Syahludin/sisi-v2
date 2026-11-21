@@ -1,7 +1,7 @@
 /**
  * v1.0.58: daftar WO (Penerusan WO / Peta Temuan) disimpan lengkap di browser; server hanya mengirim temuan yang
  * berubah (getWoAdmin { sejak }). Fungsi murni untuk menggabung selisih, mengubah satu temuan setelah aksi admin,
- * dan menyaring status di perangkat (aturan sama dengan getWoAdmin_ di backend 56_TindakLanjut.js).
+ * dan menyaring status di perangkat (aturan sama dengan getWoAdmin_ di backend 0707_TindakLanjut.js).
  */
 
 const EMBER = { '': 'baru', TERKIRIM: 'terkirim', DIKERJAKAN: 'dikerjakan', SELESAI: 'selesai' };

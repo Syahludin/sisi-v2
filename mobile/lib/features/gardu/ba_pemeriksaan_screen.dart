@@ -23,11 +23,14 @@ import '../row/watermark.dart';
 import 'ba_antrean.dart';
 import 'ba_bantu.dart';
 import 'ba_repository.dart';
+import 'ba_kubikel.dart';
 import 'gardu_model.dart';
 import '../../widgets/sisi_loader.dart';
 
 /// v1.0.46: lampiran BA Pemeriksaan Trafo (v1: foto megger 1..6), semua opsional. PDF hanya memuat yang terisi.
+/// 21 Nov 2026: + nameplate trafo (wajib, tampil di kartu data trafo).
 const slotFotoPemeriksaan = <(String, String)>[
+  ('NAMEPLATE', 'Nameplate Trafo'),
   ('LAMPIRAN_1', 'Lampiran 1'),
   ('LAMPIRAN_2', 'Lampiran 2'),
   ('LAMPIRAN_3', 'Lampiran 3'),
@@ -36,9 +39,53 @@ const slotFotoPemeriksaan = <(String, String)>[
   ('LAMPIRAN_6', 'Lampiran 6'),
 ];
 
-/// Cek kelengkapan BA Pemeriksaan Trafo. null = siap simpan.
-String? cekKelengkapanPemeriksaanBa({required String? garduId, required String? petugas1Id}) {
+/// 21 Nov 2026: BA Relokasi Trafo (gardu pindah lokasi, trafo + PHB-TR tetap). Nameplate + konstruksi lokasi baru wajib.
+const slotFotoRelokasiBa = <(String, String)>[
+  ('NAMEPLATE', 'Nameplate Trafo'),
+  ('FULL_GARDU', 'Konstruksi Lokasi Lama'),
+  ('FULL_GARDU_SESUDAH', 'Konstruksi Lokasi Baru'),
+  ('NAMEPLATE_PHB', 'Nameplate PHB-TR'),
+  ('BOX_PHB', 'Box PHB-TR'),
+];
+
+/// 21 Nov 2026: BA Pembongkaran (sementara / permanen). Nameplate + gardu sebelum dibongkar wajib.
+const slotFotoBongkarBa = <(String, String)>[
+  ('NAMEPLATE', 'Nameplate Trafo'),
+  ('FULL_GARDU', 'Gardu Sebelum Dibongkar'),
+  ('FULL_GARDU_SESUDAH', 'Lokasi Sesudah Dibongkar'),
+  ('NAMEPLATE_PHB', 'Nameplate PHB-TR'),
+];
+
+/// Jenis BA pembongkaran: status gardu sesudah BA (sama BA_JENIS_BONGKAR_ server).
+const jenisBaBongkar = {'Pembongkaran Sementara Trafo': 'TIDAK AKTIF', 'Pembongkaran Trafo': 'BATAL'};
+
+/// Slot foto BA yang memakai layar ini (gardu dari Master Gardu, data trafo boleh dikoreksi).
+List<(String, String)> slotFotoGarduBa(String jenis) => switch (jenis) {
+      'Pemeriksaan Kubikel' => slotFotoPemeriksaanKubikelBa,
+      'Relokasi Trafo' => slotFotoRelokasiBa,
+      _ when jenisBaBongkar.containsKey(jenis) => slotFotoBongkarBa,
+      _ => slotFotoPemeriksaan,
+    };
+
+/// Slot foto wajib (sama wajibFotoBa_ server). Nameplate trafo wajib di semua jenis.
+Set<String> wajibFotoGarduBa(String jenis) => switch (jenis) {
+      'Pemeriksaan Kubikel' => const {'NAMEPLATE', 'NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING'},
+      'Relokasi Trafo' => const {'NAMEPLATE', 'FULL_GARDU_SESUDAH'},
+      _ when jenisBaBongkar.containsKey(jenis) => const {'NAMEPLATE', 'FULL_GARDU'},
+      _ => const {'NAMEPLATE'},
+    };
+
+/// Cek kelengkapan BA Pemeriksaan / Relokasi / Pembongkaran. null = siap simpan. [jenis] kosong = Pemeriksaan Trafo / Kubikel.
+String? cekKelengkapanPemeriksaanBa(
+    {required String? garduId, required String? petugas1Id, Set<String>? slotTerisi, bool kubikel = false, String? jenis}) {
   if (garduId == null || garduId.isEmpty) return 'Pilih gardu dari Master Gardu dulu.';
+  final j = jenis ?? (kubikel ? 'Pemeriksaan Kubikel' : 'Pemeriksaan Trafo');
+  final wajib = wajibFotoGarduBa(j);
+  final kurang = [
+    for (final s in slotFotoGarduBa(j))
+      if (wajib.contains(s.$1) && !(slotTerisi ?? const <String>{}).contains(s.$1)) s.$2
+  ];
+  if (kurang.isNotEmpty) return 'Foto belum lengkap: ${kurang.join(', ')}.';
   if (petugas1Id == null) return 'Pilih Petugas 1.';
   return null;
 }
@@ -56,18 +103,33 @@ class _FotoGanti {
 /// v1.0.46: Form Berita Acara Pemeriksaan Trafo, sama v1 (SIE-BeritaAcara.html + simpanBaPemeriksaanTrafo).
 /// Gardu dari Master Gardu (data trafo & PHB-TR terisi otomatis, boleh dikoreksi), Kesimpulan + Catatan, Lampiran 1..6
 /// opsional. Master Gardu tidak diubah.
+/// 21 Nov 2026: layar yang sama untuk [jenis] Relokasi Trafo (kartu Lokasi Baru) dan Pembongkaran Sementara / Pembongkaran
+/// Trafo (kartu Pembongkaran); keduanya memperbarui Master Gardu.
 class BaPemeriksaanScreen extends StatefulWidget {
-  const BaPemeriksaanScreen({super.key, required this.deps, required this.sesi, this.ubahBaId});
+  const BaPemeriksaanScreen({super.key, required this.deps, required this.sesi, this.ubahBaId, this.kubikel = false, this.jenis});
   final Deps deps;
   final Sesi sesi;
   final String? ubahBaId;
+
+  /// true = jenis BA "Pemeriksaan Kubikel" (gardu Beton, kubikel menggantikan PHB-TR).
+  final bool kubikel;
+
+  /// Relokasi Trafo / Pembongkaran Sementara Trafo / Pembongkaran Trafo; null = Pemeriksaan ([kubikel]).
+  final String? jenis;
 
   @override
   State<BaPemeriksaanScreen> createState() => _BaPemeriksaanScreenState();
 }
 
 class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
-  static const _jenis = 'Pemeriksaan Trafo';
+  String get _jenis => widget.jenis ?? (widget.kubikel ? 'Pemeriksaan Kubikel' : 'Pemeriksaan Trafo');
+  List<(String, String)> get _slotFoto => slotFotoGarduBa(_jenis);
+  Set<String> get _wajibFoto => wajibFotoGarduBa(_jenis);
+  bool get _periksa => widget.jenis == null;
+  bool get _relokasi => _jenis == 'Relokasi Trafo';
+  bool get _bongkar => jenisBaBongkar.containsKey(_jenis);
+  // gardu Beton memakai kubikel, bukan PHB-TR (Pemeriksaan Trafo tetap memakai PHB-TR seperti v1)
+  bool get _pakaiKubikel => widget.kubikel || (!_periksa && _konstruksi == 'Beton');
   static const _tanpa = '__TANPA__';
   static const _lainnya = '__LAINNYA__';
   static const _lihat = '__LIHAT__';
@@ -90,9 +152,19 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
   final _merkPhbSeb = TextEditingController();
   final _seriPhbSeb = TextEditingController();
   final _tahunPhbSeb = TextEditingController();
+  final _kub = KubikelCtrl(); // kubikel (Pemeriksaan Kubikel)
 
   final _kesimpulan = TextEditingController();
   final _catatan = TextEditingController();
+  // Relokasi: lokasi baru; Pembongkaran: alasan + lokasi penyimpanan trafo
+  final _alamatBaru = TextEditingController();
+  final _koordinatBaru = TextEditingController();
+  final _alasan = TextEditingController();
+  final _penyimpanan = TextEditingController();
+  final _vendor = TextEditingController();
+  List<String> _penyulang = const [];
+  List<({String id, String nama})> _sectionBaru = const [];
+  String? _pnyBaru, _sectionIdBaru;
 
   List<Gardu> _daftarGardu = const [];
   Gardu? _gardu;
@@ -137,15 +209,22 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       _tahunPhbSeb,
       _kesimpulan,
       _catatan,
+      _alamatBaru,
+      _koordinatBaru,
+      _alasan,
+      _penyimpanan,
+      _vendor,
     ]) {
       c.dispose();
     }
+    _kub.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   Future<void> _muatMaster() async {
     final pj = await widget.deps.gardu.pejabatBa();
+    final pny = _relokasi ? await widget.deps.master.penyulang() : const <String>[];
     var gardu = const <Gardu>[];
     var kva = kvaStandarBa;
     try {
@@ -156,7 +235,23 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
     setState(() {
       _daftarGardu = gardu;
       _pejabat = pj;
+      _penyulang = pny;
       _kvaOpsi = kva;
+    });
+  }
+
+  /// Penyulang sesudah (Relokasi) dipilih / terisi: daftar section dimuat; section yang tidak ada di daftar dikosongkan.
+  Future<void> _pilihPenyulangBaru(String p, {bool reset = true}) async {
+    _ubah(() {
+      _pnyBaru = p;
+      if (reset) _sectionIdBaru = null;
+      _sectionBaru = const [];
+    });
+    final s = await widget.deps.master.section(p);
+    if (!mounted || _pnyBaru != p) return;
+    setState(() {
+      _sectionBaru = s;
+      if (!s.any((x) => x.id == _sectionIdBaru)) _sectionIdBaru = null;
     });
   }
 
@@ -172,6 +267,8 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
         await f.writeAsBytes(b, flush: true);
         foto[sl] = _FotoGanti(f.path, 'SERVER', server: true);
       }
+      final pnyD = _relokasi ? '${d['penyulangSesudah'] ?? ''}' : '';
+      final secD = pnyD.isEmpty ? const <({String id, String nama})>[] : await widget.deps.master.section(pnyD);
       if (!mounted) return;
       String t(String k) => '${d[k] ?? ''}';
       String angka(Object? v) => v == null ? '' : (v is num && v == v.roundToDouble() ? '${v.toInt()}' : '$v'.replaceAll('.', ','));
@@ -205,7 +302,11 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
         _tglKerja = t('tanggalPekerjaan').isEmpty ? _tglKerja : t('tanggalPekerjaan');
         _alamat.text = t('alamat');
         _koordinat.text = t('koordinat');
-        _konstruksi = t('konstruksi') == 'Cantol' ? 'Cantol' : 'Portal';
+        _konstruksi = t('konstruksi') == 'Beton'
+            ? 'Beton'
+            : t('konstruksi') == 'Cantol'
+                ? 'Cantol'
+                : 'Portal';
         aturKva(d['kva'], (v) => _kvaSebPilih = v, _kvaSeb);
         aturMerk(t('merk'), (v) => _merkSeb = v, _merkSebLain);
         _seriSeb.text = t('seri');
@@ -214,9 +315,18 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
         _merkPhbSeb.text = t('merkPhb');
         _seriPhbSeb.text = t('seriPhb');
         _tahunPhbSeb.text = angka(d['tahunPhb']);
+        _kub.dariDetail(d['kubikel'] as Map<String, dynamic>?);
 
         _kesimpulan.text = t('kesimpulan');
         _catatan.text = t('catatan');
+        _vendor.text = t('vendor');
+        _alamatBaru.text = t('alamatSesudah');
+        _koordinatBaru.text = t('koordinatSesudah');
+        _alasan.text = t('alasanBongkar');
+        _penyimpanan.text = t('lokasiPenyimpanan');
+        _pnyBaru = pnyD.isEmpty ? null : pnyD;
+        _sectionBaru = secD;
+        _sectionIdBaru = secD.any((x) => x.id == t('sectionIdSesudah')) ? t('sectionIdSesudah') : null;
         _petugas1 = t('petugas1Id').isEmpty ? null : t('petugas1Id');
         _petugas2 = t('petugas2Id').isEmpty ? null : t('petugas2Id');
         _foto
@@ -247,7 +357,11 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       _noGardu = g.no;
       _alamat.text = g.alamat;
       _koordinat.text = g.adaKoordinat ? Koordinat.format(g.lat!, g.lng!) : '';
-      _konstruksi = g.konstruksi.toLowerCase() == 'cantol' ? 'Cantol' : 'Portal';
+      _konstruksi = g.konstruksi.toLowerCase() == 'beton'
+          ? 'Beton'
+          : g.konstruksi.toLowerCase() == 'cantol'
+              ? 'Cantol'
+              : 'Portal';
       final kvaBulat = g.kva != null && g.kva == g.kva!.roundToDouble() ? g.kva!.toInt() : null;
       if (kvaBulat != null && _kvaOpsi.contains(kvaBulat)) {
         _kvaSebPilih = '$kvaBulat';
@@ -277,7 +391,13 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       _merkPhbSeb.text = g.merkPhb;
       _seriPhbSeb.text = g.seriPhb;
       _tahunPhbSeb.text = g.tahunPhb == null ? '' : '${g.tahunPhb}';
+      _kub.dariMaster(g.kubikel);
+      if (_relokasi) {
+        _pnyBaru = g.penyulang.isEmpty ? null : g.penyulang;
+        _sectionIdBaru = g.sectionId.isEmpty ? null : g.sectionId;
+      }
     });
+    if (_relokasi && _pnyBaru != null) unawaited(_pilihPenyulangBaru(_pnyBaru!, reset: false));
   }
 
   Future<void> _pilihTanggal(bool ba) async {
@@ -404,7 +524,23 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       ('trafo', 'Tahun Trafo', () => cekAngkaBa(_tahunSeb.text, min: 1950, max: tahunIni + 1, bulat: true)),
       ('trafo', 'Alamat', () => _wajib(_alamat.text)),
       ('trafo', 'Jumlah Jurusan', () => cekAngkaBa(_jurusanSeb.text, min: 1, max: 12, bulat: true)),
-      ('trafo', 'Tahun PHB-TR', () => cekAngkaBa(_tahunPhbSeb.text, min: 1950, max: tahunIni + 1, wajib: false, bulat: true)),
+      if (widget.kubikel) ('trafo', 'Konstruksi', () => _konstruksi == 'Beton' ? null : 'Pemeriksaan Kubikel hanya untuk gardu berkonstruksi Beton'),
+      if (_pakaiKubikel)
+        ('trafo', 'Kubikel', () => _kub.cek('', wajib: false, tahunIni: tahunIni))
+      else ...[
+        ('trafo', 'Merk PHB-TR', () => _wajib(_merkPhbSeb.text)),
+        ('trafo', 'Nomor Seri PHB-TR', () => _wajib(_seriPhbSeb.text)),
+        ('trafo', 'Tahun PHB-TR', () => cekAngkaBa(_tahunPhbSeb.text, min: 1950, max: tahunIni + 1, bulat: true)),
+      ],
+      if (_relokasi) ...[
+        ('kesimpulan', 'Alamat Baru', () => _wajib(_alamatBaru.text)),
+        ('kesimpulan', 'Koordinat Baru', () => Koordinat.cek(_koordinatBaru.text, wajib: true)),
+        ('kesimpulan', 'Section Sesudah', () => _sectionIdBaru == null ? 'Pilih penyulang dan section sesudah' : null),
+      ],
+      if (_bongkar) ...[
+        ('kesimpulan', 'Alasan Pembongkaran', () => _wajib(_alasan.text)),
+        ('kesimpulan', 'Lokasi Penyimpanan Trafo', () => _wajib(_penyimpanan.text)),
+      ],
     ];
     for (final a in aturan) {
       final e = a.$3();
@@ -438,11 +574,22 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       'seri': _seriSeb.text.trim(),
       'tahun': bulat(_tahunSeb),
       'jurusan': bulat(_jurusanSeb),
-      'merkPhb': _merkPhbSeb.text.trim(),
-      'seriPhb': _seriPhbSeb.text.trim(),
-      if (tPhb != null) 'tahunPhb': tPhb,
-      'kesimpulan': _kesimpulan.text.trim(),
+      if (_pakaiKubikel)
+        ..._kub.payload('')
+      else ...{
+        'merkPhb': _merkPhbSeb.text.trim(),
+        'seriPhb': _seriPhbSeb.text.trim(),
+        if (tPhb != null) 'tahunPhb': tPhb,
+      },
+      if (_periksa) 'kesimpulan': _kesimpulan.text.trim(),
       'catatan': _catatan.text.trim(),
+      if (!_periksa) 'vendor': _vendor.text.trim(),
+      if (_relokasi) ...{
+        'alamatSesudah': _alamatBaru.text.trim(),
+        if (Koordinat.cek(_koordinatBaru.text, wajib: true) == null) 'koordinatSesudah': _koordinatBaru.text.trim(),
+        if (_sectionIdBaru != null) 'sectionIdSesudah': _sectionIdBaru,
+      },
+      if (_bongkar) ...{'alasanBongkar': _alasan.text.trim(), 'lokasiPenyimpanan': _penyimpanan.text.trim()},
       'petugas1Id': _petugas1,
       if (_petugas2 != null) 'petugas2Id': _petugas2,
     };
@@ -476,10 +623,15 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
     if (_kirim) return;
     _form.currentState?.validate();
     final salah = _isianSalah();
-    final kurang = cekKelengkapanPemeriksaanBa(garduId: _garduId, petugas1Id: _petugas1);
+    final kurang = cekKelengkapanPemeriksaanBa(garduId: _garduId, petugas1Id: _petugas1, slotTerisi: _foto.keys.toSet(), jenis: _jenis);
     if (salah != null || kurang != null) {
       tampilPesan(context, salah?.pesan ?? kurang!);
-      _gulirKe(salah?.kartu ?? (_garduId == null ? 'identitas' : 'pemeriksa'));
+      _gulirKe(salah?.kartu ??
+          (_garduId == null
+              ? 'identitas'
+              : kurang!.startsWith('Foto')
+                  ? 'trafo'
+                  : 'pemeriksa'));
       return;
     }
     if (_mengetahui.length != 1) {
@@ -491,7 +643,7 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       return;
     }
     final foto = [
-      for (final sl in slotFotoPemeriksaan)
+      for (final sl in _slotFoto)
         if (_foto[sl.$1] != null && !(_edit && _foto[sl.$1]!.server))
           FotoTugasBa(
             slot: sl.$1,
@@ -532,7 +684,7 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
         context,
         _edit
             ? 'Perubahan BA dikirim di latar belakang, PDF dibuat ulang otomatis.'
-            : 'BA dikirim di latar belakang: lampiran, simpan, lalu PDF. Pantau di Daftar BA.');
+            : 'BA dikirim di latar belakang: foto, simpan, lalu PDF. Pantau di Daftar BA.');
     Navigator.pop(context, true);
   }
 
@@ -566,7 +718,7 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF1F5F2),
-        appBar: sisiAppBar(_edit ? 'Edit BA Pemeriksaan' : 'BA Pemeriksaan Trafo',
+        appBar: sisiAppBar(_edit ? 'Edit BA ${_periksa ? 'Pemeriksaan' : _jenis}' : 'BA $_jenis',
             subjudul: _edit ? '${_detail?['noGardu'] ?? 'Memuat'} · ${_detail?['idBa'] ?? ''}' : 'Pilih dari Master Gardu'),
         body: _edit && _detail == null
             ? (_galatDetail == null
@@ -583,10 +735,18 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
                     const SizedBox(height: 12),
                     KeyedSubtree(key: _kunci['trafo'], child: _kartuTrafo(tahunIni)),
                     const SizedBox(height: 12),
-                    KeyedSubtree(key: _kunci['kesimpulan'], child: _kartuKesimpulan()),
+                    KeyedSubtree(
+                        key: _kunci['kesimpulan'],
+                        child: _relokasi
+                            ? _kartuLokasiBaru()
+                            : _bongkar
+                                ? _kartuBongkar()
+                                : _kartuKesimpulan()),
                     const SizedBox(height: 12),
-                    KeyedSubtree(key: _kunci['foto'], child: _kartuFoto()),
-                    const SizedBox(height: 12),
+                    if (fotoKartuBa(_slotFoto, '').isNotEmpty) ...[
+                      KeyedSubtree(key: _kunci['foto'], child: _kartuFoto()),
+                      const SizedBox(height: 12),
+                    ],
                     KeyedSubtree(key: _kunci['pemeriksa'], child: _kartuPemeriksa()),
                     const SizedBox(height: 18),
                     FilledButton.icon(
@@ -603,7 +763,9 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
                     Text(
                       _edit
                           ? 'Nomor Gardu, ID BA, No BA, dan Tanggal BA tetap. Dikirim di latar belakang, PDF dibuat ulang otomatis.'
-                          : 'Dikirim di latar belakang: nomor BA dibuat server lalu PDF otomatis. Master Gardu tidak berubah.',
+                          : _periksa
+                              ? 'Dikirim di latar belakang: nomor BA dibuat server lalu PDF otomatis. Master Gardu tidak berubah.'
+                              : 'Dikirim di latar belakang: nomor BA dibuat server, Master Gardu diperbarui, lalu PDF otomatis.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 11, color: AppColors.neutral500),
                     ),
@@ -620,10 +782,12 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
         KolomPilih(
           key: ValueKey('grd-${_daftarGardu.length}-$_garduId'),
           label: 'Pilih Gardu (Master Gardu) *',
-          judulSheet: 'Pilih Gardu yang Diperiksa',
+          judulSheet: _periksa ? 'Pilih Gardu yang Diperiksa' : 'Pilih Gardu',
           keteranganSheet: 'Data Trafo & PHB-TR otomatis terisi dari Master Gardu.',
           pilihan: [
-            for (final g in _daftarGardu)
+            for (final g in _daftarGardu.where((g) =>
+                (!widget.kubikel || g.konstruksi.toLowerCase() == 'beton') &&
+                (_jenis != 'Pembongkaran Sementara Trafo' || g.status != 'TIDAK AKTIF')))
               PilihanItem(g.id, '${g.no} · ${g.kva == null ? '-' : '${angkaId(g.kva)} kVA'} · ${g.alamat.isEmpty ? g.penyulang : g.alamat}'),
           ],
           nilaiAwal: _garduId,
@@ -710,53 +874,188 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
           ),
         ),
       ]),
+      ...gridFotoBa([
+        for (final s in fotoKartuBa(_slotFoto, 'TRAFO'))
+          _KotakFotoGanti(
+            label: s.$2,
+            wajib: _wajibFoto.contains(s.$1),
+            foto: _foto[s.$1],
+            sibuk: _wmSlot == s.$1,
+            onTap: _kirim || _wmSlot != null ? null : () => _ambilFoto(s.$1, s.$2),
+          ),
+      ]),
       const SizedBox(height: 12),
       const Text('Konstruksi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.neutral500)),
       const SizedBox(height: 6),
       SegmentedButton<String>(
         showSelectedIcon: false,
-        segments: const [ButtonSegment(value: 'Portal', label: Text('Portal')), ButtonSegment(value: 'Cantol', label: Text('Cantol'))],
+        segments: const [
+          ButtonSegment(value: 'Portal', label: Text('Portal')),
+          ButtonSegment(value: 'Cantol', label: Text('Cantol')),
+          ButtonSegment(value: 'Beton', label: Text('Beton'))
+        ],
         selected: {_konstruksi},
         onSelectionChanged: (v) => _ubah(() => _konstruksi = v.first),
       ),
       const SizedBox(height: 12),
-      TextFormField(controller: _alamat, maxLines: 2, decoration: sisiInput('Alamat *'), validator: _wajib, onChanged: (_) => _kotor = true),
+      TextFormField(
+          controller: _alamat,
+          maxLines: 2,
+          decoration: sisiInput(_relokasi ? 'Alamat Lama *' : 'Alamat *'),
+          validator: _wajib,
+          onChanged: (_) => _kotor = true),
       const SizedBox(height: 12),
       const Divider(),
       const SizedBox(height: 6),
-      const Text('DATA PHB-TR', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.navy700)),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-          child: TextFormField(controller: _merkPhbSeb, decoration: sisiInput('Merk PHB-TR'), onChanged: (_) => _kotor = true),
+      if (_pakaiKubikel) ...[
+        const Text('DATA KUBIKEL', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.navy700)),
+        const SizedBox(height: 8),
+        ...kolomKubikelBa(
+          _kub,
+          wajib: false,
+          tahunIni: tahunIni,
+          onUbah: () => _kotor = true,
+          fotoArah: (arah) => [
+            for (final s in slotKubikelArah(_slotFoto, arah, sesudah: false))
+              _KotakFotoGanti(
+                label: s.$2,
+                wajib: true,
+                foto: _foto[s.$1],
+                sibuk: _wmSlot == s.$1,
+                onTap: _kirim || _wmSlot != null ? null : () => _ambilFoto(s.$1, s.$2),
+              ),
+          ],
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: TextFormField(controller: _seriPhbSeb, decoration: sisiInput('Nomor Seri PHB-TR'), onChanged: (_) => _kotor = true),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _jurusanSeb,
+          keyboardType: TextInputType.number,
+          decoration: sisiInput('Jumlah Jurusan *'),
+          validator: (v) => cekAngkaBa(v, min: 1, max: 12, bulat: true),
+          onChanged: (_) => _kotor = true,
         ),
-      ]),
+      ] else ...[
+        const Text('DATA PHB-TR', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.navy700)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: TextFormField(controller: _merkPhbSeb, decoration: sisiInput('Merk PHB-TR *'), validator: _wajib, onChanged: (_) => _kotor = true),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextFormField(
+                controller: _seriPhbSeb, decoration: sisiInput('Nomor Seri PHB-TR *'), validator: _wajib, onChanged: (_) => _kotor = true),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: TextFormField(
+              controller: _tahunPhbSeb,
+              keyboardType: TextInputType.number,
+              decoration: sisiInput('Tahun PHB-TR *'),
+              validator: (v) => cekAngkaBa(v, min: 1950, max: tahunIni + 1, bulat: true),
+              onChanged: (_) => _kotor = true,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextFormField(
+              controller: _jurusanSeb,
+              keyboardType: TextInputType.number,
+              decoration: sisiInput('Jumlah Jurusan *'),
+              validator: (v) => cekAngkaBa(v, min: 1, max: 12, bulat: true),
+              onChanged: (_) => _kotor = true,
+            ),
+          ),
+        ]),
+        ..._fotoDi('PHB'),
+      ],
+    ]);
+  }
+
+  /// Foto yang tampil di kartu data ([kartuFotoBa]): PHB-TR, lokasi baru / sesudah dibongkar.
+  List<Widget> _fotoDi(String kartu) => gridFotoBa([
+        for (final s in fotoKartuBa(_slotFoto, kartu))
+          _KotakFotoGanti(
+            label: s.$2,
+            wajib: _wajibFoto.contains(s.$1),
+            foto: _foto[s.$1],
+            sibuk: _wmSlot == s.$1,
+            onTap: _kirim || _wmSlot != null ? null : () => _ambilFoto(s.$1, s.$2),
+          ),
+      ]);
+
+  Widget _vendorCatatan() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 12),
+        TextFormField(controller: _vendor, maxLength: 100, decoration: sisiInput('Vendor Pelaksana'), onChanged: (_) => _kotor = true),
+        TextFormField(
+            controller: _catatan, minLines: 2, maxLines: 6, maxLength: 1000, decoration: sisiInput('Catatan'), onChanged: (_) => _kotor = true),
+      ]);
+
+  /// Relokasi: lokasi baru gardu (alamat, koordinat, penyulang, section). OwnerId dihitung ulang server bila section berubah.
+  Widget _kartuLokasiBaru() {
+    return SectionCard(judul: 'Lokasi Sesudah (Relokasi)', ikon: Icons.place_outlined, children: [
+      TextFormField(controller: _alamatBaru, maxLines: 2, decoration: sisiInput('Alamat Baru *'), validator: _wajib, onChanged: (_) => _kotor = true),
+      const SizedBox(height: 12),
+      TextFormField(
+        controller: _koordinatBaru,
+        decoration: sisiInput('Koordinat Baru *', hint: '-3.012345, 106.456789'),
+        validator: (v) => Koordinat.cek(v ?? '', wajib: true),
+        onChanged: (_) => _kotor = true,
+      ),
+      const SizedBox(height: 12),
+      KolomPilih(
+        key: ValueKey('pny-baru-${_penyulang.length}-$_pnyBaru'),
+        label: 'Penyulang Sesudah *',
+        judulSheet: 'Pilih penyulang',
+        pilihan: [for (final p in _penyulang) PilihanItem(p, p)],
+        nilaiAwal: _pnyBaru,
+        selaluCari: true,
+        validator: (v) => v == null ? 'Wajib dipilih' : null,
+        onChanged: (v) => unawaited(_pilihPenyulangBaru(v)),
+      ),
+      const SizedBox(height: 12),
+      KolomPilih(
+        key: ValueKey('sec-baru-$_pnyBaru-${_sectionBaru.length}-$_sectionIdBaru'),
+        label: 'Section Sesudah *',
+        judulSheet: 'Pilih section',
+        pilihan: [for (final s in _sectionBaru) PilihanItem(s.id, s.nama)],
+        nilaiAwal: _sectionIdBaru,
+        selaluCari: true,
+        validator: (v) => v == null ? 'Wajib dipilih' : null,
+        onChanged: (v) => _ubah(() => _sectionIdBaru = v),
+      ),
+      ..._fotoDi('TRAFO_SESUDAH'),
+      _vendorCatatan(),
+    ]);
+  }
+
+  /// Pembongkaran sementara (gardu TIDAK AKTIF) / permanen (nomor BATAL, bisa dipakai ulang).
+  Widget _kartuBongkar() {
+    return SectionCard(judul: 'Pembongkaran', ikon: Icons.construction_rounded, children: [
+      Text(
+          _jenis == 'Pembongkaran Trafo'
+              ? 'Gardu menjadi BATAL; nomor gardu bisa dipakai ulang untuk Pengoperasian.'
+              : 'Gardu menjadi TIDAK AKTIF; nomor gardu tetap.',
+          style: const TextStyle(fontSize: 11.5, color: AppColors.neutral500)),
       const SizedBox(height: 10),
-      Row(children: [
-        Expanded(
-          child: TextFormField(
-            controller: _tahunPhbSeb,
-            keyboardType: TextInputType.number,
-            decoration: sisiInput('Tahun PHB-TR'),
-            validator: (v) => cekAngkaBa(v, min: 1950, max: tahunIni + 1, wajib: false, bulat: true),
-            onChanged: (_) => _kotor = true,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: TextFormField(
-            controller: _jurusanSeb,
-            keyboardType: TextInputType.number,
-            decoration: sisiInput('Jumlah Jurusan *'),
-            validator: (v) => cekAngkaBa(v, min: 1, max: 12, bulat: true),
-            onChanged: (_) => _kotor = true,
-          ),
-        ),
-      ]),
+      TextFormField(
+          controller: _alasan,
+          maxLines: 3,
+          maxLength: 300,
+          decoration: sisiInput('Alasan Pembongkaran *'),
+          validator: _wajib,
+          onChanged: (_) => _kotor = true),
+      TextFormField(
+        controller: _penyimpanan,
+        maxLength: 200,
+        decoration: sisiInput('Lokasi Penyimpanan Trafo *', hint: 'mis. Gudang ULP Toboali'),
+        validator: _wajib,
+        onChanged: (_) => _kotor = true,
+      ),
+      ..._fotoDi('TRAFO_SESUDAH'),
+      _vendorCatatan(),
     ]);
   }
 
@@ -784,8 +1083,9 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
   }
 
   Widget _kartuFoto() {
-    final terisi = slotFotoPemeriksaan.where((s) => _foto[s.$1] != null).length;
-    return SectionCard(judul: 'Lampiran Pemeriksaan ($terisi/6, opsional)', ikon: Icons.photo_camera_outlined, children: [
+    final umum = fotoKartuBa(_slotFoto, ''); // nameplate kubikel ada di kartu kubikel arahnya
+    final terisi = umum.where((s) => _foto[s.$1] != null).length;
+    return SectionCard(judul: 'Lampiran Pemeriksaan ($terisi/${umum.length}, opsional)', ikon: Icons.photo_camera_outlined, children: [
       const Text('Foto hasil pengujian (mis. megger). Yang tidak diisi tidak dicetak; PDF tanpa lampiran = 1 halaman.',
           style: TextStyle(fontSize: 11.5, color: AppColors.neutral500)),
       const SizedBox(height: 10),
@@ -797,7 +1097,7 @@ class _BaPemeriksaanScreenState extends State<BaPemeriksaanScreen> {
         crossAxisSpacing: 10,
         childAspectRatio: 1.05,
         children: [
-          for (final s in slotFotoPemeriksaan)
+          for (final s in umum)
             _KotakFotoGanti(
               label: s.$2,
               wajib: false,

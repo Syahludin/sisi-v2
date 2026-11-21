@@ -15,21 +15,41 @@ export const ARTI_TAHAP_BA = {
 /** Warna badge k-badge--* per tahap. */
 export const BADGE_TAHAP_BA = { DRAFT: 'v1', PROSES_TTD: 'proses', TTD_ULANG: 'belum', SELESAI_TTD: 'ok', BATAL: 'v1' };
 export const JENIS_BA = {
-  TRAFO: ['Pengoperasian Trafo', 'Penggantian Trafo', 'Pemeriksaan Trafo', 'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo'],
+  TRAFO: ['Pengoperasian Trafo', 'Penggantian Trafo', 'Relokasi Trafo', 'Pemeriksaan Trafo', 'Pemeriksaan Kubikel', 'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo'],
   SWITCHING: ['Pengoperasian Switching', 'Penggantian Switching', 'Relokasi Switching', 'Pemeriksaan Switching', 'Kerusakan Switching'],
 };
 /** Jenis yang punya form + PDF di v2 (BA_JENIS_SIAP_ server). */
-export const JENIS_BA_SIAP = ['Pengoperasian Trafo', 'Penggantian Trafo', 'Pemeriksaan Trafo', ...JENIS_BA.SWITCHING];   // v1.0.49 + switching
+export const JENIS_BA_SIAP = ['Pengoperasian Trafo', 'Penggantian Trafo', 'Relokasi Trafo', 'Pemeriksaan Trafo', 'Pemeriksaan Kubikel',
+  'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo', ...JENIS_BA.SWITCHING];   // v1.0.49 + switching, 21 Nov 2026 + relokasi / pembongkaran
 /** v1.0.46: jenis yang mengubah Master Gardu + punya teks EAM v1 (BA_JENIS_MASTER_ server). Pemeriksaan tidak. */
-export const JENIS_BA_MASTER = ['Pengoperasian Trafo', 'Penggantian Trafo'];
+export const JENIS_BA_MASTER = ['Pengoperasian Trafo', 'Penggantian Trafo', 'Relokasi Trafo', 'Pembongkaran Sementara Trafo', 'Pembongkaran Trafo'];
 export const BATAS_HALAMAN_BA = 100;
+/** 19 Nov 2026: slot foto kubikel gardu Beton (KUBIKEL_SLOT_ server): sebelum, atau ' Sesudah' (slot + '_SESUDAH'). */
+export const SLOT_KUBIKEL_BA = ['NAMEPLATE_KUBIKEL_INCOMING', 'NAMEPLATE_KUBIKEL_OUTGOING', 'FOTO_KUBIKEL_INCOMING', 'FOTO_KUBIKEL_OUTGOING'];
+const LABEL_KUBIKEL_BA = ['Nameplate Kubikel Incoming', 'Nameplate Kubikel Outgoing', 'Foto Kubikel Incoming', 'Foto Kubikel Outgoing'];
+const fotoKubikel = (sesudah) => SLOT_KUBIKEL_BA.map((k, i) => [k + (sesudah ? '_SESUDAH' : ''), LABEL_KUBIKEL_BA[i] + (sesudah ? ' Sesudah' : '')]);
+const SLOT_BONGKAR_BA = [['NAMEPLATE', 'Nameplate Trafo'], ['FULL_GARDU', 'Gardu Sebelum Dibongkar'], ['FULL_GARDU_SESUDAH', 'Lokasi Sesudah Dibongkar'],
+  ['NAMEPLATE_PHB', 'Nameplate PHB-TR']];
 /** Slot foto per jenis (BA_SLOT_FOTO_ server): label tampil. */
 export const SLOT_FOTO_BA = {
-  'Pengoperasian Trafo': [['NAMEPLATE', 'Nameplate Trafo'], ['FULL_GARDU', 'Foto Full Gardu'], ['NAMEPLATE_PHB', 'Nameplate PHB-TR'], ['BOX_PHB', 'Box PHB-TR']],
+  'Pengoperasian Trafo': [['NAMEPLATE', 'Nameplate Trafo'], ['FULL_GARDU', 'Foto Full Gardu'], ['NAMEPLATE_PHB', 'Nameplate PHB-TR'], ['BOX_PHB', 'Box PHB-TR'], ...fotoKubikel(false)],
   'Penggantian Trafo': [['NAMEPLATE', 'Nameplate Trafo Sebelum'], ['NAMEPLATE_SESUDAH', 'Nameplate Trafo Sesudah'], ['FULL_GARDU', 'Konstruksi Trafo Sebelum'],
-    ['FULL_GARDU_SESUDAH', 'Konstruksi Trafo Sesudah'], ['NAMEPLATE_PHB_SESUDAH', 'Nameplate PHB-TR Sesudah'], ['BOX_PHB_SESUDAH', 'Box PHB-TR Sesudah']],
-  'Pemeriksaan Trafo': [1, 2, 3, 4, 5, 6].map((n) => ['LAMPIRAN_' + n, 'Lampiran ' + n]),
+    ['FULL_GARDU_SESUDAH', 'Konstruksi Trafo Sesudah'], ['NAMEPLATE_PHB_SESUDAH', 'Nameplate PHB-TR Sesudah'], ['BOX_PHB_SESUDAH', 'Box PHB-TR Sesudah'], ...fotoKubikel(true)],
+  // 21 Nov 2026: + nameplate trafo (wajib, tampil di kartu data trafo) sebelum lampiran 1..6
+  'Pemeriksaan Trafo': [['NAMEPLATE', 'Nameplate Trafo'], ...[1, 2, 3, 4, 5, 6].map((n) => ['LAMPIRAN_' + n, 'Lampiran ' + n])],
+  'Pemeriksaan Kubikel': [['NAMEPLATE', 'Nameplate Trafo'], ...fotoKubikel(false).slice(0, 2), ...[1, 2, 3, 4, 5, 6].map((n) => ['LAMPIRAN_' + n, 'Lampiran ' + n])],
+  // 21 Nov 2026: nameplate trafo wajib di semua BA (acuan Pengoperasian Trafo)
+  'Relokasi Trafo': [['NAMEPLATE', 'Nameplate Trafo'], ['FULL_GARDU', 'Konstruksi Lokasi Lama'], ['FULL_GARDU_SESUDAH', 'Konstruksi Lokasi Baru'],
+    ['NAMEPLATE_PHB', 'Nameplate PHB-TR'], ['BOX_PHB', 'Box PHB-TR']],
+  'Pembongkaran Sementara Trafo': SLOT_BONGKAR_BA,
+  'Pembongkaran Trafo': SLOT_BONGKAR_BA,
 };
+/** Baris Rincian kubikel dari detail BA (d.kubikel): [['Incoming', 'merk · seri · tahun'], ['Outgoing', ...]]; sesudah = kunci + 'Sesudah'. */
+export function barisKubikelBa(d, sesudah = false) {
+  const k = (d && d.kubikel) || {};
+  const sf = sesudah ? 'Sesudah' : '';
+  return ['Incoming', 'Outgoing'].map((a) => [a, [k['merkKubikel' + a + sf], k['seriKubikel' + a + sf], k['tahunKubikel' + a + sf]].filter(Boolean).join(' · ')]);
+}
 /** v1.0.49: BA Switching yang punya data sesudah (Penggantian / Relokasi) dan keterangan kerusakan (Pemeriksaan / Kerusakan). */
 export const swSesudah = (jenis) => jenis === 'Penggantian Switching' || jenis === 'Relokasi Switching';
 export const swKerusakan = (jenis) => jenis === 'Pemeriksaan Switching' || jenis === 'Kerusakan Switching';

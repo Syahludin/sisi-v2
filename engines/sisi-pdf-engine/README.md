@@ -2,6 +2,9 @@
 
 Mesin PDF Berita Acara Gardu di Cloud Run. Stateless: tidak membaca sheet, tidak menyentuh Drive, tanpa service
 account key. Apps Script mengirim data + foto bertanda HMAC, engine membalas bytes PDF. Layout = port ba-pdf-engine v1.
+Jenis: pengoperasian-trafo, penggantian-trafo, pemeriksaan-trafo, pemeriksaan-kubikel (v1.1.0), switching.
+v1.1.0: konstruksi Beton = data + foto kubikel incoming / outgoing menggantikan PHB-TR (Pengoperasian, Penggantian), jenis baru Pemeriksaan Kubikel.
+Data ke engine hanya teks / angka (kunci datar: kubikelIncomingMerk, kubikelIncomingSeriSesudah, dst.).
 
 ## Deploy (Cloud Shell, project db-sisi-toboali)
 1. Upload folder `engines/sisi-pdf-engine` ke Cloud Shell, `cd sisi-pdf-engine`.

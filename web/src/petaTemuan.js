@@ -1,7 +1,7 @@
 /**
  * v1.0.50 menu Temuan Inspeksi (OPS_PETA_TEMUAN): peta sebaran temuan, port v1 Temuan-Inspeksi.html (Leaflet + OSM / Esri
  * satelit, titik berwarna per status, legenda). Logika murni (diuji); peta di pages/PetaTemuan.jsx.
- * Data = getPetaTemuan (isi sama getWoAdmin, status SEMUA, maks 500 temuan terbaru per rentang tanggal).
+ * Data = getPetaTemuan (isi sama getWoAdmin, status SEMUA, semua temuan rentang tanggal).
  */
 import { cocokCari, statusWo } from './penerusanWo.js';
 

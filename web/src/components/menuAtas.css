@@ -48,20 +48,22 @@
 .ma-lagi-buka { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; background: none; color: var(--brand-950); font-size: 13px; font-weight: 700; text-align: left; }
 .ma-lagi-buka code { flex: none; padding: 1px 5px; border: 1px solid var(--brand-700); border-radius: 3px; color: var(--brand-700); font: 600 9.5px 'IBM Plex Mono', ui-monospace, Consolas, monospace; letter-spacing: .06em; }
 .ma-lagi-buka span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ma-lagi-x { flex: none; width: 24px; height: 24px; margin-right: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--neutral-500); font-size: 15px; }
+.ma-lagi-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--neutral-500); }
+.ma-lagi-x svg { width: 9px; height: 9px; }
 .ma-lagi-x:hover { background: var(--isi-bahaya); color: var(--di-isi); }
 .ma-pm--tambah { color: var(--bar-redup); padding-inline: 18px; }
 .ma-pm--tambah::after { border-style: dashed; }
 .ma-pm--tambah:hover::after { background: var(--bar-hover); }
 .ma-x {
   position: absolute; right: 2px; top: 29px; z-index: 4; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--bar-garis); color: var(--bar-latar); font-size: 12px; line-height: 14px; text-align: center; opacity: 0; transition: opacity .12s;
+  display: grid; place-items: center; background: var(--bar-garis); color: var(--bar-latar); opacity: 0; transition: opacity .12s;
 }
+.ma-x svg { display: block; }   /* silang SVG: tepat di tengah lingkaran (glyph × tidak simetris) */
 .ma-nod:hover .ma-x, .ma-x:focus-visible { opacity: 1; }
 .ma-x:hover { background: var(--isi-bahaya); color: var(--di-isi); }
 .ma-tip {
   position: absolute; z-index: 40; left: 50%; top: 70px; transform: translateX(-50%); width: max-content; max-width: 240px;
-  padding: 9px 12px; border-radius: 8px; background: var(--latar-dasar); color: var(--neutral-50); font-size: 12px; font-weight: 400; line-height: 1.45;
+  padding: 9px 12px; border: 1px solid var(--bar-garis); border-radius: 8px; background: var(--latar-dasar); color: var(--bar-teks); font-size: 12px; font-weight: 400; line-height: 1.45;
   white-space: normal; text-align: left; box-shadow: 0 10px 24px rgba(12, 30, 21, .28); pointer-events: none; opacity: 0; transition: opacity .12s;
 }
 .ma-tip b { display: block; margin-bottom: 2px; font-size: 12.5px; font-weight: 800; }

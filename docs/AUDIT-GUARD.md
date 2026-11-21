@@ -1,6 +1,6 @@
 # Audit Guard Semua Endpoint: SiSi v2 v0.86.0-fix1
 
-Sumber: `02_Router.js` (endpoints_), `03_Guard.js`, `10_Auth.js`, plus fungsi peran di tiap modul. 53 endpoint: 3 publik (ping, login, mulaiShiftYandal), 50 bersesi.
+Sumber: `0103_Router.js` (endpoints_), `0104_Guard.js`, `0111_Auth.js`, plus fungsi peran di tiap modul. 53 endpoint: 3 publik (ping, login, mulaiShiftYandal), 50 bersesi.
 
 ## Lapisan guard (urutan eksekusi di proses_)
 1. Payload maks 4 MB (doPost/rpc), JSON harus object, action harus terdaftar (hasOwnProperty), data harus object.
@@ -88,7 +88,7 @@ Sumber: `02_Router.js` (endpoints_), `03_Guard.js`, `10_Auth.js`, plus fungsi pe
 ## Status temuan (diperbarui di v0.86.0-fix2)
 | # | Temuan | Status |
 |---|---|---|
-| 1 | Token akun / tim nonaktif tanpa rem | DIPERBAIKI: penolakan diingat 5 menit (03_Guard.js), ikut epoch ADMIN_bersihkanCache |
+| 1 | Token akun / tim nonaktif tanpa rem | DIPERBAIKI: penolakan diingat 5 menit (0104_Guard.js), ikut epoch ADMIN_bersihkanCache |
 | 2 | Sesi hidup maks 5 menit setelah akun dinonaktifkan | Tetap (cache 5 menit disengaja). Cabut segera: ADMIN_cabutSesi atau ADMIN_bersihkanCache |
 | 3 | 13 endpoint di luar db_Menu / db_Akses | Tetap (disengaja, dibatasi di fungsi) |
 | 4 | JSON.parse cache sesi tanpa try/catch | DIPERBAIKI (sesi dan aturan akses): cache korup dibuang, baca ulang sheet |

@@ -5,7 +5,7 @@ import 'package:sisi_row/features/absensi/absensi_model.dart';
 import 'package:sisi_row/features/absensi/absensi_teks.dart';
 
 /// v1.0.51: teks WhatsApp dibuat LOKAL di HP (tanpa menunggu server). Harus SAMA PERSIS dengan teksWa_ di
-/// backend/src/modules/66_Absensi.js (contoh yang sama dengan tes backend 'teksWa_ mengikuti format WhatsApp').
+/// backend/src/modules/09_Operasional/0902_Absensi.js (contoh yang sama dengan tes backend 'teksWa_ mengikuti format WhatsApp').
 void main() {
   Map<StatusAbsensi, int> rk({int telat = 0, int tanpaKet = 0, int ket = 0, int tmk = 0, int cuti = 0, int izin = 0}) => {
         StatusAbsensi.telat: telat,
@@ -74,8 +74,8 @@ void main() {
     expect(teks.contains('⏳ Belum diabsen'), isTrue, reason: 'legenda ⏳ ada');
   });
 
-  test('legenda dan simbol status identik dengan backend (dibaca langsung dari 66_Absensi.js)', () {
-    final js = File('../backend/src/modules/66_Absensi.js').readAsStringSync();
+  test('legenda dan simbol status identik dengan backend (dibaca langsung dari 0902_Absensi.js)', () {
+    final js = File('../backend/src/modules/09_Operasional/0902_Absensi.js').readAsStringSync();
     final blok = RegExp(r'var ABS_LEGENDA_ = \[(.*?)\];', dotAll: true).firstMatch(js)!.group(1)!;
     final legendaJs = RegExp(r"'((?:[^'\\]|\\.)*)'").allMatches(blok).map((m) => m.group(1)).toList();
     expect(legendaAbsensi, legendaJs);

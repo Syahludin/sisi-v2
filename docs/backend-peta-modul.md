@@ -1,0 +1,107 @@
+# Peta modul backend (rename 19 Nov 2026)
+
+Semua file `backend/src` dipindah ke `backend/src/modules/<NN_Kategori>/<NNNN_Nama>.js`. Dua digit pertama nomor = kategori, dua digit berikutnya = urutan di kategori,
+jadi urutan nama file di editor Apps Script = urutan nomor. Urutan muat tidak memengaruhi perilaku (tes memuat file dalam urutan terbalik: tidak ada kode top-level yang bergantung pada file lain).
+Dokumen lama (`docs/superpowers/*`, `docs/pratinjau-mingguan/*`) masih memakai nama lama; cari nama lamanya di tabel ini.
+
+| Nama lama | Nama baru |
+|---|---|
+| `00_Config.js` | `modules/01_Inti/0101_Config.js` |
+| `01_Util.js` | `modules/01_Inti/0102_Util.js` |
+| `02_Router.js` | `modules/01_Inti/0103_Router.js` |
+| `03_Guard.js` | `modules/01_Inti/0104_Guard.js` |
+| `04_Sheet.js` | `modules/01_Inti/0105_Sheet.js` |
+| `05_Lock.js` | `modules/01_Inti/0106_Lock.js` |
+| `06_Validasi.js` | `modules/01_Inti/0107_Validasi.js` |
+| `07_Audit.js` | `modules/01_Inti/0108_Audit.js` |
+| `08_Ukur.js` | `modules/01_Inti/0109_Ukur.js` |
+| `09_Versi.js` | `modules/01_Inti/0110_Versi.js` |
+| `10_Auth.js` | `modules/01_Inti/0111_Auth.js` |
+| `11_Master.js` | `modules/01_Inti/0112_Master.js` |
+| `90_AdminTools.js` | `modules/02_Sistem/0201_AdminTools.js` |
+| `modules/90_Migrasi.js` | `modules/02_Sistem/0202_Migrasi.js` |
+| `modules/91_SinkronAtomik.js` | `modules/02_Sistem/0203_SinkronAtomik.js` |
+| `modules/92_Cache_Baca.js` | `modules/02_Sistem/0204_Cache_Baca.js` |
+| `modules/93_Mysql.js` | `modules/02_Sistem/0205_Mysql.js` |
+| `modules/94_Mysql_Jawaban.js` | `modules/02_Sistem/0206_Mysql_Jawaban.js` |
+| `modules/10_ROW.js` | `modules/03_ROW/0301_ROW.js` |
+| `modules/11_ROW_Sync.js` | `modules/03_ROW/0302_ROW_Sync.js` |
+| `modules/12_ROW_Kode.js` | `modules/03_ROW/0303_ROW_Kode.js` |
+| `modules/13_ROW_Foto.js` | `modules/03_ROW/0304_ROW_Foto.js` |
+| `modules/14_ROW_Laporan.js` | `modules/03_ROW/0305_ROW_Laporan.js` |
+| `modules/15_ROW_Arsip.js` | `modules/03_ROW/0306_ROW_Arsip.js` |
+| `modules/16_ROW_Hitung_Ulang.js` | `modules/03_ROW/0307_ROW_Hitung_Ulang.js` |
+| `modules/20_Yandal.js` | `modules/04_Yandal/0401_Yandal.js` |
+| `modules/21_Yandal_Arsip.js` | `modules/04_Yandal/0402_Yandal_Arsip.js` |
+| `modules/22_Yandal_P0.js` | `modules/04_Yandal/0403_Yandal_P0.js` |
+| `modules/23_Yandal_Switching.js` | `modules/04_Yandal/0404_Yandal_Switching.js` |
+| `modules/24_Yandal_Gardu.js` | `modules/04_Yandal/0405_Yandal_Gardu.js` |
+| `modules/25_Yandal_Approval.js` | `modules/04_Yandal/0406_Yandal_Approval.js` |
+| `modules/26_Yandal_Laporan.js` | `modules/04_Yandal/0407_Yandal_Laporan.js` |
+| `modules/27_Yandal_Migrasi.js` | `modules/04_Yandal/0408_Yandal_Migrasi.js` |
+| `modules/28_Yandal_CC.js` | `modules/04_Yandal/0409_Yandal_CC.js` |
+| `modules/30_Gardu.js` | `modules/05_Gardu/0501_Gardu.js` |
+| `modules/31_Gardu_Master.js` | `modules/05_Gardu/0502_Gardu_Master.js` |
+| `modules/32_Gardu_Sinkron.js` | `modules/05_Gardu/0503_Gardu_Sinkron.js` |
+| `modules/33_Gardu_Lengkapi.js` | `modules/05_Gardu/0504_Gardu_Lengkapi.js` |
+| `modules/34_Gardu_Riwayat.js` | `modules/05_Gardu/0505_Gardu_Riwayat.js` |
+| `modules/35_Gardu_HI.js` | `modules/05_Gardu/0506_Gardu_HI.js` |
+| `modules/36_Gardu_Migrasi.js` | `modules/05_Gardu/0507_Gardu_Migrasi.js` |
+| `modules/37_Gardu_Cover_Migrasi.js` | `modules/05_Gardu/0508_Gardu_Cover_Migrasi.js` |
+| `modules/40_BA_Gardu.js` | `modules/06_BA/0601_BA_Gardu.js` |
+| `modules/41_BA_Pdf.js` | `modules/06_BA/0602_BA_Pdf.js` |
+| `modules/42_BA_Nomor.js` | `modules/06_BA/0603_BA_Nomor.js` |
+| `modules/43_BA_Ubah.js` | `modules/06_BA/0604_BA_Ubah.js` |
+| `modules/44_BA_Folder.js` | `modules/06_BA/0605_BA_Folder.js` |
+| `modules/45_BA_Ttd.js` | `modules/06_BA/0606_BA_Ttd.js` |
+| `modules/46_BA_Arsip.js` | `modules/06_BA/0607_BA_Arsip.js` |
+| `modules/47_BA_Switching.js` | `modules/06_BA/0608_BA_Switching.js` |
+| (baru, 19 Nov 2026) | `modules/06_BA/0609_BA_OwnerId.js` |
+| `modules/50_Hartek.js` | `modules/07_Inspeksi/0701_Hartek.js` |
+| `modules/51_Hartek_Migrasi.js` | `modules/07_Inspeksi/0702_Hartek_Migrasi.js` |
+| `modules/52_InsJar.js` | `modules/07_Inspeksi/0703_InsJar.js` |
+| `modules/53_InsDu.js` | `modules/07_Inspeksi/0704_InsDu.js` |
+| `modules/54_Inspeksi_Migrasi.js` | `modules/07_Inspeksi/0705_Inspeksi_Migrasi.js` |
+| `modules/55_Foto_Temuan.js` | `modules/07_Inspeksi/0706_Foto_Temuan.js` |
+| `modules/56_TindakLanjut.js` | `modules/07_Inspeksi/0707_TindakLanjut.js` |
+| `modules/57_TindakLanjut_Tim.js` | `modules/07_Inspeksi/0708_TindakLanjut_Tim.js` |
+| `modules/58_TindakLanjut_Selesai.js` | `modules/07_Inspeksi/0709_TindakLanjut_Selesai.js` |
+| `modules/59_TindakLanjut_Ganda.js` | `modules/07_Inspeksi/0710_TindakLanjut_Ganda.js` |
+| `modules/60_Laporan_UP3.js` | `modules/08_Laporan/0801_Laporan_UP3.js` |
+| `modules/61_Laporan_Sumber.js` | `modules/08_Laporan/0802_Laporan_Sumber.js` |
+| `modules/62_Laporan_Ringkasan.js` | `modules/08_Laporan/0803_Laporan_Ringkasan.js` |
+| `modules/63_Gangguan.js` | `modules/08_Laporan/0804_Gangguan.js` |
+| `modules/64_Laporan_Gaspol.js` | `modules/08_Laporan/0805_Laporan_Gaspol.js` |
+| `modules/68_Laporan_Gangguan.js` | `modules/08_Laporan/0806_Laporan_Gangguan.js` |
+| `modules/69_Workplan_Up3.js` | `modules/08_Laporan/0807_Workplan_Up3.js` |
+| `modules/65_Checkpoint.js` | `modules/09_Operasional/0901_Checkpoint.js` |
+| `modules/66_Absensi.js` | `modules/09_Operasional/0902_Absensi.js` |
+| `modules/70_JadwalPadam.js` | `modules/09_Operasional/0903_JadwalPadam.js` |
+| `modules/71_Kalender_Tim.js` | `modules/09_Operasional/0904_Kalender_Tim.js` |
+| `modules/72_Arsip_Tim.js` | `modules/09_Operasional/0905_Arsip_Tim.js` |
+| `modules/80_Notifikasi.js` | `modules/09_Operasional/0906_Notifikasi.js` |
+| `modules/81_Lonceng.js` | `modules/09_Operasional/0907_Lonceng.js` |
+| `modules/73_Pemakaian.js` | `modules/10_Gudang/1001_Pemakaian.js` |
+| `modules/74_Gudang_Stok.js` | `modules/10_Gudang/1002_Gudang_Stok.js` |
+| `modules/75_Gudang_Data.js` | `modules/10_Gudang/1003_Gudang_Data.js` |
+| `modules/76_Gudang_Admin.js` | `modules/10_Gudang/1004_Gudang_Admin.js` |
+| `modules/77_Gudang_Yandal.js` | `modules/10_Gudang/1005_Gudang_Yandal.js` |
+| `modules/78_Gudang_Admin_Stok.js` | `modules/10_Gudang/1006_Gudang_Admin_Stok.js` |
+| `modules/79_Gudang_Pakai.js` | `modules/10_Gudang/1007_Gudang_Pakai.js` |
+| `modules/80_Gudang_Admin_Selisih.js` | `modules/10_Gudang/1008_Gudang_Admin_Selisih.js` |
+| `modules/81_Gudang_Foto.js` | `modules/10_Gudang/1009_Gudang_Foto.js` |
+| `modules/67_AsetItb.js` | `modules/11_Aset/1101_AsetItb.js` |
+| `modules/95_Tiang_Master.js` | `modules/11_Aset/1102_Tiang_Master.js` |
+| `modules/96_Master_Switching.js` | `modules/11_Aset/1103_Master_Switching.js` |
+| `modules/97_Tiang_Itb.js` | `modules/11_Aset/1104_Tiang_Itb.js` |
+| `modules/98_Segmen.js` | `modules/11_Aset/1105_Segmen.js` |
+| `modules/99_Verifikasi_Tiang.js` | `modules/11_Aset/1106_Verifikasi_Tiang.js` |
+| `modules/100_Jaringan_Admin.js` | `modules/11_Aset/1107_Jaringan_Admin.js` |
+| `modules/101_Sinkron_Tiang.js` | `modules/11_Aset/1108_Sinkron_Tiang.js` |
+| `modules/102_Tiang_Hostinger.js` | `modules/11_Aset/1109_Tiang_Hostinger.js` |
+| `modules/109_Tiang_Gis.js` | `modules/11_Aset/1110_Tiang_Gis.js` |
+| `modules/104_C4A.js` | `modules/12_C4A/1201_C4A.js` |
+| `modules/105_C4A_Jarak.js` | `modules/12_C4A/1202_C4A_Jarak.js` |
+| `modules/106_UIW_Antrean.js` | `modules/12_C4A/1203_UIW_Antrean.js` |
+| `modules/107_UIW_File.js` | `modules/12_C4A/1204_UIW_File.js` |
+| `modules/108_UIW_Pemicu.js` | `modules/12_C4A/1205_UIW_Pemicu.js` |

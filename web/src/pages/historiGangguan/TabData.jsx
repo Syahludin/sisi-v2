@@ -9,6 +9,7 @@ import { angka, TAB_PIE, TAMPIL_AWAL, teksPeriode } from './bantu.js';
 import { GrafikBulan, GrafikTahun, KartuGrafik, LegendaAlat, Pie } from './Grafik.jsx';
 import { KartuKejadian, RingkasPadam } from './Kejadian.jsx';
 import { LegendaSumber, PerbandinganSumber, PilihSumber } from './Sumber.jsx';
+import { TampilanSlide } from './TampilanSlide.jsx';
 
 /**
  * Tab "Data Gangguan": filter (penyulang, Kode FGTM, rentang tanggal; di alamat), grafik per bulan, perbandingan 3 tahun
@@ -23,6 +24,7 @@ export function TabData({ sumber, data, memuat, q, ubah, ubahTanggal, banding, t
   const [cari, setCari] = useState('');
   const [tertutup, setTertutup] = useState(() => new Set());   // bulan yang diminimalkan (bawaan: semua expand)
   const [tampil, setTampil] = useState(TAMPIL_AWAL);
+  const [slide, setSlide] = useState(false);
   useEffect(() => { setTampil(TAMPIL_AWAL); }, [jenis, penyulang, fgtm, cari, dari, sampai]);
 
   const filter = { penyulang, fgtm, dari, sampai };
@@ -30,6 +32,12 @@ export function TabData({ sumber, data, memuat, q, ubah, ubahTanggal, banding, t
   const baris = useMemo(() => saringFilter(data?.[jenis], jenis, { ...filter, cari }), [data, jenis, penyulang, fgtm, dari, sampai, cari]);
   const grup = useMemo(() => grupBulanGgn(baris.slice(0, tampil), jenis), [baris, tampil, jenis]);
   const pie = useMemo(() => pieFgtm(tersaring[sumberPie], tabPie), [tersaring, sumberPie, tabPie]);
+  const statSlide = useMemo(() => ({
+    bulan: perBulanRentang(tersaring[jenis], jenis, dari, sampai),
+    tahun: banding.data ? perTahunGgn(saringFilter(banding.data[jenis], jenis, { penyulang, fgtm }), jenis, tahunBanding) : null,
+    pie: pieFgtm(tersaring[jenis], 'SEMUA'),
+    tahunBanding, tahunKini,
+  }), [tersaring, jenis, dari, sampai, banding.data, penyulang, fgtm, tahunBanding, tahunKini]);
   const adaFilter = penyulang || fgtm || q.dariAlamat || q.sampaiAlamat;
 
   return (
@@ -122,6 +130,7 @@ export function TabData({ sumber, data, memuat, q, ubah, ubahTanggal, banding, t
           <div className="ggn-tab" role="tablist" aria-label="Jenis">
             {jenisAda.map((j) => <button key={j.kode} type="button" role="tab" aria-selected={jenis === j.kode} className={jenis === j.kode ? 'aktif' : ''} onClick={() => ubah({ jenis: j.kode })}>{j.label} <span>{tersaring[j.kode].length}</span></button>)}
           </div>
+          <button type="button" className="k-tombol k-tombol--garis" disabled={!baris.length} onClick={() => setSlide(true)}>Tampilan Slide</button>
           <label className="ggn-cari">
             <Ikon nama="cari" ukuran={17} />
             <input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari peralatan, penyebab, lokasi..." aria-label="Cari kejadian" />
@@ -163,6 +172,7 @@ export function TabData({ sumber, data, memuat, q, ubah, ubahTanggal, banding, t
           </button>
         )}
       </section>
+      <TampilanSlide buka={slide} onTutup={() => setSlide(false)} baris={baris} jenis={jenis} penyulang={penyulang} dari={dari} sampai={sampai} stat={statSlide} />
       </>}
     </section>
   );

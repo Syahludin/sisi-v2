@@ -91,7 +91,7 @@ test('tiang skema: kolom mengikuti header sheet SiSi_Tiang dan dibuat sekali (ve
   const kolom = JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); $o = [];
     foreach (['tiang_tiang','tiang_sirkuit','tiang_segmen','tiang_switching'] as $t) { $o[$t] = array_column($p->query("PRAGMA table_info($t)")->fetchAll(PDO::FETCH_ASSOC), 'name'); }
     $o['versi'] = $p->query("SELECT isi FROM sinkron_info WHERE modul = 'skema_tiang'")->fetchColumn(); echo json_encode($o);`));
-  const header = fs.readFileSync(path.join(__dirname, '..', 'backend', 'src', 'modules', '95_Tiang_Master.js'), 'utf8');
+  const header = fs.readFileSync(path.join(__dirname, '..', 'backend', 'src', 'modules', '1102_Tiang_Master.js'), 'utf8');
   const daftar = (nama) => {
     const m = new RegExp(nama + ': \\[([\\s\\S]*?)\\]').exec(header);
     return [...m[1].replace(/\/\/.*$/gm, '').matchAll(/'([a-z_0-9]+)'/g)].map((x) => x[1]).filter((x) => x !== 'No');

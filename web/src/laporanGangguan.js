@@ -1,6 +1,6 @@
 /**
  * Laporan Gangguan Penyulang (menu OPS_LAP_GANGGUAN). Review 8 Nov 2026 (desain ulang): tampilan terstruktur (kartu hari
- * laporan + rekap bulan) DIURAI dari teks WhatsApp yang disusun server (teksLaporanGangguan_ di 68_Laporan_Gangguan.js),
+ * laporan + rekap bulan) DIURAI dari teks WhatsApp yang disusun server (teksLaporanGangguan_ di 0806_Laporan_Gangguan.js),
  * jadi yang tampil di kartu = yang terkirim. Teks yang tidak bisa diurai (format lain) = null, halaman menampilkan teks saja.
  * Pasangan HP: mobile/lib/features/gangguan/laporan_gangguan_bantu.dart (aturan sama).
  */

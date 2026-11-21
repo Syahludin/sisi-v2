@@ -18,6 +18,7 @@ import '../../widgets/foto_slot.dart';
 import '../../widgets/popup_berhasil.dart';
 import '../../widgets/sisi_widgets.dart';
 import 'ba_antrean.dart';
+import 'ba_kubikel.dart';
 import 'ba_pemeriksaan_screen.dart';
 import 'ba_repository.dart';
 import 'ba_switching_screen.dart';
@@ -88,13 +89,17 @@ class _DetailBaScreenState extends State<DetailBaScreen> {
     super.dispose();
   }
 
+  /// Blok `kubikel` dari getBaGardu (gardu Beton); null untuk BA lama / server lama.
+  Map<String, dynamic>? _kub(Map<String, dynamic> d) => d['kubikel'] is Map ? Map<String, dynamic>.from(d['kubikel'] as Map) : null;
+
   List<(String, String)> _daftarSlotFoto(Map<String, dynamic> d) {
     final ada = (d['foto'] as List<dynamic>? ?? const <dynamic>[]).map((e) => '$e').toSet();
     final dasar = switch (_b.jenis) {
-      'Penggantian Trafo' => _slotBaGanti,
+      'Penggantian Trafo' => [..._slotBaGanti, ...slotKubikelSesudahBa],
       'Pemeriksaan Trafo' => slotFotoPemeriksaan,
+      'Pemeriksaan Kubikel' => slotFotoPemeriksaanKubikelBa,
       _ when jenisBaSwitching.contains(_b.jenis) => [for (final s in slotFotoSwitching(_b.jenis)) (s.$1, s.$2)],
-      _ => _slotBa,
+      _ => [..._slotBa, ...slotKubikelBa],
     };
     return [for (final s in dasar) if (ada.isEmpty && _b.jenis == 'Pengoperasian Trafo' ? true : ada.contains(s.$1)) s];
   }
@@ -661,12 +666,23 @@ class _DetailBaScreenState extends State<DetailBaScreen> {
                     if (b.jenis == 'Penggantian Trafo') ...[
                       _baris('Trafo Sebelum', '${t('kva')} kVA · ${t('merk')} · SN ${t('seri')} (${t('tahun')})'),
                       _baris('Konstruksi', t('konstruksi')),
-                      _baris('PHB-TR Sebelum', '${t('merkPhb')} / ${t('seriPhb')} / ${t('tahunPhb')} · ${t('jurusan')} jur'),
+                      if (t('konstruksi') == 'Beton') ...[
+                        _baris('Kubikel Incoming Sebelum', ringkasKubikelBa(_kub(d), 'Incoming')),
+                        _baris('Kubikel Outgoing Sebelum', ringkasKubikelBa(_kub(d), 'Outgoing')),
+                        _baris('Jurusan', t('jurusan')),
+                      ] else
+                        _baris('PHB-TR Sebelum', '${t('merkPhb')} / ${t('seriPhb')} / ${t('tahunPhb')} · ${t('jurusan')} jur'),
                       const Divider(),
                       _baris('Trafo Sesudah', '${t('kvaSesudah')} kVA · ${t('merkSesudah')} · SN ${t('seriSesudah')} (${t('tahunSesudah')})'),
                       _baris('Asal Trafo', t('asalTrafo')),
-                      _baris('PHB-TR Sesudah',
-                          '${t('merkPhbSesudah').isEmpty ? t('merkPhb') : t('merkPhbSesudah')} / ${t('seriPhbSesudah').isEmpty ? t('seriPhb') : t('seriPhbSesudah')} / ${t('tahunPhbSesudah').isEmpty ? t('tahunPhb') : t('tahunPhbSesudah')} · ${t('jurusanSesudah').isEmpty ? t('jurusan') : t('jurusanSesudah')} jur'),
+                      if ('${_kub(d)?['konstruksiSesudah'] ?? ''}'.isNotEmpty && '${_kub(d)?['konstruksiSesudah']}' != t('konstruksi'))
+                        _baris('Konstruksi Sesudah', '${_kub(d)?['konstruksiSesudah']}'),
+                      if ('${_kub(d)?['konstruksiSesudah'] ?? ''}' == 'Beton') ...[
+                        _baris('Kubikel Incoming Sesudah', ringkasKubikelBa(_kub(d), 'Incoming', sesudah: _kub(d)?['kubikelDiganti'] == true || t('konstruksi') != 'Beton')),
+                        _baris('Kubikel Outgoing Sesudah', ringkasKubikelBa(_kub(d), 'Outgoing', sesudah: _kub(d)?['kubikelDiganti'] == true || t('konstruksi') != 'Beton')),
+                      ] else
+                        _baris('PHB-TR Sesudah',
+                            '${t('merkPhbSesudah').isEmpty ? t('merkPhb') : t('merkPhbSesudah')} / ${t('seriPhbSesudah').isEmpty ? t('seriPhb') : t('seriPhbSesudah')} / ${t('tahunPhbSesudah').isEmpty ? t('tahunPhb') : t('tahunPhbSesudah')} · ${t('jurusanSesudah').isEmpty ? t('jurusan') : t('jurusanSesudah')} jur'),
                     ] else if (jenisBaSwitching.contains(b.jenis)) ...[
                       _baris('Jenis Switching', t('jenisSwitching')),
                       _baris('Nama Switching', t('namaSwitching')),
@@ -684,10 +700,15 @@ class _DetailBaScreenState extends State<DetailBaScreen> {
                       const Divider(),
                       _baris('Keterangan', t('catatan')),
                       if (t('kerusakan').isNotEmpty) _baris('Kerusakan', t('kerusakan')),
-                    ] else if (b.jenis == 'Pemeriksaan Trafo') ...[
+                    ] else if (b.jenis == 'Pemeriksaan Trafo' || b.jenis == 'Pemeriksaan Kubikel') ...[
                       _baris('Trafo', '${t('kva')} kVA · ${t('merk')} · SN ${t('seri')} (${t('tahun')})'),
                       _baris('Konstruksi', t('konstruksi')),
-                      _baris('PHB-TR', '${t('merkPhb')} / ${t('seriPhb')} / ${t('tahunPhb')} · ${t('jurusan')} jur'),
+                      if (b.jenis == 'Pemeriksaan Kubikel') ...[
+                        _baris('Kubikel Incoming', ringkasKubikelBa(_kub(d), 'Incoming')),
+                        _baris('Kubikel Outgoing', ringkasKubikelBa(_kub(d), 'Outgoing')),
+                        _baris('Jurusan', t('jurusan')),
+                      ] else
+                        _baris('PHB-TR', '${t('merkPhb')} / ${t('seriPhb')} / ${t('tahunPhb')} · ${t('jurusan')} jur'),
                       const Divider(),
                       _baris('Kesimpulan', t('kesimpulan')),
                       _baris('Catatan', t('catatan')),
@@ -697,7 +718,11 @@ class _DetailBaScreenState extends State<DetailBaScreen> {
                       _baris('Tahun', t('tahun')),
                       _baris('Konstruksi', t('konstruksi')),
                       _baris('Jurusan', t('jurusan')),
-                      _baris('PHB-TR', '${t('merkPhb')} / ${t('seriPhb')} / ${t('tahunPhb')}'),
+                      if (t('konstruksi') == 'Beton') ...[
+                        _baris('Kubikel Incoming', ringkasKubikelBa(_kub(d), 'Incoming')),
+                        _baris('Kubikel Outgoing', ringkasKubikelBa(_kub(d), 'Outgoing')),
+                      ] else
+                        _baris('PHB-TR', '${t('merkPhb')} / ${t('seriPhb')} / ${t('tahunPhb')}'),
                       const Divider(),
                       _baris('Kepemilikan', t('kepemilikan')),
                       _baris('OwnerId', t('ownerId')),

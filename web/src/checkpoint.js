@@ -1,7 +1,7 @@
 /**
  * v1.0.51 menu Checkpoint Jaringan (OPS_CHECKPOINT), port v1 "Data Pendukung CheckPoint": sub-tab Har, Cover Gardu,
  * Gangguan Penyulang, Rekap Temuan Inspeksi; filter Penyulang + Section (pangkal) + Tahun. Logika murni (diuji).
- * Data = getCheckpoint { bagian, tahun } per sub-tab (backend modules/65_Checkpoint.js).
+ * Data = getCheckpoint { bagian, tahun } per sub-tab (backend modules/0901_Checkpoint.js).
  */
 export const MENU_CHECKPOINT = 'OPS_CHECKPOINT';
 

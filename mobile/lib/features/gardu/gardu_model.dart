@@ -24,6 +24,7 @@ class Gardu {
     required this.merkPhb,
     required this.seriPhb,
     required this.tahunPhb,
+    this.kubikel = const <String, String>{},
     required this.kepemilikan,
     required this.ownerId,
     required this.extRef,
@@ -67,6 +68,9 @@ class Gardu {
   final String merkPhb;
   final String seriPhb;
   final int? tahunPhb;
+
+  /// 19 Nov 2026: kubikel gardu Beton (kunci server merkKubikelIncoming, ...); kosong untuk Portal / Cantol atau master lama.
+  final Map<String, String> kubikel;
   final String kepemilikan;
   final String ownerId;
   final String extRef;
@@ -147,6 +151,7 @@ class Gardu {
         merkPhb: merkPhb,
         seriPhb: seriPhb,
         tahunPhb: tahunPhb,
+        kubikel: kubikel,
         kepemilikan: kepemilikan,
         ownerId: ownerId,
         extRef: extRef,
@@ -176,6 +181,21 @@ class Gardu {
   static double? _d(Object? v) => v is num ? v.toDouble() : double.tryParse(_t(v).replaceAll(',', '.'));
   static int? _i(Object? v) => _d(v)?.round();
 
+  /// Master `kubikel: { incoming, outgoing: { merk, seri, tahun } }` -> kunci datar BA (merkKubikelIncoming, ...). Kosong tidak dimasukkan.
+  static Map<String, String> _kubikel(Object? v) {
+    if (v is! Map) return const {};
+    final o = <String, String>{};
+    for (final (arah, nama) in [('incoming', 'Incoming'), ('outgoing', 'Outgoing')]) {
+      final a = v[arah];
+      if (a is! Map) continue;
+      for (final (f, kunci) in [('merk', 'merk'), ('seri', 'seri'), ('tahun', 'tahun')]) {
+        final t = a[f] is num && (a[f] as num) == (a[f] as num).roundToDouble() ? '${(a[f] as num).toInt()}' : _t(a[f]);
+        if (t.isNotEmpty) o['${kunci}Kubikel$nama'] = t;
+      }
+    }
+    return o;
+  }
+
   factory Gardu.dariJson(Map<String, dynamic> j) => Gardu(
         id: _t(j['id']),
         no: _t(j['no']).toUpperCase(),
@@ -198,6 +218,7 @@ class Gardu {
         merkPhb: _t(j['merkPhb']),
         seriPhb: _t(j['seriPhb']),
         tahunPhb: _i(j['tahunPhb']),
+        kubikel: _kubikel(j['kubikel']),
         kepemilikan: _t(j['kepemilikan']),
         ownerId: _t(j['ownerId']),
         extRef: _t(j['extRef']),

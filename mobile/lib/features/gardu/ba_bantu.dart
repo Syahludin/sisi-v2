@@ -20,7 +20,7 @@ const merkTrafoBa = <String>[
 ];
 
 /// Kapasitas trafo distribusi umum (kVA). Ditambah nilai yang ada di Master Gardu.
-const kvaStandarBa = <int>[25, 50, 100, 160, 200, 250, 315, 400, 500, 630, 800, 1000];
+const kvaStandarBa = <int>[25, 50, 100, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
 
 /// Pilihan dropdown kVA: standar + kVA bulat dari Master Gardu (1-5000), urut naik, tanpa ganda.
 List<int> pilihanKvaBa(Iterable<double?> master) {
@@ -63,6 +63,12 @@ const labelKolomBa = <String, String>{
   'seriSesudah': 'Nomor Seri Sesudah', 'tahunSesudah': 'Tahun Sesudah', 'asalTrafo': 'Asal Trafo',
   'merkPhbSesudah': 'Merk PHB-TR Sesudah', 'seriPhbSesudah': 'Nomor Seri PHB-TR Sesudah',
   'tahunPhbSesudah': 'Tahun PHB-TR Sesudah', 'jurusanSesudah': 'Jumlah Jurusan Sesudah',
+  'merkKubikelIncoming': 'Merk Kubikel Incoming', 'seriKubikelIncoming': 'Nomor Seri Kubikel Incoming', 'tahunKubikelIncoming': 'Tahun Kubikel Incoming',
+  'merkKubikelOutgoing': 'Merk Kubikel Outgoing', 'seriKubikelOutgoing': 'Nomor Seri Kubikel Outgoing', 'tahunKubikelOutgoing': 'Tahun Kubikel Outgoing',
+  'merkKubikelIncomingSesudah': 'Merk Kubikel Incoming Sesudah', 'seriKubikelIncomingSesudah': 'Nomor Seri Kubikel Incoming Sesudah',
+  'tahunKubikelIncomingSesudah': 'Tahun Kubikel Incoming Sesudah', 'merkKubikelOutgoingSesudah': 'Merk Kubikel Outgoing Sesudah',
+  'seriKubikelOutgoingSesudah': 'Nomor Seri Kubikel Outgoing Sesudah', 'tahunKubikelOutgoingSesudah': 'Tahun Kubikel Outgoing Sesudah',
+  'konstruksiSesudah': 'Konstruksi Sesudah',
 };
 
 /// Pesan gagal simpan: error validasi server menyebut isian yang salah (v0.72.0, jawaban server membawa `kolom`).

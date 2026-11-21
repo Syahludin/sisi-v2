@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { BA_BONGKAR } from '../baForm.js';
 import { bukaDiTabBaru, unduhBase64 } from '../berkas.js';
 import {
   aksiBa, ARTI_TAHAP_BA, BADGE_TAHAP_BA, bagianUploadTtd, BATAS_FILE_MS, BATAS_PDF_MS, dataDaftarBa, gabungInfoBa, galatFileTtd, galatFilterBa,
-  JENIS_BA, JENIS_BA_MASTER, JENIS_BA_SIAP, LABEL_TAHAP_BA, MENU_BA, nomorBa, SLOT_FOTO_BA, TAHAP_BA, tahapItemBa,
+  barisKubikelBa, JENIS_BA, JENIS_BA_MASTER, JENIS_BA_SIAP, LABEL_TAHAP_BA, MENU_BA, nomorBa, SLOT_FOTO_BA, TAHAP_BA, tahapItemBa,
 } from '../beritaAcara.js';
 import Dialog, { Konfirmasi } from '../components/Dialog.jsx';
 import Ikon from '../components/Ikon.jsx';
@@ -319,6 +320,8 @@ function DetailBa({ item, api, bolehUbah, onItem, onTutup, onEdit }) {
   const slot = SLOT_FOTO_BA[x.jenis] || [];
   const tr = d && (d.kvaSesudah || d.merkSesudah);
   const sw = JENIS_BA.SWITCHING.includes(x.jenis);   // v1.0.49
+  // 21 Nov 2026: Penggantian (section berubah) / Relokasi menampilkan lokasi sebelum + sesudah
+  const lokasiBerubah = !sw && d && (x.jenis === 'Relokasi Trafo' || (x.jenis === 'Penggantian Trafo' && !!d.sectionIdSesudah && d.sectionIdSesudah !== d.sectionId));
 
   return (
     <Dialog buka judul={nomorBa(x)} sub={[x.jenis, x.noGardu, x.idBa].filter(Boolean).join(' · ')} lebar="min(1060px, calc(100vw - 32px))"
@@ -340,8 +343,13 @@ function DetailBa({ item, api, bolehUbah, onItem, onTutup, onEdit }) {
             <>
               <Rincian judul="Berita Acara" baris={[['Tanggal BA', tglId(d.tanggalBa)], ['Tanggal pekerjaan', tglId(d.tanggalPekerjaan)], ['Revisi BA', d.revisiBa ? 'ke-' + d.revisiBa : ''],
                 ['Status BA', d.statusBa]]} />
-              <Rincian judul="Lokasi" baris={[['Penyulang', d.penyulang], ['Section', d.section], ['Alamat', d.alamat],
+              <Rincian judul={lokasiBerubah ? 'Lokasi sebelum' : 'Lokasi'} baris={[['Penyulang', d.penyulang], ['Section', d.section], ['Alamat', d.alamat],
                 ['Koordinat', d.koordinat && <a href={'https://www.google.com/maps?q=' + d.koordinat.replace(/\s/g, '')} target="_blank" rel="noopener noreferrer">{d.koordinat}</a>]]} />
+              {lokasiBerubah && <Rincian judul="Lokasi sesudah" baris={[['Penyulang', d.penyulangSesudah], ['Section', d.sectionSesudah],
+                ['OwnerId', d.ownerIdSesudah || '(kosong)'], ['External Reference', d.externalReferenceSesudah], ['Alamat', d.alamatSesudah],
+                ['Koordinat', d.koordinatSesudah && <a href={'https://www.google.com/maps?q=' + d.koordinatSesudah.replace(/\s/g, '')} target="_blank" rel="noopener noreferrer">{d.koordinatSesudah}</a>]]} />}
+              {BA_BONGKAR.includes(x.jenis) && <Rincian judul="Pembongkaran" baris={[['Alasan', d.alasanBongkar], ['Lokasi penyimpanan trafo', d.lokasiPenyimpanan],
+                ['Status gardu sesudah', d.statusGarduSesudah]]} />}
               {sw ? <>
                 <Rincian judul={d.namaSwitchingSesudah ? 'Switching sebelum' : 'Switching'} baris={[['Jenis switching', d.jenisSwitching], ['Nama switching', d.namaSwitching],
                   ['Merk', d.merk], ['Tipe', d.tipe], ['No seri', d.seri]]} />
@@ -355,12 +363,17 @@ function DetailBa({ item, api, bolehUbah, onItem, onTutup, onEdit }) {
                 ['Perluasan SUTM', d.perluasanSutm ? angka(d.perluasanSutm, 2) + ' kmS' : '']]} />
               {tr && <Rincian judul="Trafo sesudah" baris={[['Kapasitas', d.kvaSesudah ? angka(d.kvaSesudah) + ' kVA' : ''], ['Merk', d.merkSesudah], ['No seri', d.seriSesudah],
                 ['Tahun', d.tahunSesudah || ''], ['Asal trafo', d.asalTrafo], ['Jurusan', d.jurusanSesudah || '']]} />}
-              <Rincian judul="PHB-TR" baris={[['Merk', d.merkPhb], ['No seri', d.seriPhb], ['Tahun', d.tahunPhb || ''],
-                ['Diganti', d.phbDiganti ? [d.merkPhbSesudah, d.seriPhbSesudah, d.tahunPhbSesudah].filter(Boolean).join(' · ') || 'Ya' : '']]} />
+              {(d.konstruksi !== 'Beton' || d.merkPhb || d.seriPhb || d.phbDiganti) && x.jenis !== 'Pemeriksaan Kubikel' && (
+                <Rincian judul="PHB-TR" baris={[['Merk', d.merkPhb], ['No seri', d.seriPhb], ['Tahun', d.tahunPhb || ''],
+                  ['Diganti', d.phbDiganti ? [d.merkPhbSesudah, d.seriPhbSesudah, d.tahunPhbSesudah].filter(Boolean).join(' · ') || 'Ya' : '']]} />)}
+              {(d.konstruksi === 'Beton' || d.kubikel?.konstruksiSesudah === 'Beton') && (
+                <Rincian judul="Kubikel" baris={[...barisKubikelBa(d),
+                  ...(d.kubikel?.kubikelDiganti || d.konstruksi !== 'Beton' ? barisKubikelBa(d, true).map(([a, v]) => [a + ' sesudah', v]) : []),
+                  ['Konstruksi sesudah', d.kubikel?.konstruksiSesudah && d.kubikel.konstruksiSesudah !== d.konstruksi ? d.kubikel.konstruksiSesudah : '']]} />)}
               </>}
               <Rincian judul="Pelaksana" baris={[['Petugas 1', d.petugas1], ['Petugas 2', d.petugas2], ['Mengetahui', d.mengetahui && d.mengetahui + (d.jabatanMengetahui ? ' (' + d.jabatanMengetahui + ')' : '')],
                 ...(sw ? [] : [['Vendor', d.vendor], ['Catatan', d.catatan]])]} />
-              {x.jenis === 'Pemeriksaan Trafo' && <Rincian judul="Hasil pemeriksaan" baris={[['Kesimpulan', d.kesimpulan]]} />}
+              {(x.jenis === 'Pemeriksaan Trafo' || x.jenis === 'Pemeriksaan Kubikel') && <Rincian judul="Hasil pemeriksaan" baris={[['Kesimpulan', d.kesimpulan]]} />}
               {slot.length > 0 && (
                 <section className="ba-rincian">
                   <h3>Foto</h3>

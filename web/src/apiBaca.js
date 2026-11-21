@@ -5,7 +5,7 @@
  */
 import { GalatApi } from './api.js';
 
-/** JSON kanonik (kunci objek diurutkan, rekursif). Sama persis dengan backend 93_Mysql.js kanonMysql_. */
+/** JSON kanonik (kunci objek diurutkan, rekursif). Sama persis dengan backend 0205_Mysql.js kanonMysql_. */
 export function kanon(v) {
   const urut = (x) => (Array.isArray(x) ? x.map(urut)
     : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = urut(x[k]); return o; }, {}) : x);

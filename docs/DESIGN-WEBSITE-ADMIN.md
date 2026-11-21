@@ -69,13 +69,13 @@ Website admin SiSi adalah aplikasi web berbasis React yang memungkinkan Admin da
 ┌─────────────────────────────────────────────────────┐
 │  Apps Script Backend (doPost)                       │
 │  ┌───────────────────────────────────────────────┐ │
-│  │  02_Router.js                                  │ │
-│  │  03_Guard.js (platform check)                 │ │
-│  │  60_Laporan_UP3.js                            │ │
-│  │  25_Yandal_Approval.js                        │ │
+│  │  0103_Router.js                                  │ │
+│  │  0104_Guard.js (platform check)                 │ │
+│  │  0801_Laporan_UP3.js                            │ │
+│  │  0406_Yandal_Approval.js                        │ │
 │  │  63-68_BA_*.js                                │ │
-│  │  70_JadwalPadam.js                            │ │
-│  │  34_Gardu_Riwayat.js                          │ │
+│  │  0903_JadwalPadam.js                            │ │
+│  │  0505_Gardu_Riwayat.js                          │ │
 │  └───────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────┘
                         │
@@ -103,7 +103,7 @@ Website admin SiSi adalah aplikasi web berbasis React yang memungkinkan Admin da
 
 **Daftar Fungsi yang Perlu Diubah:**
 
-#### File: `backend/src/modules/70_JadwalPadam.js`
+#### File: `backend/src/modules/09_Operasional/0903_JadwalPadam.js`
 ```javascript
 // SEBELUM (line 280-300)
 function simpanJadwalPadam_(sesi, data) {
@@ -120,34 +120,34 @@ function simpanJadwalPadam_(sesi, data, platform) {
 }
 ```
 
-**4 fungsi di `70_JadwalPadam.js`:**
+**4 fungsi di `0903_JadwalPadam.js`:**
 1. `simpanJadwalPadam_` (line 280-300)
 2. `ubahJadwalPadam_` (line 310-327)
 3. `ubahStatusJadwalPadam_` (line 329-350)
 4. `hapusJadwalPadam_` (line 350-365)
 
-#### File: `backend/src/modules/40_BA_Gardu.js`
+#### File: `backend/src/modules/06_BA/0601_BA_Gardu.js`
 **2 fungsi:**
 1. `simpanBaGardu_` (line 435)
 2. Function dengan nomor BA duplikat (line 568)
 
-#### File: `backend/src/modules/41_BA_Pdf.js`
+#### File: `backend/src/modules/06_BA/0602_BA_Pdf.js`
 **2 fungsi:**
 1. `buatPdfBaGardu_` error handler (line 225)
 2. `buatPdfBaGardu_` success (line 251)
 
-#### File: `backend/src/modules/43_BA_Ubah.js`
+#### File: `backend/src/modules/06_BA/0604_BA_Ubah.js`
 **2 fungsi:**
 1. `ubahBaGardu_` (line 237)
 2. Function update lainnya (line 354)
 
-#### File: `backend/src/modules/45_BA_Ttd.js`
+#### File: `backend/src/modules/06_BA/0606_BA_Ttd.js`
 **3 fungsi:**
 1. `uploadTtdBaGardu_` (line 166)
 2. `kirimEamBaGardu_` (line 291)
 3. `updateMasterGarduBa_` (line 359)
 
-#### File: `backend/src/modules/34_Gardu_Riwayat.js`
+#### File: `backend/src/modules/05_Gardu/0505_Gardu_Riwayat.js`
 **1 fungsi:**
 1. `updateUkurMasterGardu_` (line 240)
 

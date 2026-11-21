@@ -23,6 +23,7 @@ import '../row/row_model.dart';
 import '../row/watermark.dart';
 import 'ba_antrean.dart';
 import 'ba_bantu.dart';
+import 'ba_kubikel.dart';
 import 'ba_repository.dart';
 import '../../widgets/sisi_loader.dart';
 
@@ -35,10 +36,16 @@ const slotFotoPengoperasian = <(String, String)>[
 ];
 
 /// Pesan isian yang belum lengkap (selain validator kolom). null = siap simpan. Murni, bisa dites.
-String? cekKelengkapanBa({required String? prefix, required String? sectionId, required String? petugas1Id, required Set<String> slotTerisi}) {
+String? cekKelengkapanBa({
+  required String? prefix,
+  required String? sectionId,
+  required String? petugas1Id,
+  required Set<String> slotTerisi,
+  String konstruksi = 'Portal', // Beton = foto kubikel menggantikan foto PHB-TR
+}) {
   if (prefix == null) return 'Pilih kode gardu (prefix) dulu.';
   if (sectionId == null) return 'Pilih penyulang dan section.';
-  final kurang = [for (final s in slotFotoPengoperasian) if (!slotTerisi.contains(s.$1)) s.$2];
+  final kurang = [for (final s in slotFotoPengoperasianBa(konstruksi)) if (!slotTerisi.contains(s.$1)) s.$2];
   if (kurang.isNotEmpty) return 'Foto belum lengkap: ${kurang.join(', ')}.';
   if (petugas1Id == null) return 'Pilih Petugas 1.';
   return null;
@@ -91,6 +98,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
   final _merkPhb = TextEditingController();
   final _seriPhb = TextEditingController();
   final _tahunPhb = TextEditingController();
+  final _kub = KubikelCtrl(); // kubikel incoming + outgoing (gardu Beton)
   final _perluasan = TextEditingController();
   final _vendor = TextEditingController();
   final _catatan = TextEditingController();
@@ -108,7 +116,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
   String? _sectionId;
   Map<String, dynamic>? _owner;
   bool _muatOwner = false;
-  String _konstruksi = 'Portal';
+  String _pilihKons = 'Portal'; // pilihan petugas; konstruksi efektif = _konstruksi (menurut kapasitas)
   String _kepemilikan = 'PLN';
   String? _merk;
   String? _kvaPilih; // nilai dropdown kVA ('100' / _lainnya)
@@ -165,7 +173,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
         _owner = {'ownerId': d['ownerId'] ?? '', 'externalReference': d['externalReference'] ?? '', 'ditemukan': true};
         _alamat.text = t('alamat');
         _koordinat.text = t('koordinat');
-        _konstruksi = t('konstruksi') == 'Cantol' ? 'Cantol' : 'Portal';
+        _pilihKons = t('konstruksi') == 'Beton' ? 'Beton' : t('konstruksi') == 'Cantol' ? 'Cantol' : 'Portal';
         _kepemilikan = t('kepemilikan').startsWith('Non') ? 'Non-PLN' : 'PLN';
         if (kva != null && _kvaOpsi.contains(kva)) {
           _kvaPilih = '$kva';
@@ -183,6 +191,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
         _merkPhb.text = t('merkPhb');
         _seriPhb.text = t('seriPhb');
         _tahunPhb.text = angka(d['tahunPhb']);
+        _kub.dariDetail(d['kubikel'] as Map<String, dynamic>?);
         _perluasan.text = angka(d['perluasanSutm']);
         _vendor.text = t('vendor');
         _catatan.text = t('catatan');
@@ -202,9 +211,30 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
     for (final c in [_alamat, _koordinat, _kva, _merkLain, _seri, _tahun, _jurusan, _merkPhb, _seriPhb, _tahunPhb, _perluasan, _vendor, _catatan]) {
       c.dispose();
     }
+    _kub.dispose();
     _scroll.dispose();
     super.dispose();
   }
+
+  /// Slot foto menurut konstruksi: Beton = nameplate + foto kubikel incoming / outgoing, selain itu nameplate + box PHB-TR.
+  List<(String, String)> get _slotFoto => slotFotoPengoperasianBa(_konstruksi);
+  int get _fotoTerisi => _slotFoto.where((s) => _foto.containsKey(s.$1)).length;
+  List<(String, String)> get _slotFotoUmum => fotoKartuBa(_slotFoto, ''); // nameplate trafo / PHB-TR / kubikel ada di kartu datanya
+
+  double? get _kvaNilai => _kvaPilih == _lainnya ? double.tryParse(_kva.text.trim().replaceAll(',', '.')) : double.tryParse(_kvaPilih ?? '');
+
+  /// Konstruksi menurut kapasitas: > 250 kVA Beton (otomatis), <= 250 kVA Portal / Cantol pilihan petugas ('' = belum dipilih).
+  String get _konstruksi {
+    final k = _kvaNilai;
+    if (k == null || k <= 0) return _pilihKons;
+    if (k > batasBetonKva) return 'Beton';
+    return _pilihKons == 'Beton' ? '' : _pilihKons;
+  }
+
+  List<Widget> _fotoDi(String kartu) => gridFotoBa([
+        for (final s in fotoKartuBa(_slotFoto, kartu))
+          _KotakFoto(label: s.$2, foto: _foto[s.$1], sibuk: _wmSlot == s.$1, onTap: _kirim || _wmSlot != null ? null : () => _ambilFoto(s.$1, s.$2)),
+      ]);
 
   Future<void> _muatMaster() async {
     final p = await widget.deps.master.penyulang();
@@ -433,9 +463,11 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
       'seri': _seri.text.trim(),
       'tahun': bulat(_tahun),
       'jurusan': bulat(_jurusan),
-      if (_merkPhb.text.trim().isNotEmpty) 'merkPhb': _merkPhb.text.trim(),
-      if (_seriPhb.text.trim().isNotEmpty) 'seriPhb': _seriPhb.text.trim(),
-      if (bulat(_tahunPhb) != null) 'tahunPhb': bulat(_tahunPhb),
+      if (_konstruksi == 'Beton') ..._kub.payload('') else ...{
+        if (_merkPhb.text.trim().isNotEmpty) 'merkPhb': _merkPhb.text.trim(),
+        if (_seriPhb.text.trim().isNotEmpty) 'seriPhb': _seriPhb.text.trim(),
+        if (bulat(_tahunPhb) != null) 'tahunPhb': bulat(_tahunPhb),
+      },
       'kepemilikan': _kepemilikan,
       if (angka(_perluasan) != null) 'perluasanSutm': angka(_perluasan),
       if (_vendor.text.trim().isNotEmpty) 'vendor': _vendor.text.trim(),
@@ -454,10 +486,18 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
       ('trafo', 'Merk trafo', () => _merk == null ? 'Wajib dipilih' : (_merk == _lainnya && _merkLain.text.trim().isEmpty ? 'Wajib diisi' : null)),
       ('trafo', 'Nomor Seri', () => _wajib(_seri.text)),
       ('trafo', 'Tahun trafo', () => cekAngkaBa(_tahun.text, min: 1950, max: tahunIni + 1, bulat: true)),
+      ('trafo', 'Konstruksi', () => _konstruksi.isEmpty ? 'Pilih Portal atau Cantol' : null),
       ('trafo', 'Koordinat Trafo', () => Koordinat.cek(_koordinat.text, wajib: true)),
       ('trafo', 'Jurusan Terpasang', () => cekAngkaBa(_jurusan.text, min: 1, max: 12, bulat: true)),
       ('trafo', 'Alamat', () => _wajib(_alamat.text)),
-      ('phb', 'Tahun PHB-TR', () => cekAngkaBa(_tahunPhb.text, min: 1950, max: tahunIni + 1, wajib: false, bulat: true)),
+      if (_konstruksi == 'Beton')
+        ('phb', 'Kubikel', () => _kub.cek('', wajib: true, tahunIni: tahunIni))
+      else
+        ...[
+          ('phb', 'Merk PHB-TR', () => _wajib(_merkPhb.text)),
+          ('phb', 'Nomor Seri PHB-TR', () => _wajib(_seriPhb.text)),
+          ('phb', 'Tahun PHB-TR', () => cekAngkaBa(_tahunPhb.text, min: 1950, max: tahunIni + 1, bulat: true)),
+        ],
       ('operasi', 'Panjang Perluasan SUTM', () => cekAngkaBa(_perluasan.text, min: 0, max: 100, wajib: false)),
     ];
     for (final a in aturan) {
@@ -496,11 +536,11 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
     if (_kirim) return;
     _form.currentState?.validate(); // tandai merah semua kolom (form tidak lagi lazy, semua kolom ikut dicek)
     final salah = _isianSalah();
-    final kurang = cekKelengkapanBa(prefix: _prefix, sectionId: _sectionId, petugas1Id: _petugas1, slotTerisi: _foto.keys.toSet());
+    final kurang = cekKelengkapanBa(prefix: _prefix, sectionId: _sectionId, petugas1Id: _petugas1, slotTerisi: _foto.keys.toSet(), konstruksi: _konstruksi);
     if (salah != null || kurang != null) {
       tampilPesan(context, salah?.pesan ?? kurang!);
       _gulirKe(salah?.kartu ??
-          (_prefix == null ? 'identitas' : _sectionId == null ? 'trafo' : _foto.length < slotFotoPengoperasian.length ? 'foto' : 'pemeriksa'));
+          (_prefix == null ? 'identitas' : _sectionId == null ? 'trafo' : _fotoTerisi < _slotFoto.length ? 'foto' : 'pemeriksa'));
       return;
     }
     if (_mengetahui.length != 1) {
@@ -512,7 +552,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
       return;
     }
     final foto = [
-      for (final sl in slotFotoPengoperasian)
+      for (final sl in _slotFoto)
         if (_foto[sl.$1] != null && !(_edit && _foto[sl.$1]!.server))
           FotoTugasBa(
             slot: sl.$1,
@@ -607,12 +647,14 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
             const SizedBox(height: 12),
             KeyedSubtree(key: _kunci['trafo'], child: _kartuTrafo(tahunIni)),
             const SizedBox(height: 12),
-            KeyedSubtree(key: _kunci['phb'], child: _kartuPhb(tahunIni)),
+            KeyedSubtree(key: _kunci['phb'], child: _konstruksi == 'Beton' ? _kartuKubikel(tahunIni) : _kartuPhb(tahunIni)),
             const SizedBox(height: 12),
             KeyedSubtree(key: _kunci['operasi'], child: _kartuPengoperasian()),
             const SizedBox(height: 12),
-            KeyedSubtree(key: _kunci['foto'], child: _kartuFoto()),
-            const SizedBox(height: 12),
+            if (_slotFotoUmum.isNotEmpty) ...[
+              KeyedSubtree(key: _kunci['foto'], child: _kartuFoto()),
+              const SizedBox(height: 12),
+            ],
             KeyedSubtree(key: _kunci['pemeriksa'], child: _kartuPemeriksa()),
             const SizedBox(height: 18),
             FilledButton.icon(
@@ -744,7 +786,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: sisiInput('Kapasitas lainnya (kVA) *'),
           validator: (v) => cekAngkaBa(v, min: 1, max: 5000),
-          onChanged: (_) => _kotor = true,
+          onChanged: (_) => _ubah(() {}), // kapasitas menentukan konstruksi
         ),
       ],
       const SizedBox(height: 12),
@@ -779,15 +821,27 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
           ),
         ),
       ]),
+      ..._fotoDi('TRAFO'),
       const SizedBox(height: 12),
       const Text('Konstruksi', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.neutral500)),
       const SizedBox(height: 6),
-      SegmentedButton<String>(
-        showSelectedIcon: false,
-        segments: const [ButtonSegment(value: 'Portal', label: Text('Portal')), ButtonSegment(value: 'Cantol', label: Text('Cantol'))],
-        selected: {_konstruksi},
-        onSelectionChanged: (v) => _ubah(() => _konstruksi = v.first),
-      ),
+      if (_konstruksi == 'Beton' && (_kvaNilai ?? 0) > batasBetonKva)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(10)),
+          child: const Text('Beton',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.brand900)),
+        )
+      else ...[
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          emptySelectionAllowed: true,
+          segments: const [ButtonSegment(value: 'Portal', label: Text('Portal')), ButtonSegment(value: 'Cantol', label: Text('Cantol'))],
+          selected: {if (_konstruksi.isNotEmpty) _konstruksi},
+          onSelectionChanged: (v) => _ubah(() => _pilihKons = v.isEmpty ? _pilihKons : v.first),
+        ),
+      ],
       const SizedBox(height: 12),
       KolomPilih(
         key: ValueKey('pny-${_penyulang.length}-$_pny'),
@@ -850,14 +904,33 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
     ]);
   }
 
+  /// Gardu Beton: kubikel incoming + outgoing menggantikan PHB-TR (semua isian wajib).
+  Widget _kartuKubikel(int tahunIni) {
+    return SectionCard(
+      judul: 'Data Kubikel',
+      ikon: Icons.inventory_2_outlined,
+      children: kolomKubikelBa(
+        _kub,
+        wajib: true,
+        tahunIni: tahunIni,
+        onUbah: () => _kotor = true,
+        // foto yang diperlukan tiap arah ada di kartunya (nameplate + foto kubikel)
+        fotoArah: (arah) => [
+          for (final s in slotKubikelArah(_slotFoto, arah, sesudah: false))
+            _KotakFoto(label: s.$2, foto: _foto[s.$1], sibuk: _wmSlot == s.$1, onTap: _kirim || _wmSlot != null ? null : () => _ambilFoto(s.$1, s.$2)),
+        ],
+      ),
+    );
+  }
+
   Widget _kartuPhb(int tahunIni) {
     return SectionCard(judul: 'Identitas PHB-TR', ikon: Icons.inventory_2_outlined, children: [
-      TextFormField(controller: _merkPhb, decoration: sisiInput('Merk PHB-TR'), onChanged: (_) => _kotor = true),
+      TextFormField(controller: _merkPhb, decoration: sisiInput('Merk PHB-TR *'), validator: _wajib, onChanged: (_) => _kotor = true),
       const SizedBox(height: 12),
       Row(children: [
         Expanded(
           flex: 3,
-          child: TextFormField(controller: _seriPhb, decoration: sisiInput('Nomor Seri PHB-TR'), onChanged: (_) => _kotor = true),
+          child: TextFormField(controller: _seriPhb, decoration: sisiInput('Nomor Seri PHB-TR *'), validator: _wajib, onChanged: (_) => _kotor = true),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -865,12 +938,13 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
           child: TextFormField(
             controller: _tahunPhb,
             keyboardType: TextInputType.number,
-            decoration: sisiInput('Tahun PHB-TR'),
-            validator: (v) => cekAngkaBa(v, min: 1950, max: tahunIni + 1, wajib: false, bulat: true),
+            decoration: sisiInput('Tahun PHB-TR *'),
+            validator: (v) => cekAngkaBa(v, min: 1950, max: tahunIni + 1, bulat: true),
             onChanged: (_) => _kotor = true,
           ),
         ),
       ]),
+      ..._fotoDi('PHB'),
     ]);
   }
 
@@ -919,14 +993,14 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
   }
 
   Widget _kartuFoto() {
-    return SectionCard(judul: 'Foto (${_foto.length}/${slotFotoPengoperasian.length})', ikon: Icons.photo_camera_outlined, children: [
+    return SectionCard(judul: 'Foto (${_slotFotoUmum.where((s) => _foto.containsKey(s.$1)).length}/${_slotFotoUmum.length})', ikon: Icons.photo_camera_outlined, children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: LinearProgressIndicator(
-          value: _foto.length / slotFotoPengoperasian.length,
+          value: _slotFotoUmum.where((s) => _foto.containsKey(s.$1)).length / _slotFotoUmum.length,
           minHeight: 6,
           backgroundColor: AppColors.neutral100,
-          color: _foto.length == slotFotoPengoperasian.length ? AppColors.success600 : AppColors.brand500,
+          color: _slotFotoUmum.every((s) => _foto.containsKey(s.$1)) ? AppColors.success600 : AppColors.brand500,
         ),
       ),
       const SizedBox(height: 10),
@@ -938,7 +1012,7 @@ class _BaPengoperasianScreenState extends State<BaPengoperasianScreen> {
         crossAxisSpacing: 10,
         childAspectRatio: 1.05,
         children: [
-          for (final s in slotFotoPengoperasian)
+          for (final s in _slotFotoUmum)
             _KotakFoto(
                 label: s.$2,
                 foto: _foto[s.$1],

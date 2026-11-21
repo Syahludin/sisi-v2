@@ -205,8 +205,7 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
         {popup}
       </div>
       <p className="k-catatan pt-info">
-        {data ? `${ringkas.total - ringkas.tanpaKoordinat} titik di peta` + (ringkas.tanpaKoordinat ? ` · ${ringkas.tanpaKoordinat} temuan tanpa koordinat` : '')
-          + (semua.length >= 500 ? ' · dibatasi 500 temuan terbaru, persempit rentang tanggal' : '') : 'Memuat...'}
+        {data ? `${ringkas.total - ringkas.tanpaKoordinat} titik di peta` + (ringkas.tanpaKoordinat ? ` · ${ringkas.tanpaKoordinat} temuan tanpa koordinat` : '') : 'Memuat...'}
       </p>
       </div>
     </div>

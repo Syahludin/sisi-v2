@@ -116,4 +116,10 @@ function duniaPakai({ periksa = true } = {}) {
   return x;
 }
 
-module.exports = { PROPS, U, j, kodeError, sheetPalsu, siapkanGudang, dunia, kJenis, JENIS_UJI, A, banyak, duniaPakai };
+/** Baris db_Jaringan urutan LAMA (section_id, penyulang, section, parent_section_id, urutan, aktif, revision, diubah_pada, diubah_oleh) -> [header baru, ...baris sesuai header baru]. */
+const JARINGAN_URUTAN_LAMA = ['section_id', 'penyulang', 'section', 'parent_section_id', 'urutan', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'];
+function barisJaringan(header, baris) {
+  return [header.slice()].concat(baris.map((r) => header.map((h) => { const i = JARINGAN_URUTAN_LAMA.indexOf(h); return i === -1 ? '' : r[i]; })));
+}
+
+module.exports = { barisJaringan, PROPS, U, j, kodeError, sheetPalsu, siapkanGudang, dunia, kJenis, JENIS_UJI, A, banyak, duniaPakai };

@@ -28,7 +28,7 @@ from flask import Flask, Response, jsonify, request
 import render_ba
 from guard import CostGuard
 
-VERSI = "1.0.1"
+VERSI = "1.1.3"
 SELISIH_WAKTU_MAKS = 300
 FOTO_MAKS_BYTE = 3 * 1024 * 1024
 NILAI_MAKS = 2000
