@@ -119,8 +119,9 @@ function uploadTtdBaGardu_(sesi, data, platform) {
   if (d.ke === 1 && mimeDariBytes_(bytes) !== 'application/pdf') {
     throw new SisiError_('FORMAT_FILE_SALAH', mimeDariBytes_(bytes) || 'bukan PDF');
   }
-  var r = barisBaAktif_(cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA').rows, d.baId);
-  if (teksBa_(r['Status PDF']) !== 'SELESAI' || !teksBa_(r.pdf_file_id)) throw new SisiError_('PDF_BELUM_ADA', teksBa_(r['ID BA']));
+  // syarat PDF dicek di bagian pertama (tolak dini) dan terakhir (sebelum disimpan); bagian tengah tidak membaca Rekap_BA
+  var r = d.ke === 1 || d.ke === d.dari ? barisBaAktif_(cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA').rows, d.baId) : null;
+  if (r && (teksBa_(r['Status PDF']) !== 'SELESAI' || !teksBa_(r.pdf_file_id))) throw new SisiError_('PDF_BELUM_ADA', teksBa_(r['ID BA']));
   var sementara = folderUploadBa_(d.baId);
   var nama = namaBagianTtd_(d.uploadId, d.ke);
   var lamaBagian = sementara.getFilesByName(nama);
@@ -335,7 +336,7 @@ function nilaiBanding_(v) {
 function updateMasterGarduBa_(sesi, data, platform) {
   wajibAdminBa_(sesi);
   var d = validasi_(data, { baId: { tipe: 'uuid', wajib: true } });
-  return denganLock_(function () {
+  var hasil = denganLock_(function () {
     var tR = cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA');
     var tG = cekStrukturGardu_('GARDU_SHEET_ID', 'db_Gardu');
     var tLog = headerTabel_('AUTH_SHEET_ID', 'log_Audit');
@@ -376,23 +377,32 @@ function updateMasterGarduBa_(sesi, data, platform) {
     var diubah = Object.keys(u).filter(function (k) { return nilaiBanding_(g[k]) !== nilaiBanding_(u[k]); }).map(function (k) {
       return { kolom: k, lama: nilaiBanding_(g[k]), baru: nilaiBanding_(u[k]) };
     });
-    var sekarang = sekarangIso_(), oleh = sesi.userId || sesi.username || '', waktu = waktuPdfWib_(), sheet = null;
+    var sekarang = sekarangIso_(), oleh = sesi.userId || sesi.username || '', waktu = waktuPdfWib_();
     if (diubah.length) {
       tulisBlok_(tG, [{ r: g, u: Object.assign(u, { 'Diubah Oleh': sesi.username || '', 'Timestamp Update': sekarang, diubah_oleh: oleh }) }], [],
         { bolehId: ['section_id', 'ba_id_terakhir'] });
-      // v1.0.35 (keputusan Master Guswan 26 Okt 2026): db_Gardu sumber utama, 3 file sheet lama langsung mengikuti (gagal = disusul 05:00)
-      var t = tulisGarduKeSheetLama_(konteksSheetLama_(), g);
-      catatSinkronHi_(tG, g, t);
-      sheet = { ok: t.ok, hasil: t.hasil };
     }
     var rw = riwayatBa_(r);
     rw.master = { waktu: waktu, oleh: sesi.username || '', kolom: diubah.length };
     tulisBlok_(tR, [{ r: r, u: { 'Diterapkan ke Master': 'YA', riwayat_meta: JSON.stringify(rw), 'Timestamp Update': sekarang, diubah_oleh: oleh } }], []);
     auditLog_(sesi, 'BA_GARDU_MASTER', teksBa_(r['ID BA']), teksBa_(g['No Gardu']) + ': ' +
       (diubah.length ? diubah.map(function (x) { return x.kolom; }).join(', ') : 'sudah sama'), platform, tLog);
-    return Object.assign({ status: diubah.length ? 'OK' : 'TIDAK_BERUBAH', baId: d.baId, noGarduMaster: teksBa_(g['No Gardu']), diubah: diubah, sheet: sheet },
-      infoTtdBa_(r));
+    return { jawab: Object.assign({ status: diubah.length ? 'OK' : 'TIDAK_BERUBAH', baId: d.baId, noGarduMaster: teksBa_(g['No Gardu']), diubah: diubah, sheet: null },
+      infoTtdBa_(r)), gardu: diubah.length ? g : null };
   });
+  // v1.0.35 (keputusan Master Guswan 26 Okt 2026): db_Gardu sumber utama, 3 file sheet lama langsung mengikuti (gagal = disusul 05:00).
+  // 21 Nov 2026: ditulis sesudah lock dilepas; hasil dicatat hanya bila gardu tidak diubah lagi selama penulisan (sama sinkronHiTertunda_).
+  if (hasil.gardu) {
+    var g = hasil.gardu, t = tulisGarduKeSheetLama_(konteksSheetLama_(), g);
+    denganLock_(function () {
+      var tG2 = cekStrukturGardu_('GARDU_SHEET_ID', 'db_Gardu');
+      var g2 = tG2.rows.filter(function (x) { return String(x.gardu_id) === String(g.gardu_id); })[0];
+      var w2 = g2 && keDate_(g2['Timestamp Update']), w = keDate_(g['Timestamp Update']);
+      if (g2 && (w2 && w ? w2.getTime() === w.getTime() : String(g2['Timestamp Update']) === String(g['Timestamp Update']))) catatSinkronHi_(tG2, g2, t);
+    });
+    hasil.jawab.sheet = { ok: t.ok, hasil: t.hasil };
+  }
+  return hasil.jawab;
 }
 
 /** v0.80.0 editor: bagikan SEMUA BA TTD yang sudah ada ke akun EAM_EMAIL (sesudah email EAM diisi / diganti). */

@@ -425,26 +425,26 @@ function uploadFotoBaGardu_(sesi, data) {
   var dim = ukuranJpeg_(bytes);
   if (!dim) throw new SisiError_('FORMAT_FOTO_SALAH');
   if (Math.max(dim.lebar, dim.tinggi) > FOTO_MAKS_SISI_) throw new SisiError_('FOTO_TERLALU_BESAR', dim.lebar + 'x' + dim.tinggi);
-  return denganLock_(function () {
-    var ada = barisBa_(cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA').rows, d.baId);
-    if (d.revisi) {
-      if (!ada) throw new SisiError_('BA_TIDAK_DITEMUKAN', d.baId);
-      if (teksBa_(ada['Status BA']).toUpperCase() === 'BATAL') throw new SisiError_('BA_SUDAH_BATAL', teksBa_(ada['ID BA']));
-      if (teksBa_(ada['Jenis Pekerjaan']) !== d.jenis) throw new SisiError_('FORMAT_SALAH', 'jenis');
-    } else if (ada) {
-      throw new SisiError_('BA_SUDAH_DISIMPAN', d.baId);
-    }
-    // v0.77.0: foto pengganti langsung ke folder BA (nomor sudah tetap); BA baru ke folder sementara (nomor belum final)
-    var folder = d.revisi ? folderBa_(ada) : folderUploadBa_(d.baId);
-    var penanda = d.revisi ? penandaRevisiBa_(d.baId, d.slot) : d.baId + '-' + d.slot;
-    var lama = cariFileFoto_(folder, penanda);
-    if (lama) { try { lama.setTrashed(true); } catch (eT) { /* dibiarkan */ } }
-    var file = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', d.slot + '_' + d.baId.slice(0, 8) + '.jpg'));
-    try { file.setDescription(PENANDA_FOTO_ + penanda); } catch (eD) { /* tanpa penanda */ }
-    pastikanFotoPrivat_(file, true);
-    if (!d.revisi) perpanjangPesanan_(d.baId);   // v0.73.0: upload = aktivitas, pesanan nomor tidak hangus
-    return { fileId: file.getId(), slot: d.slot, status: lama ? 'DIGANTI' : 'OK', sumber: d.sumber, revisi: !!d.revisi };
-  });
+  // 21 Nov 2026: hanya baca + Drive, tidak memegang lock global (HP mengunggah 4-9 foto berurutan per BA); file foto hanya
+  // dipakai simpan / ubah lewat penandanya, jadi tidak perlu dikunci bersama baris sheet.
+  var ada = barisBa_(cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA').rows, d.baId);
+  if (d.revisi) {
+    if (!ada) throw new SisiError_('BA_TIDAK_DITEMUKAN', d.baId);
+    if (teksBa_(ada['Status BA']).toUpperCase() === 'BATAL') throw new SisiError_('BA_SUDAH_BATAL', teksBa_(ada['ID BA']));
+    if (teksBa_(ada['Jenis Pekerjaan']) !== d.jenis) throw new SisiError_('FORMAT_SALAH', 'jenis');
+  } else if (ada) {
+    throw new SisiError_('BA_SUDAH_DISIMPAN', d.baId);
+  }
+  // v0.77.0: foto pengganti langsung ke folder BA (nomor sudah tetap); BA baru ke folder sementara (nomor belum final)
+  var folder = d.revisi ? folderBa_(ada) : folderUploadBa_(d.baId);
+  var penanda = d.revisi ? penandaRevisiBa_(d.baId, d.slot) : d.baId + '-' + d.slot;
+  var lama = cariFileFoto_(folder, penanda);
+  if (lama) { try { lama.setTrashed(true); } catch (eT) { /* dibiarkan */ } }
+  var file = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', d.slot + '_' + d.baId.slice(0, 8) + '.jpg'));
+  try { file.setDescription(PENANDA_FOTO_ + penanda); } catch (eD) { /* tanpa penanda */ }
+  pastikanFotoPrivat_(file, true);
+  if (!d.revisi) denganLock_(function () { perpanjangPesanan_(d.baId); });   // v0.73.0: upload = aktivitas, pesanan nomor tidak hangus
+  return { fileId: file.getId(), slot: d.slot, status: lama ? 'DIGANTI' : 'OK', sumber: d.sumber, revisi: !!d.revisi };
 }
 
 /** Jawaban simpan dari baris Rekap_BA. */

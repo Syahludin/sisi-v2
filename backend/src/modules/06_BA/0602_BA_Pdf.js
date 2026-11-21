@@ -282,7 +282,6 @@ function buatPdfBaGardu_(sesi, data, platform) {
     if (tulis.fileLama && tulis.fileLama !== file.getId()) {
       try { DriveApp.getFileById(tulis.fileLama).setTrashed(true); } catch (eL) { /* sudah tidak ada */ }
     }
-    rapikanSesudahBa_(tulis.baris);   // v0.77.0: foto BA lama (folder sebelum v0.77.0) ikut pindah
     auditLog_(sesi, 'BA_GARDU_PDF', teksBa_(awal['ID BA']), jenis + (tulis.fileLama ? ' (buat ulang)' : '') +
       (foto.hilang.length ? ', foto kosong: ' + foto.hilang.join(', ') : ''), platform);
     return Object.assign(jawabPdf_(tulis.baris), { namaFile: nama, fotoHilang: foto.hilang });

@@ -11678,3 +11678,23 @@ test('21 Nov 2026: ADMIN_siapkanSheetGardu: 3 kolom lokasi sesudah ditambah di R
   assert.strictEqual(siapkan().status, 'BATAL');
   assert.strictEqual(JSON.stringify(R), sebelum, 'tidak ditulis');
 });
+
+test('21 Nov 2026: endpoint BA ringan: unggah foto + tulis 3 sheet lama (update master) di luar lock global, hasil tetap dicatat', () => {
+  const x = siapkanLokasi();
+  const kunci = [];
+  const asliPrivat = x.gg.pastikanFotoPrivat_, asliLama = x.gg.tulisGarduKeSheetLama_;
+  x.gg.pastikanFotoPrivat_ = (...a) => { kunci.push(['foto', x.gg.LOCK_AKTIF_.ya]); return asliPrivat(...a); };
+  x.gg.tulisGarduKeSheetLama_ = (...a) => { kunci.push(['sheetLama', x.gg.LOCK_AKTIF_.ya]); return asliLama(...a); };
+  const g0 = x.gardu(), baId = U();
+  x.up(baId, 'Penggantian Trafo', 'NAMEPLATE'); x.up(baId, 'Penggantian Trafo', 'NAMEPLATE_SESUDAH');
+  JSON.parse(JSON.stringify(x.gg.simpanBaGardu_(x.admin, { baId, jenis: 'Penggantian Trafo', garduId: g0.gardu_id, tanggalBa: x.hari, tanggalPekerjaan: x.hari,
+    kvaSesudah: 160, merkSesudah: 'UNINDO', seriSesudah: 'U-1', tahunSesudah: 2026, asalTrafo: 'Gudang ULP', petugas1Id: x.pj.a })));
+  x.gg.buatPdfBaGardu_(x.admin, { baId });
+  kirimTtd(x, baId, pdfPalsu(3000));
+  x.ubahGardu('Merk', 'LAMA');
+  const m = JSON.parse(JSON.stringify(x.gg.updateMasterGarduBa_(x.admin, { baId })));
+  assert.deepStrictEqual([m.status, x.gardu().Merk, Array.isArray(m.sheet.hasil)], ['OK', 'UNINDO', true]);
+  assert.ok(kunci.some(([k]) => k === 'foto') && kunci.some(([k]) => k === 'sheetLama'));
+  assert.deepStrictEqual(kunci.filter(([k, ya]) => (k === 'foto' || k === 'sheetLama') && ya), [], 'tidak di dalam lock');
+  assert.match(String(x.gardu()['Hasil Sinkron Sheet Lama']), /./, 'hasil sinkron tetap dicatat');
+});
