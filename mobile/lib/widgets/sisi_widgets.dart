@@ -5,17 +5,17 @@ import 'package:flutter/material.dart';
 import '../core/lonceng.dart';
 import '../theme/app_colors.dart';
 import 'sisi_loader.dart';
-import 'sisi_motif.dart';
+import 'zona_hijau.dart';
 
-/// App bar navy dua baris (pola layar lama): judul + subjudul kecil, opsional pill Online/Offline.
-/// v1.0.18: latar gradien teal + motif tiang & kawat "Jaringan SiSi" (sama dengan header modul).
+/// App bar dua baris (pola layar lama): judul + subjudul kecil, opsional pill Online/Offline.
+/// Hijau Mengalir (spec 2026-11-21): latar zona hijau + pola guilloché emas, menyatu dengan ZonaHijau di bawahnya.
 PreferredSizeWidget sisiAppBar(String judul, {String? subjudul, List<Widget>? actions, bool? online}) {
   return AppBar(
-    backgroundColor: AppColors.brand900,
-    flexibleSpace: const DecoratedBox(
-      decoration: BoxDecoration(gradient: SisiMotif.gradien),
-      child: CustomPaint(painter: PolaJaringanPainter(alpha: .09, kerapatan: 5), size: Size.infinite),
-    ),
+    backgroundColor: AppColors.zonaHijau,
+    flexibleSpace: const Stack(fit: StackFit.expand, children: [
+      LapisGrain(kunci: ValueKey('grain-bilah')),
+      LapisGuilloche(kunci: ValueKey('guilloche-bilah'), pudar: false), // pola penuh, memudar di ZonaHijau di bawahnya
+    ]),
     foregroundColor: Colors.white,
     iconTheme: const IconThemeData(color: Colors.white),
     actionsIconTheme: const IconThemeData(color: Colors.white),

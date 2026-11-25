@@ -972,6 +972,7 @@ class _RincianSwitchingState extends State<_RincianSwitching> {
 
 /// Watermark foto switching (kamera SiSi): kode = nama switching, penyulang, koordinat titik bila ada.
 DataWatermark watermarkSwitching(Sesi s, String nama, String penyulang, String slot, String? koordinat) => DataWatermark(
+      modul: 'SWITCHING',
       kodeEksekusi: nama.isEmpty ? 'Switching' : nama,
       ulp: s.ulp,
       tim: s.timNama.isEmpty ? 'Admin' : s.timNama,

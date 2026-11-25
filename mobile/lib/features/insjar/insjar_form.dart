@@ -85,6 +85,7 @@ class MasterInsJar {
 DataWatermark watermarkTemuan(Sesi s, {required String kode, required Map<String, String> nilai, required String slot}) {
   final koor = (nilai['koordinat'] ?? '').trim();
   return DataWatermark(
+    modul: 'INSPEKSI JARINGAN',
     kodeEksekusi: kode,
     ulp: s.ulp,
     tim: s.timNama.isEmpty ? 'Admin ULP' : s.timNama,

@@ -45,6 +45,7 @@ class StokYandalViewState extends State<StokYandalView> {
         label: label,
         folder: 'gudang',
         pratinjau: DataWatermark(
+          modul: 'GUDANG',
           kodeEksekusi: 'Stok MCB',
           ulp: s.ulp,
           tim: s.timNama,
@@ -55,6 +56,7 @@ class StokYandalViewState extends State<StokYandalView> {
           koordinat: null,
           diameter: null,
           jenis: 'Stok Material MCB',
+          labelKode: 'Material',
           slot: label,
         ),
       );

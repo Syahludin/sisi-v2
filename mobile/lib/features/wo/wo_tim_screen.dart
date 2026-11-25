@@ -214,6 +214,7 @@ class _WoTimScreenState extends State<WoTimScreen> {
             ? teksWo(_jenisHartek(t)[(n['pekerjaan_1'] ?? n['jenisId'] ?? '').trim()]?['nama'])
             : (n['namaPekerjaan'] ?? '').trim();
     return DataWatermark(
+      modul: 'WO $_jenisTim',
       kodeEksekusi: teksWo(t['kodeTemuan']),
       ulp: _sesi.ulp,
       tim: _sesi.timNama,

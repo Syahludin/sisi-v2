@@ -225,6 +225,7 @@ class _FormEksekusiScreenState extends State<FormEksekusiScreen> {
     final sec = _section.where((x) => x.id == _sectionId).toList();
     final hj = _hasilJenis;
     return DataWatermark(
+      modul: 'ROW',
       kodeEksekusi: widget.edit?.kode ?? '(dibuat saat Simpan)',
       ulp: widget.sesi.ulp,
       tim: FotoRepository.timSesi(widget.sesi),

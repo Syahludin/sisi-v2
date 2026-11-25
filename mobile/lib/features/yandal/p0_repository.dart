@@ -151,6 +151,7 @@ class P0Repository {
   static DataWatermark watermark(Sesi s, P0Lokal x, String slot, DateTime waktu,
           {String sumber = 'KAMERA', double? lat, double? lng, double? akurasiM, int? gpsSusulanDetik}) =>
       DataWatermark(
+        modul: 'P0',
         kodeEksekusi: x.kodeWatermark,
         ulp: s.ulp,
         tim: s.timNama,
@@ -356,6 +357,7 @@ class P0Repository {
   static DataWatermark watermarkSwitching(Sesi s, P0Lokal x, SwitchingLokal w, String slot, DateTime waktu,
           {double? lat, double? lng, double? akurasiM, int? gpsSusulanDetik}) =>
       DataWatermark(
+        modul: 'P0 SWITCHING',
         kodeEksekusi: w.kodeTampil(x),
         ulp: s.ulp,
         tim: s.timNama,
@@ -494,6 +496,7 @@ class P0Repository {
   static DataWatermark watermarkGardu(Sesi s, P0Lokal x, GarduUkurLokal g, String slot, DateTime waktu,
           {double? lat, double? lng, double? akurasiM, int? gpsSusulanDetik}) =>
       DataWatermark(
+        modul: 'P0 UKUR GARDU',
         kodeEksekusi: g.kodeTampil(x),
         ulp: s.ulp,
         tim: s.timNama,

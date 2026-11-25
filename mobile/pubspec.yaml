@@ -1,7 +1,7 @@
 name: sisi_row
 description: SiSi ULP Toboali (offline first).
 publish_to: none
-version: 1.0.83+257
+version: 1.0.85+259
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -23,6 +23,8 @@ dependencies:
   crypto: ^3.0.6
   image: ^4.2.0
   camera: ^0.11.1
+  sisi_video: # UJI COBA video berstempel (plugin lokal, sementara)
+    path: packages/sisi_video
   gal: ^2.3.1
   url_launcher: ^6.3.1
   pdfx: ^2.8.0 # v0.76.0: PDF BA dibuka di dalam aplikasi (tanpa Drive)
@@ -34,6 +36,8 @@ dependencies:
   open_filex: ^5.0.0
   flutter_map: ^8.3.2 # 1.0.63: peta Master Switching (OpenStreetMap / Esri satelit, gratis tanpa API key)
   latlong2: ^0.10.1 # 1.0.63: koordinat untuk flutter_map
+  sensors_plus: ^7.1.1
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -57,3 +61,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+  # Hijau Mengalir (spec 2026-11-21 §8): judul + angka KPI (Fraunces), kode / label feeder (IBM Plex Mono); lisensi assets/fonts/LISENSI-FONT.txt
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Fraunces-SemiBold.ttf
+          weight: 600
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500

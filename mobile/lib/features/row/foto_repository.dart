@@ -167,6 +167,7 @@ class FotoRepository {
       double? lng,
       double? akurasiM}) {
     return DataWatermark(
+      modul: 'ROW',
       kodeEksekusi: kodeEksekusi,
       ulp: s.ulp,
       tim: timSesi(s),

@@ -148,6 +148,7 @@ class _EksekusiDetailScreenState extends State<EksekusiDetailScreen> {
     final r = await widget.deps.row.realisasi(e.realisasiId);
     if (!mounted) return;
     final f = await ambilFotoRow(context, slot: slot, pratinjau: DataWatermark(
+      modul: 'ROW',
       kodeEksekusi: e.kode,
       ulp: widget.sesi.ulp,
       tim: FotoRepository.timSesi(widget.sesi),

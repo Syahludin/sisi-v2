@@ -1,0 +1,19 @@
+name: sisi_video
+description: UJI COBA (sementara) - rekam video berstempel langsung (CameraX OverlayEffect). Bukan fitur produksi.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: id.co.pln.toboali.sisi_video
+        pluginClass: SisiVideoPlugin
+
+dependencies:
+  flutter:
+    sdk: flutter

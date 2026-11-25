@@ -469,6 +469,7 @@ class _InsDuScreenState extends State<InsDuScreen> {
     final koor = (n['koordinat'] ?? '').trim();
     final jenis = (n['jenisTemuan'] ?? '').trim();
     return DataWatermark(
+      modul: 'INSPEKSI GARDU',
       kodeEksekusi: teksInsDu(r['kodeRealisasi']).isEmpty ? 'Inspeksi Gardu ${teksInsDu(r['noGardu'])}' : teksInsDu(r['kodeRealisasi']),
       ulp: _sesi.ulp,
       tim: _sesi.timNama,

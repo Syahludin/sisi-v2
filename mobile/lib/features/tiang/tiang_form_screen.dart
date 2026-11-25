@@ -169,6 +169,7 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
           folder: 'tiang',
           pathAda: _foto[slot],
           pratinjau: DataWatermark(
+            modul: 'TIANG',
             kodeEksekusi: _nama.isEmpty ? 'Tiang' : _nama,
             ulp: widget.sesi.ulp,
             tim: widget.sesi.timNama.isEmpty ? 'Admin' : widget.sesi.timNama,

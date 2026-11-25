@@ -109,6 +109,7 @@ DataWatermark watermarkBa({
   final k = (koordinat ?? '').trim();
   final teksKoordinat = k.isEmpty ? '-' : (akurasiM == null ? '$k (input)' : '$k (±${akurasiM.toStringAsFixed(0)} m)');
   return DataWatermark(
+    modul: 'BA',
     kodeEksekusi: noGardu,
     ulp: ulp,
     tim: '',

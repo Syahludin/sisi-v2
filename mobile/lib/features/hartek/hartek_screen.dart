@@ -725,6 +725,7 @@ class _HartekScreenState extends State<HartekScreen> {
     final kodePk = _teks(pk['kodePekerjaan']), kodeH = _teks(_header?['kodeHeader']);
     final koor = _teks(pg['koordinat']);
     return DataWatermark(
+      modul: 'HARTEK',
       kodeEksekusi: kode.isNotEmpty
           ? kode
           : kodePk.isNotEmpty

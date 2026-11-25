@@ -7,6 +7,12 @@ import 'app_colors.dart';
 class AppTheme {
   AppTheme._();
 
+  /// Judul + angka KPI (aset assets/fonts, pubspec.yaml); jangan di bawah 17 px.
+  static const fontJudul = 'Fraunces';
+
+  /// Label feeder, kode WO / tiang.
+  static const fontKode = 'IBMPlexMono';
+
   static ThemeData get light {
     const scheme = ColorScheme(
       brightness: Brightness.light,
@@ -42,16 +48,16 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.neutral50,
+      scaffoldBackgroundColor: AppColors.gading,
       fontFamily: 'Inter',
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
     );
 
     const textTheme = TextTheme(
-      displaySmall: TextStyle(fontSize: 32, height: 1.08, fontWeight: FontWeight.w800, letterSpacing: -1.2, color: AppColors.neutral900),
-      headlineMedium: TextStyle(fontSize: 24, height: 1.16, fontWeight: FontWeight.w800, letterSpacing: -.6, color: AppColors.neutral900),
-      headlineSmall: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -.35, color: AppColors.neutral900),
+      displaySmall: TextStyle(fontFamily: fontJudul, fontSize: 32, height: 1.08, fontWeight: FontWeight.w500, letterSpacing: -.6, color: AppColors.neutral900),
+      headlineMedium: TextStyle(fontFamily: fontJudul, fontSize: 24, height: 1.16, fontWeight: FontWeight.w500, letterSpacing: -.3, color: AppColors.neutral900),
+      headlineSmall: TextStyle(fontFamily: fontJudul, fontSize: 20, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: -.2, color: AppColors.neutral900),
       titleLarge: TextStyle(fontSize: 18, height: 1.25, fontWeight: FontWeight.w800, letterSpacing: -.2, color: AppColors.neutral900),
       titleMedium: TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.neutral900),
       titleSmall: TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w700, color: AppColors.neutral900),
@@ -65,16 +71,16 @@ class AppTheme {
 
     return base.copyWith(
       textTheme: textTheme,
-      // Hijau Rimba: bilah atas hijau tua + garis kuning petir di bawahnya (sama dengan web), ikon / judul putih
+      // Hijau Mengalir: bilah atas = zona hijau, dipisah garis emas tipis (sama dengan web), ikon / judul putih
       appBarTheme: const AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        backgroundColor: AppColors.brand900,
+        backgroundColor: AppColors.zonaHijau,
         foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        shape: Border(bottom: BorderSide(color: AppColors.accent600, width: 3)),
+        shape: Border(bottom: BorderSide(color: Color(0x40C9A227), width: 1)), // emas .25
         iconTheme: IconThemeData(color: Colors.white, size: 22),
         actionsIconTheme: IconThemeData(color: Colors.white, size: 22),
         titleTextStyle: TextStyle(fontSize: 18, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -.25, color: Colors.white),
@@ -86,7 +92,7 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(18)),
-          side: BorderSide(color: AppColors.neutral200),
+          side: BorderSide(color: AppColors.garisGading),
         ),
       ),
       dialogTheme: const DialogThemeData(

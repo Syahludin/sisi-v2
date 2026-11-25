@@ -11,7 +11,7 @@ import '../../core/sesi.dart';
 import '../../theme/app_colors.dart';
 import '../arsip/arsip_tim.dart';
 import '../arsip/arsip_tim_view.dart';
-import '../arsip/tab_arsip.dart';
+import '../kamera/kamera_bebas_screen.dart';
 import '../hartek/hartek_screen.dart';
 import '../home/beranda_screen.dart';
 import '../insdu/insdu_screen.dart';
@@ -29,6 +29,7 @@ import '../yandal/shift_yandal_screen.dart';
 /// v1.0.11: tim ROW / HARTEK / YANDAL ber-menu OPS_WO_TIM: Laporan · Beranda · WO · Pengaturan; tim Inspeksi Gardu = tab Inspeksi Gardu.
 /// v1.0.19 (permintaan Master Guswan 23 Okt 2026): Beranda selalu di tengah. Tim ber-WO: Laporan · WO · Beranda · Arsip · Pengaturan
 /// (arsip keluar dari menu Laporan); lainnya tetap 3 menu. Kalender hanya di Beranda.
+/// 24 Nov 2026: tab Arsip diganti Kamera (di kanan Beranda, semua yang punya menu OPS_KAMERA, termasuk admin); arsip kembali ke Laporan.
 class DashboardShell extends StatefulWidget {
   const DashboardShell({super.key, required this.deps, required this.sesi, required this.onSesiBerubah});
   final Deps deps;
@@ -45,8 +46,10 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
   late final AnimationController _barMasuk = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..forward();
   final _masukBeranda = ValueNotifier<int>(0);
 
-  late final bool _arsip = TabArsipTim.untuk(widget.sesi); // v1.0.19: tab Arsip sendiri (tim ber-WO)
-  late final int _beranda = _arsip ? 2 : 1; // indeks Beranda = tengah bottom bar
+  /// 24 Nov 2026 (permintaan Master Guswan): tab Kamera di kanan Beranda, menggantikan tab Arsip tim (arsip kembali ke dalam menu
+  /// Laporan / Shift). Ketuk Kamera membuka kamera layar penuh; tab aktif tidak berpindah.
+  late final bool _kamera = widget.sesi.aksiMenu('OPS_KAMERA') != null;
+  late final int _beranda = widget.sesi.petugasWo ? 2 : 1; // indeks Beranda (setelah Laporan / Shift dan tab WO)
   late int _tab = _beranda;
 
   /// v1.0.20 (permintaan Master Guswan 23 Okt 2026): navigator per tab, bottom bar tetap tampil di halaman rincian. Form dibuka
@@ -71,6 +74,11 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
 
   /// Ketuk tab yang sedang aktif = kembali ke halaman utama tab itu.
   void _pilihTab(int i) {
+    if (_kamera && i == _beranda + 1) {
+      unawaited(Navigator.of(context, rootNavigator: true)
+          .push(MaterialPageRoute<void>(builder: (_) => KameraBebasScreen(sesi: widget.sesi, deps: widget.deps))));
+      return;
+    }
     if (i == _tab) {
       _navTab(i).currentState?.popUntil((r) => r.isFirst);
     } else {
@@ -176,14 +184,12 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
       if (widget.sesi.modeAdmin)
         OperasiScreen(deps: widget.deps, sesi: widget.sesi)
       else if (widget.sesi.petugasYandal)
-        ShiftYandalScreen(deps: widget.deps, sesi: widget.sesi, denganArsip: !_arsip) // v0.63.0; v1.0.16: TO P0 = tab WO di bottom bar
+        ShiftYandalScreen(deps: widget.deps, sesi: widget.sesi, denganArsip: true) // v0.63.0; v1.0.16: TO P0 = tab WO di bottom bar
       // v1.0.17: Hartek / Inspeksi Jaringan / Inspeksi Gardu = pil "Hari ini | Arsip" (pola Laporan Harian ROW)
       else if (widget.sesi.petugasHartek) // v0.88.0: menu OPS_HARTEK_INPUT
-        _arsip
-            ? HartekScreen(deps: widget.deps, sesi: widget.sesi)
-            : LaporanTimDenganArsip(
-                hariIni: HartekScreen(deps: widget.deps, sesi: widget.sesi),
-                arsip: ArsipTimView(deps: widget.deps, sesi: widget.sesi, modul: ModulArsipTim.hartek))
+        LaporanTimDenganArsip(
+            hariIni: HartekScreen(deps: widget.deps, sesi: widget.sesi),
+            arsip: ArsipTimView(deps: widget.deps, sesi: widget.sesi, modul: ModulArsipTim.hartek))
       else if (widget.sesi.petugasInsJar) // v1.0.0: menu OPS_INSJAR_INPUT
         LaporanTimDenganArsip(
             hariIni: InsJarScreen(deps: widget.deps, sesi: widget.sesi), arsip: ArsipTimView(deps: widget.deps, sesi: widget.sesi, modul: ModulArsipTim.insjar))
@@ -191,10 +197,10 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
         LaporanTimDenganArsip(
             hariIni: InsDuScreen(deps: widget.deps, sesi: widget.sesi), arsip: ArsipTimView(deps: widget.deps, sesi: widget.sesi, modul: ModulArsipTim.insdu))
       else
-        LaporanRowScreen(deps: widget.deps, sesi: widget.sesi, denganArsip: !_arsip),
+        LaporanRowScreen(deps: widget.deps, sesi: widget.sesi),
       if (widget.sesi.petugasWo) WoTimScreen(deps: widget.deps, sesi: widget.sesi), // v1.0.11: tab WO
       BerandaScreen(deps: widget.deps, sesi: widget.sesi, keLaporan: () => _keTab(0), masuk: _masukBeranda),
-      if (_arsip) TabArsipTim(deps: widget.deps, sesi: widget.sesi), // v1.0.19
+      if (_kamera) const SizedBox.shrink(), // tempat tab Kamera: ketukannya membuka layar kamera (lihat _pilihTab)
       PengaturanScreen(deps: widget.deps, sesi: widget.sesi, onLogout: () => widget.onSesiBerubah(null)),
     ];
     // v1.0.20: keyboard terbuka = bar disembunyikan (isian tidak tertutup); halaman tab mengatur insetnya sendiri
@@ -210,10 +216,7 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
         extendBody: true,
         resizeToAvoidBottomInset: false,
         body: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.neutral100,
-            image: DecorationImage(image: AssetImage('assets/images/bg-sisi.png'), fit: BoxFit.cover, opacity: .5),
-          ),
+          color: AppColors.gading, // Hijau Mengalir: latar isi = gading polos (bg-sisi.png tidak dipakai lagi di kerangka)
           child: IndexedStack(index: _tab.clamp(0, halaman.length - 1), children: [
             for (var i = 0; i < halaman.length; i++) _tabDenganNavigator(i, halaman[i], keyboard ? 0 : tinggiBar),
           ]), // v1.0.11: tab WO bisa hilang saat menu berubah
@@ -235,22 +238,22 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
                           );
                         },
                       ),
-                child: _SisiBottomBar(
+                child: SisiBottomBar(
                   indeks: _tab.clamp(0, halaman.length - 1),
                   onPilih: _pilihTab,
                   pertama: widget.sesi.modeAdmin
-                      ? const _ItemNav('Operasi', Icons.dashboard_customize_outlined)
+                      ? const ItemNav('Operasi', Icons.dashboard_customize_outlined)
                       : widget.sesi.petugasYandal
-                          ? const _ItemNav('Shift', Icons.badge_outlined)
+                          ? const ItemNav('Shift', Icons.badge_outlined)
                           : widget.sesi.petugasHartek
-                              ? const _ItemNav('Laporan', Icons.handyman_rounded) // v1.0.26: menu Laporan Hartek
+                              ? const ItemNav('Laporan', Icons.handyman_rounded) // v1.0.26: menu Laporan Hartek
                               : widget.sesi.petugasInsJar
-                                  ? const _ItemNav('Inspeksi', Icons.travel_explore_rounded)
+                                  ? const ItemNav('Inspeksi', Icons.travel_explore_rounded)
                                   : widget.sesi.petugasInsDu
-                                      ? const _ItemNav('Gardu', Icons.electrical_services_rounded)
-                                      : const _ItemNav('Laporan', Icons.assignment_outlined),
+                                      ? const ItemNav('Gardu', Icons.electrical_services_rounded)
+                                      : const ItemNav('Laporan', Icons.assignment_outlined),
                   wo: widget.sesi.petugasWo,
-                  arsip: _arsip,
+                  kamera: _kamera,
                   labelWo: widget.sesi.petugasYandal ? 'TO P0' : 'WO', // v1.0.16: WO Yandal = TO P0
                 ),
               ),
@@ -259,136 +262,88 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
   }
 }
 
-class _ItemNav {
-  const _ItemNav(this.label, this.ikon);
+class ItemNav {
+  const ItemNav(this.label, this.ikon);
   final String label;
   final IconData ikon;
 }
 
-/// Bottom bar lama: tinggi 80, putih, garis navy 3px dengan lekukan, gelembung navy berbingkai cyan.
-class _SisiBottomBar extends StatelessWidget {
-  const _SisiBottomBar({required this.indeks, required this.onPilih, required this.pertama, this.wo = false, this.arsip = false, this.labelWo = 'WO'});
+/// Bilah bawah gaya pemutus (spec 2026-11-21-hijau-mengalir §9, sama dengan menu atas web): latar zona hijau, bus di atas,
+/// tiap tab = pemutus di cabang bus; aktif = pemutus kuning petir bercahaya, lainnya bingkai hijau muda kosong.
+class SisiBottomBar extends StatelessWidget {
+  const SisiBottomBar({super.key, required this.indeks, required this.onPilih, required this.pertama, this.wo = false, this.kamera = false, this.labelWo = 'WO'});
   final int indeks;
   final ValueChanged<int> onPilih;
-  final _ItemNav pertama; // Laporan (PETUGAS) atau Operasi (admin, v0.50)
+  final ItemNav pertama; // Laporan (PETUGAS) atau Operasi (admin, v0.50)
   final bool wo; // v1.0.11: tab WO tindak lanjut (tim ROW / HARTEK / YANDAL)
-  final bool arsip; // v1.0.19: tab Arsip (tim ber-WO), Beranda di tengah
+  final bool kamera; // 24 Nov 2026: tab Kamera di kanan Beranda (ada menu OPS_KAMERA)
   final String labelWo;
 
-  List<_ItemNav> get _item => [
+  List<ItemNav> get _item => [
         pertama,
-        if (wo) _ItemNav(labelWo, Icons.assignment_turned_in_outlined),
-        const _ItemNav('Beranda', Icons.home_rounded), // v1.0.19: selalu di tengah
-        if (arsip) const _ItemNav('Arsip', Icons.inventory_2_outlined),
-        const _ItemNav('Pengaturan', Icons.settings_outlined),
+        if (wo) ItemNav(labelWo, Icons.assignment_turned_in_outlined),
+        const ItemNav('Beranda', Icons.home_rounded),
+        if (kamera) const ItemNav('Kamera', Icons.photo_camera_outlined),
+        const ItemNav('Pengaturan', Icons.settings_outlined),
       ];
 
   @override
   Widget build(BuildContext context) {
-    // Area gesture/tombol sistem di bawah bar ikut putih, supaya isi layar tidak terlihat di bawahnya.
+    // Area gesture/tombol sistem di bawah bar ikut hijau, supaya isi layar tidak terlihat di bawahnya.
     final bawah = MediaQuery.paddingOf(context).bottom;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(
-        height: 80,
-        child: LayoutBuilder(builder: (context, c) {
-          final lebarItem = c.maxWidth / _item.length;
-          final besar = indeks == _item.indexWhere((x) => x.label == 'Beranda');
-          final ukuranBubble = besar ? 64.0 : 52.0;
-          // Gelembung & lekukan sepusat (pusat y = _LatarBar.pusatY), dengan celah supaya
-          // bingkai cyan + bayangan tidak menempel ke garis navy.
-          final rLekuk = ukuranBubble / 2 + _LatarBar.celah;
-          return TweenAnimationBuilder<double>(
-            tween: Tween(end: lebarItem * indeks + lebarItem / 2),
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            builder: (context, cx, _) => Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: CustomPaint(painter: _LatarBar(cx: cx, r: rLekuk))),
-              for (var i = 0; i < _item.length; i++)
-                Positioned(
-                  left: lebarItem * i,
-                  width: lebarItem,
-                  top: 0,
-                  bottom: 0,
-                  child: InkWell(
-                    onTap: () => onPilih(i),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      if (i != indeks) Icon(_item[i].ikon, size: 22, color: AppColors.navy700.withValues(alpha: .6)),
-                      const SizedBox(height: 4),
-                      Text(
-                        _item[i].label,
-                        style: i == indeks
-                            ? const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: AppColors.brand800)
-                            : const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.neutral500),
-                      ),
-                      const SizedBox(height: 10),
-                    ]),
-                  ),
-                ),
-              Positioned(
-                left: cx - ukuranBubble / 2,
-                top: _LatarBar.pusatY - ukuranBubble / 2,
-                child: IgnorePointer(
-                  child: Container(
-                    width: ukuranBubble,
-                    height: ukuranBubble,
-                    // Hijau Rimba: pemutus aktif = kuning petir berbingkai hijau tua (sama dengan menu atas web)
-                    decoration: BoxDecoration(
-                      color: AppColors.accent600,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.brand900, width: 2.5),
-                      boxShadow: [BoxShadow(color: AppColors.accent600.withValues(alpha: .55), blurRadius: 12, offset: const Offset(0, 2))],
-                    ),
-                    child: Icon(_item[indeks].ikon, color: AppColors.brand950, size: besar ? 39 : 30),
-                  ),
-                ),
-              ),
+    final item = _item;
+    return ColoredBox(
+      color: AppColors.zonaHijau,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          height: 76, // ruang isi kerangka tetap 80 (tinggiBar)
+          child: Stack(children: [
+            const Positioned(left: 0, right: 0, top: 10, height: 3, child: ColoredBox(color: AppColors.barGaris)), // bus
+            Row(children: [
+              for (var i = 0; i < item.length; i++) Expanded(child: _Pemutus(item: item[i], aktif: i == indeks, onTap: () => onPilih(i))),
             ]),
-          );
-        }),
-      ),
-      Container(height: bawah, color: Colors.white),
-    ]);
+          ]),
+        ),
+        SizedBox(height: bawah),
+      ]),
+    );
   }
 }
 
-class _LatarBar extends CustomPainter {
-  _LatarBar({required this.cx, required this.r});
-  final double cx;
-  final double r;
-
-  /// Pusat lekukan (dan gelembung) dari tepi atas bar.
-  static const double pusatY = 4;
-
-  /// Jarak bingkai gelembung ke garis lekukan (px). Garis 3 px, jadi celah bersih ~6.5 px.
-  static const double celah = 8;
-
-  Path _atas(Size s) => Path()
-    ..moveTo(0, 0)
-    ..lineTo(cx - r - 10, 0)
-    ..quadraticBezierTo(cx - r, 0, cx - r, pusatY)
-    ..arcToPoint(Offset(cx + r, pusatY), radius: Radius.circular(r), clockwise: false)
-    ..quadraticBezierTo(cx + r, 0, cx + r + 10, 0)
-    ..lineTo(s.width, 0);
+class _Pemutus extends StatelessWidget {
+  const _Pemutus({required this.item, required this.aktif, required this.onTap});
+  final ItemNav item;
+  final bool aktif;
+  final VoidCallback onTap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final isi = _atas(size)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawShadow(isi, AppColors.navy900, 6, false);
-    canvas.drawPath(isi, Paint()..color = Colors.white);
-    canvas.drawPath(
-      _atas(size),
-      Paint()
-        ..color = AppColors.navy700
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
+  Widget build(BuildContext context) {
+    final warna = aktif ? AppColors.accent600 : AppColors.barRedup;
+    return InkWell(
+      onTap: onTap,
+      child: Column(children: [
+        Container(width: 2, height: 3, margin: const EdgeInsets.only(top: 13), color: aktif ? AppColors.accent600 : AppColors.barGaris), // cabang bus
+        Container(
+          key: aktif ? const ValueKey('pemutus-aktif') : null,
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: aktif ? AppColors.accent600 : AppColors.zonaHijau,
+            borderRadius: BorderRadius.circular(2),
+            border: Border.all(color: aktif ? AppColors.accent600 : AppColors.barGaris, width: 2.5),
+            boxShadow: aktif ? [BoxShadow(color: AppColors.accent600.withValues(alpha: .55), blurRadius: 10)] : null,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Icon(item.ikon, size: 20, color: warna),
+        const SizedBox(height: 2),
+        Text(item.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: aktif ? 11.5 : 11, fontWeight: aktif ? FontWeight.w800 : FontWeight.w500, color: warna)),
+      ]),
     );
   }
-
-  @override
-  bool shouldRepaint(_LatarBar old) => old.cx != cx || old.r != r;
 }
 
 /// v1.0.20: menghitung halaman (PageRoute) dan lembar / menu (popup) di navigator satu tab. Halaman > 1 = rincian

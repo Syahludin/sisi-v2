@@ -13,6 +13,8 @@ import '../../widgets/sisi_widgets.dart';
 import 'foto_repository.dart';
 import 'row_repository.dart' show RowError;
 import 'row_model.dart';
+import '../kamera/kamera_bebas_screen.dart' show StempelPratinjau;
+import '../kamera/kamera_ui.dart';
 import 'watermark.dart';
 import '../../widgets/sisi_loader.dart';
 
@@ -395,22 +397,9 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
   Widget _chipGps() {
     final p = _pos;
     final (String teks, Color warna) = p == null
-        ? (_galatGps ?? 'Mencari GPS...', const Color(0xFFB91C1C))
-        : (p.isMocked
-            ? ('Lokasi palsu', const Color(0xFFB91C1C))
-            : ('GPS ±${p.accuracy.toStringAsFixed(0)} m',
-                p.accuracy <= Gps.target
-                    ? const Color(0xFF15803D)
-                    : (p.accuracy <= Gps.sedang ? const Color(0xFFB45309) : const Color(0xFFB91C1C))));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: warna, borderRadius: BorderRadius.circular(20)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.my_location_rounded, size: 14, color: Colors.white),
-        const SizedBox(width: 6),
-        Text(teks, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-      ]),
-    );
+        ? (_galatGps ?? 'Mencari GPS...', merahGpsKamera)
+        : (p.isMocked ? ('Lokasi palsu', merahGpsKamera) : ('GPS ±${p.accuracy.toStringAsFixed(0)} m', warnaAkurasiKamera(p.accuracy)));
+    return ChipGpsKamera(teks: teks, warna: warna);
   }
 
   @override
@@ -420,7 +409,7 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
     return PopScope(
       canPop: !_menyimpan, // v0.65.5: jangan keluar selagi foto disimpan
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: latarKamera,
         body: _review != null ? _layarReview(_review!) : _layarKamera(c, siap),
       ),
     );
@@ -433,6 +422,7 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
     final sisa = (GpsSusulan.jendela - rv.sejak.elapsed).inSeconds.clamp(0, GpsSusulan.jendela.inSeconds);
     final data = DataWatermark(
       kodeEksekusi: widget.pratinjau.kodeEksekusi,
+      modul: widget.pratinjau.modul,
       ulp: widget.pratinjau.ulp,
       tim: widget.pratinjau.tim,
       subTim: widget.pratinjau.subTim,
@@ -521,24 +511,8 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
     ]);
   }
 
-  /// Zoom: label saat ini + pilihan cepat 1x / 2x / 4x (yang masih di dalam jangkauan perangkat).
-  Widget _tombolZoom() {
-    final pilih = <double>{for (final z in const [1.0, 2.0, 4.0]) if (z >= _zMin && z <= _zMax) z};
-    Widget chip(String teks, bool aktif, VoidCallback? onTap) => GestureDetector(
-          onTap: onTap,
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: aktif ? Colors.white : Colors.black45, borderRadius: BorderRadius.circular(99)),
-            child: Text(teks, style: TextStyle(color: aktif ? Colors.black87 : Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
-          ),
-        );
-    String fmt(double z) => '${z.toStringAsFixed(z == z.roundToDouble() ? 0 : 1)}x';
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final z in pilih) chip(fmt(z), (_zoom - z).abs() < 0.05, () => _aturZoom(z)),
-      if (!pilih.any((z) => (_zoom - z).abs() < 0.05)) chip(fmt(_zoom), true, null),
-    ]);
-  }
+  Widget _tombolZoom() =>
+      PilihanZoomKamera(zoom: _zoom, zMin: _zMin, zMax: _zMax, onPilih: (z) => unawaited(_aturZoom(z)), arah: Axis.vertical, diAtasGambar: true);
 
   Widget _layarKamera(CameraController? c, bool siap) {
     return Row(children: [
@@ -573,36 +547,16 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
           child: SizedBox(
             width: 104,
             child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 30),
-                tooltip: 'Tutup',
-              ),
-              GestureDetector(
-                onTap: siap && !_jepret ? _ambil : null,
-                child: Container(
-                  width: 74,
-                  height: 74,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 4),
-                    color: siap && !_jepret ? Colors.white24 : Colors.white10,
-                  ),
-                  child: _jepret
-                      ? const Padding(padding: EdgeInsets.all(22), child: SisiLoader(warna: Colors.white))
-                      : const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 32),
-                ),
-              ),
+              TombolBulatKamera(ikon: Icons.close_rounded, label: 'Tutup kamera', onTap: () => Navigator.pop(context)),
+              TombolRanaKamera(jepret: _jepret, onTap: siap ? _ambil : null),
               Column(children: [
-                IconButton(
-                  onPressed: siap ? _gantiFlash : null,
-                  icon: Icon(
-                      _flash == FlashMode.off
-                          ? Icons.flash_off_rounded
-                          : (_flash == FlashMode.auto ? Icons.flash_auto_rounded : Icons.flash_on_rounded),
-                      color: Colors.white),
-                  tooltip: 'Flash',
-                ),
+                TombolBulatKamera(
+                    ikon: _flash == FlashMode.off
+                        ? Icons.flash_off_rounded
+                        : (_flash == FlashMode.auto ? Icons.flash_auto_rounded : Icons.flash_on_rounded),
+                    label: 'Lampu kilat',
+                    onTap: siap ? _gantiFlash : null),
+                const SizedBox(height: 10),
                 Padding(padding: const EdgeInsets.only(bottom: 10), child: FittedBox(child: _chipGps())),
               ]),
             ]),
@@ -623,84 +577,11 @@ class _Review {
   final ({double lat, double lng, double akurasi})? titik; // terkunci saat jepret; null = susulan
 }
 
-/// Pratinjau watermark di atas kamera, proporsi sama dengan hasil akhir (Watermark._gambarWatermark).
+/// Pratinjau watermark di atas kamera: digambar oleh penggambar stempel yang sama dengan foto hasil (`Watermark.pasang`).
 class WatermarkPratinjau extends StatelessWidget {
   const WatermarkPratinjau({super.key, required this.data});
   final DataWatermark data;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final s = box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight;
-      final huruf = s * Watermark.rasioHuruf, tepi = s * Watermark.rasioTepi, jarak = huruf * 0.55;
-      TextStyle gaya(double u, FontWeight b, Color w) => TextStyle(
-          color: w, fontSize: u, fontWeight: b, height: 1.18,
-          shadows: const [Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(1, 1))]);
-      return IgnorePointer(
-        child: Stack(children: [
-          Positioned(
-            left: tepi,
-            bottom: tepi,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.72),
-              child: IntrinsicWidth(
-                child: Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: Watermark.warnaKotak, borderRadius: BorderRadius.circular(huruf * 0.6)),
-                  child: IntrinsicHeight(
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Container(width: huruf * 0.22, color: Watermark.warnaAksen),
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.all(jarak),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                            Row(mainAxisSize: MainAxisSize.min, children: [
-                              Image.asset(Watermark.logoSisi,
-                                  height: huruf * 2.3, errorBuilder: (context, error, stack) => const SizedBox.shrink()),
-                              SizedBox(width: jarak),
-                              Flexible(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                                  Text('SiSi · ULP ${data.ulp}', style: gaya(huruf * 1.1, FontWeight.w800, Colors.white)),
-                                  Text(data.judul, style: gaya(huruf * 0.95, FontWeight.w700, Watermark.warnaSub)),
-                                ]),
-                              ),
-                            ]),
-                            Container(height: 1, margin: EdgeInsets.symmetric(vertical: jarak * 0.6), color: const Color(0x66FFFFFF)),
-                            Table(
-                              defaultColumnWidth: const IntrinsicColumnWidth(),
-                              columnWidths: const {2: FlexColumnWidth()},
-                              children: [
-                                for (final b in data.baris)
-                                  TableRow(children: [
-                                    Text(b.$1, style: gaya(huruf, FontWeight.w500, Watermark.warnaLabel)),
-                                    Padding(
-                                        padding: EdgeInsets.symmetric(horizontal: jarak * 0.5),
-                                        child: Text(':', style: gaya(huruf, FontWeight.w600, Colors.white))),
-                                    Text(b.$2, style: gaya(huruf, FontWeight.w700, Colors.white)),
-                                  ]),
-                              ],
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: tepi,
-            top: tepi,
-            child: Container(
-              padding: EdgeInsets.all(huruf * 0.35),
-              decoration: BoxDecoration(color: const Color(0xD9FFFFFF), borderRadius: BorderRadius.circular(huruf * 0.5)),
-              child: Image.asset(Watermark.logoPln, height: s * Watermark.rasioLogoPln,
-                  errorBuilder: (context, error, stack) => const SizedBox.shrink()),
-            ),
-          ),
-        ]),
-      );
-    });
-  }
+  Widget build(BuildContext context) => IgnorePointer(child: StempelPratinjau(data: stempelDari(data)));
 }
