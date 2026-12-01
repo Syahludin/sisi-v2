@@ -87,3 +87,11 @@ Mockup:
 - `docs/superpowers/specs/mockup/inspeksi-tiang-flow.html` — penjelasan sheet + alur + kasus multi-temuan.
 - `docs/superpowers/specs/mockup/inspeksi-tiang-hp.html` — 4 layar HP (kartu laporan, daftar tiang, checklist, ringkasan/tutup).
 - `docs/superpowers/specs/mockup/inspeksi-tiang-web.html` — rekap web + rincian checklist satu tiang.
+
+## Penegasan struktur (jawaban pertanyaan Ketua 1 Des)
+
+Benar:
+- `insjar_tiang` = **ringkasan per tiang**, hanya memuat penanda **ada temuan / tidak** (kolom `ada_temuan` + `jumlah_temuan`), ditambah identitas tiang, tanggal, tim, penyulang/section/segmen, koordinat, hasil, penanda penghubung, dan kolom jarak.
+- `insjar_tiang_item` = **rincian**, satu baris per item periksa sesuai kriteria master checklist (Baik / Ada Temuan / Tidak Diperiksa), masing-masing dengan 1 foto temuan + keterangan dan (bila ada temuan) `temuan_id` hasil pembuatan otomatis di db_temuan_inspeksi.
+
+Mockup alur pengisian HP yang mengikuti layar sekarang: `docs/superpowers/specs/mockup/inspeksi-tiang-hp-flow.html` (5 layar: Laporan → Pilih Penyulang → Tiang → Checklist → Ringkasan sesudah simpan).

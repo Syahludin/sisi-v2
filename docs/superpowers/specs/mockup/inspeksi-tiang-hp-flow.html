@@ -1,0 +1,163 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Mockup HP — alur pengisian inspeksi tiang (mengikuti layar sekarang)</title><style>
+:root{--hijau:#0f6b45;--hijau2:#14855a;--emas:#c9a227;--tinta:#12211b;--redup:#5c6f66;--garis:#dbe6e0;--bg:#f2f6f3;--putih:#fff;--merah:#b3261e;--kuning:#f5c400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tinta);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:26px 0 10px;color:var(--hijau)}
+p.lead{color:var(--redup);margin:0 0 18px}
+.kartu{background:var(--putih);border:1px solid var(--garis);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,40,30,.05)}
+.kisi{display:grid;gap:14px}
+.dua{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.tiga{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kecil{font-size:12px;color:var(--redup)}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--redup)}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#e7f1ec;color:var(--hijau)}
+.chip.merah{background:#fdeceb;color:var(--merah)}
+.chip.abu{background:#eef1ef;color:var(--redup)}
+.chip.emas{background:#fdf6dc;color:#7a5c00}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+th{background:#eef4f0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--redup)}
+.wadah{overflow:auto}
+.alur{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.kotak{flex:1 1 210px;min-width:200px;background:var(--putih);border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kotak b{display:block;font-size:12.5px;margin-bottom:4px}
+.panah{align-self:center;color:var(--emas);font-weight:900;font-size:18px}
+
+.hp{background:#0b1913;border-radius:26px;padding:9px;box-shadow:0 10px 24px rgba(10,30,20,.25)}
+.layar{background:#f2f6f3;border-radius:18px;overflow:hidden;min-height:690px;display:flex;flex-direction:column}
+.hd{background:linear-gradient(140deg,#0f6b45,#14855a 60%,#0b5234);color:#fff;padding:14px 14px 18px;border-radius:0 0 20px 20px}
+.hd .kick{font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.8;font-weight:800}
+.hd .t{font-size:17px;font-weight:900;margin-top:2px}
+.hd .s{font-size:11.5px;opacity:.85;margin-top:2px}
+.bodi{padding:10px;overflow:auto;flex:1}
+.kartu2{background:#fff;border:1px solid #dbe6e0;border-radius:14px;padding:12px;margin-bottom:9px}
+.baris{display:flex;align-items:center;gap:8px;padding:9px 10px;background:#fff;border:1px solid #dbe6e0;border-radius:12px;margin-bottom:8px}
+.nm{flex:1;font-size:12.5px;font-weight:800}
+.kecil2{font-size:11px;color:#5c6f66}
+.sg{display:flex;border:1px solid #dbe6e0;border-radius:999px;overflow:hidden;font-size:10px;font-weight:800}
+.sg span{padding:4px 7px;color:#5c6f66}.sg span.on{background:#0f6b45;color:#fff}.sg span.on.mrh{background:#b3261e}.sg span.on.abu{background:#94a19a}
+.foto{width:32px;height:32px;border-radius:9px;border:1px dashed #dbe6e0;display:grid;place-items:center;font-size:14px;color:#5c6f66;background:#fff}
+.foto.punya{border:1px solid #0f6b45;color:#0f6b45;background:#e9f4ee}
+.grp{font-size:10.5px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#0f6b45;margin:12px 0 6px}
+.bt{display:block;width:100%;margin-top:9px;padding:12px;border:0;border-radius:12px;background:#0f6b45;color:#fff;font-weight:800;font-size:13px}
+.bt.garis{background:#fff;color:#0f6b45;border:1px solid #0f6b45}
+.bt.kcl{padding:8px;font-size:11.5px;margin-top:8px}
+.prog{height:7px;border-radius:99px;background:#e7efe9;overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#0f6b45,#14855a)}
+.angka{display:flex;gap:6px;margin-top:8px}
+.angka div{flex:1;background:#f6faf7;border:1px solid #e3ece7;border-radius:10px;padding:7px;text-align:center}
+.angka b{display:block;font-size:15px;color:#0f6b45}
+.angka span{font-size:9.5px;font-weight:800;color:#5c6f66;text-transform:uppercase}
+.tab{display:flex;gap:6px;margin:8px 0 10px}
+.tab span{flex:1;text-align:center;font-size:11px;font-weight:800;padding:7px;border-radius:999px;background:#fff;border:1px solid #dbe6e0;color:#5c6f66}
+.tab span.on{background:#0f6b45;color:#fff;border-color:#0f6b45}
+</style></head>
+<body><div class="wrap"><h1>Mockup HP — alur pengisian seperti layar sekarang</h1>
+<p class="lead">Lima layar mengikuti alur Inspeksi Jaringan yang berjalan hari ini (Laporan → Penyulang → Temuan), lalu masuk layar baru Inspeksi Tiang. Titik sisip fitur baru diberi tanda kuning.</p>
+<div class="kisi dua">
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Laporan Harian</div><div class="t">Inspeksi Jaringan</div><div class="s">INSPEKSI 01 · ULP TOBOALI · Selasa, 1 Des 2026</div></div>
+ <div class="bodi">
+  <div class="kartu2"><div class="kecil2">Laporan hari ini</div><b>3 penyulang · 21 tiang · 4 temuan</b>
+   <div class="prog"><i style="width:38%"></i></div><div class="kecil2">progres 38%</div>
+   <div class="angka"><div><b>3</b><span>Penyulang</span></div><div><b>21</b><span>Tiang</span></div><div><b>4</b><span>Temuan</span></div></div>
+   <button class="bt">Selesaikan Pekerjaan</button>
+  </div>
+  <div class="kartu2" style="border-color:#e2c65a;background:#fffdf3">
+   <div class="kecil2" style="color:#7a5c00;font-weight:900">BARU</div>
+   <b>Inspeksi Tiang</b>
+   <div class="kecil2">Periksa tiang per item: Isolator, Andongan, ROW, Traves, Top Ties, Konduktor.</div>
+   <button class="bt">Buka Inspeksi Tiang</button>
+  </div>
+  <div class="kartu2"><div class="kecil2"><b>Palas</b> · Tier 1 · PMT Palas - ACR Palas</div>
+   <div class="kecil2">12 tiang · 3 temuan · panjang 0,83 km</div>
+   <div class="prog"><i style="width:60%"></i></div>
+   <button class="bt garis kcl">Tambah Temuan</button></div>
+  <div class="kartu2"><div class="kecil2"><b>Palas</b> · Tier 1 · ACR Palas - LBS Delas</div>
+   <div class="kecil2">9 tiang · 1 temuan · panjang 0,61 km</div>
+   <div class="prog"><i style="width:45%"></i></div></div>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 1 — Laporan (sekarang) + pintu masuk baru</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Inspeksi Tiang</div><div class="t">Pilih Penyulang</div><div class="s">Hari ini · 3 penyulang</div></div>
+ <div class="bodi">
+  <div class="baris"><span class="nm">PMT Palas - ACR Palas<div class="kecil2">Palas · Tier 1 · 12/20 tiang</div></span><span class="chip">3 temuan</span></div>
+  <div class="baris"><span class="nm">ACR Palas - LBS Delas<div class="kecil2">Palas · Tier 1 · 9/16 tiang</div></span><span class="chip">1 temuan</span></div>
+  <div class="baris"><span class="nm">LBS Delas - LBS Nyelanding<div class="kecil2">Palas · Tier 1 · 0/14 tiang</div></span><span class="chip abu">belum</span></div>
+  <p class="kecil">Pilih penyulang yang sedang dikerjakan; tiang yang dipilih masuk realisasi penyulang itu.</p>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 2 — pilih penyulang</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">PMT Palas - ACR Palas</div><div class="t">Tiang</div><div class="s">Segmen PLS-C0215 · 12 tiang</div></div>
+ <div class="bodi">
+  <div class="tab"><span class="on">Terperiksa 12</span><span>Belum 8</span></div>
+  <div class="baris"><span class="nm">B0071<div class="kecil2">17/17 item · 2 temuan</div></span><span class="chip merah">Ada Temuan</span></div>
+  <div class="baris"><span class="nm">B0072<div class="kecil2">17/17 item · 0 temuan</div></span><span class="chip">Baik</span></div>
+  <div class="baris"><span class="nm">B0073<div class="kecil2">17/17 item · 1 temuan</div></span><span class="chip emas">penghubung</span></div>
+  <div class="baris"><span class="nm">B0074<div class="kecil2">9/17 item · belum lengkap</div></span><span class="chip abu">Berjalan</span></div>
+  <button class="bt">+ Periksa Tiang Berikutnya</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 3 — tiang penyulang</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">GPS ±6 m · segmen PLS-C0215</div></div>
+ <div class="bodi">
+  <div class="grp">Isolator</div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">01</span><span class="nm">Isolator Fasa R (Fasa Jalan)<div class="kecil2">Retak 1 sirip</div></span>
+    <span class="sg"><span class="">Baik</span><span class="on mrh">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto punya">📷</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">02</span><span class="nm">Isolator Fasa S (Fasa Tengah)</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">03</span><span class="nm">Isolator Fasa T (Fasa Hutan)</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="grp">Andongan</div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">04</span><span class="nm">Andongan Fasa R (Fasa Jalan)</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">05</span><span class="nm">Andongan Fasa S (Fasa Tengah)</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">06</span><span class="nm">Andongan Fasa T (Fasa Hutan)</span>
+    <span class="sg"><span class="">Baik</span><span class="">Temuan</span><span class="on abu">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="grp">ROW / Perlengkapan</div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">07</span><span class="nm">ROW Antar Gawang<div class="kecil2">Ranting 1,5 m</div></span>
+    <span class="sg"><span class="">Baik</span><span class="on mrh">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto punya">📷</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">08</span><span class="nm">Traves</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">09</span><span class="nm">Top Ties</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <div class="baris"><span class="kecil2" style="font-weight:800">10</span><span class="nm">Kondisi Konduktor Fasa R</span>
+    <span class="sg"><span class="on">Baik</span><span class="">Temuan</span><span class="">Tdk</span></span>
+    <span class="foto ">＋</span></div>
+  <button class="bt garis kcl">+ Temuan lagi pada item ini</button>
+  <button class="bt">Simpan Checklist Tiang</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 4 — checklist (baru)</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Tersimpan</div><div class="t">Ringkasan Tiang</div><div class="s">B0071 · 2 temuan otomatis</div></div>
+ <div class="bodi">
+  <div class="kartu2"><div class="kecil2">Temuan dibuat otomatis (tidak input ulang)</div>
+   <table><tbody>
+   <tr><td>TJR.004</td><td>Isolator Fasa R retak<br><span class="kecil2">foto item 01</span></td></tr>
+   <tr><td>TJR.005</td><td>ROW antar gawang<br><span class="kecil2">foto item 07</span></td></tr>
+   </tbody></table></div>
+  <div class="kartu2"><div class="kecil2">Tiang tersimpan</div><b>B0071 dipindahkan ke Terperiksa</b>
+   <div class="kecil2">Segmen PLS-C0215 · penghubung: tidak (sudah terverifikasi)</div></div>
+  <button class="bt">+ Periksa Tiang Berikutnya</button>
+  <button class="bt garis">Kembali ke Laporan</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 5 — sesudah simpan</p></div>
+
+</div></div></body></html>
