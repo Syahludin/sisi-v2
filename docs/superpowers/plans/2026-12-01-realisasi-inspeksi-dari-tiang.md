@@ -55,3 +55,19 @@ Desain: `docs/superpowers/specs/2026-12-01-realisasi-inspeksi-dari-tiang-design.
 a. Hitungan dijalankan otomatis saat realisasi ditutup, atau tombol admin/tim?
 b. PHP tanpa API key rute: tolak, atau fallback garis lurus (metode GARIS)?
 c. Tiang yang dipakai: semua tiang bertanggal itu untuk penyulang+section, atau hanya yang diisi anggota tim realisasi itu?
+
+## Jawaban lanjutan Ketua (1 Des, malam)
+
+a. Hitungan dijalankan **saat pekerjaan ditutup**: pada kartu laporan ada tombol **Selesaikan Pekerjaan**; saat itu server menghitung panjang + total tiang dan mengisi koordinat akhir dari tiang terakhir.
+b. API key rute: lihat catatan di bawah (perlu pilihan Ketua).
+c. Tiang yang dipakai = tiang **verifikasi**. Rencana lanjutan: satu sheet catatan per tiang (catatan + verifikasi). Tiang yang **belum diverifikasi tetap boleh**: realisasi tetap tersimpan, tiang itu ditandai sebagai **penghubung**; ketika tiang tersebut diverifikasi, data yang belum punya induk otomatis terhubung.
+
+## Catatan soal API key rute
+
+Jarak jalan pada C4A dihitung di **Apps Script** memakai layanan bawaan `Maps.newDirectionFinder()` — gratis, tanpa API key, tetapi hanya bisa dipanggil dari Apps Script (Google).
+
+Jalur PHP di Hostinger tidak bisa memakai layanan itu. Untuk menghitung jarak jalan dari PHP ada tiga pilihan:
+
+1. **Hitungan tetap di Apps Script** (tanpa biaya): PHP hanya menyimpan, Apps Script yang menghitung pada putaran berikutnya (lewat antrean). Produksi (HP memanggil Apps Script langsung) otomatis jalan.
+2. **PHP memanggil layanan rute gratis OSRM/OpenRouteService** (butuh HTTP keluar, tanpa biaya, hasil mengikuti jaringan jalan OSM — sedikit beda dari Google).
+3. **Fallback garis lurus** (jumlah haversine antar tiang berurutan): tanpa layanan luar, tetapi bukan jarak jalan; angka ditandai `metode_panjang = GARIS`.
