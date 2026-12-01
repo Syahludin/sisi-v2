@@ -36,3 +36,31 @@ Satu tab baru di spreadsheet **SiSi_InsJar** (bersama insjar_header dan insjar_r
 3. Jarak per baris (`jarak_dari_sebelum_m`) disimpan juga untuk pemeriksaan manual, atau cukup total panjang di realisasi?
 4. Foto memakai slot yang sudah ada (TIANG, KEPALA) atau slot baru khusus inspeksi tiang?
 5. Apakah hasil inspeksi tiang memicu pembuatan temuan (db_temuan_inspeksi) otomatis bila `hasil = PERLU_PERBAIKAN`, atau temuan tetap dicatat terpisah seperti sekarang?
+
+## Tambahan dari Ketua (1 Des, malam)
+
+- Kolom **segmen** dan **segmen_id** ditambahkan; posisi `section_id` dan `segmen_id` **di urutan belakang** (kolom id diletakkan paling akhir, kolom nama tetap di depan supaya enak dibaca).
+- Form inspeksi tiang berbentuk **daftar periksa (checklist)**. Item contoh: Isolator Fasa R/S/T (Jalan/Tengah/Hutan), Andongan Fasa R/S/T, ROW Antar Gawang, ROW Akar Merambat, Traves, Top Ties, Kondisi Konduktor Fasa R, dst.
+- **Daftar item diambil dari master, bukan ditulis di kode**: `db_Jenis_Temuan` dikelompokkan. Petugas cukup menandai/memfoto item; temuan **tidak dibuat manual lagi** karena server otomatis menulis baris di `db_temuan_inspeksi` dari item yang berfoto/bertanda ada temuan.
+
+### Rancangan checklist
+
+**Master baru `db_Checklist_Tiang`** (spreadsheet SiSi_Master, disiapkan `ADMIN_siapkanSheetInsJar`):
+`nomor`, `item_id`, `kelompok` (Isolator / Andongan / ROW / Traves / Top Ties / Konduktor / ...), `label` (mis. "Isolator Fasa R (Fasa Jalan)"), `fasa` (R/S/T/kosong), `jenis_temuan_id` (temuan yang dibuat bila item bermasalah), `urutan`, `aktif`, `revision`, `diubah_oleh`.
+Dengan begitu menambah/mengubah item cukup dari sheet, tanpa deploy.
+
+**Hasil periksa per item** disimpan di tab `insjar_tiang_item` (satu baris per tiang+item):
+`nomor`, `kode_tiang_realisasi`, `item_id`, `label`, `kelompok`, `status` (`OK` / `ADA_TEMUAN` / `TIDAK_DIPERIKSA`), `keterangan`,
+`foto_1_file_id`, `foto_1_link`, `foto_2_file_id`, `foto_2_link`, `temuan_id` (diisi bila temuan otomatis dibuat),
+`tiang_realisasi_id`, `realisasi_id`, audit.
+Alasan tab terpisah: jumlah item bisa 20-40 per tiang, tidak muat enak sebagai kolom, dan bisa ditanya tanpa membaca seluruh baris tiang.
+
+**Temuan otomatis**: saat item disimpan dengan `status = ADA_TEMUAN` (wajib ada minimal 1 foto), server membuat baris `db_temuan_inspeksi`: penyulang, section + section_id, segmen + segmen_id, nomor tiang, `jenis_temuan_id` dari master checklist, keterangan dari label + keterangan petugas, foto item, `sumber = INSPEKSI`, ditautkan `realisasi_id` dan `tiang_realisasi_id`. Baris temuan yang sudah ada tidak dibuat ganda (kunci: item + tiang).
+
+### Pertanyaan lanjutan
+
+1. Nama master checklist `db_Checklist_Tiang` (usulan) dan isinya di spreadsheet SiSi_Master — setuju?
+2. Hasil per item disimpan di tab `insjar_tiang_item` (usulan), bukan digabung sebagai kolom/JSON di `insjar_tiang` — setuju?
+3. Foto per item: 1 foto atau 2 (dekat + jauh)?
+4. Status item: cukup `OK` / `ADA_TEMUAN` / `TIDAK_DIPERIKSA`? Item yang tidak diperiksa boleh disimpan?
+5. Satu item berfoto = satu temuan, atau beberapa item bisa digabung menjadi satu temuan per kelompok?
