@@ -1,0 +1,283 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup interaktif — Inspeksi Tiang (HP)</title><style>
+
+:root{--hijau:#0f6b45;--hijau2:#14855a;--emas:#c9a227;--tinta:#12211b;--redup:#5c6f66;--garis:#dbe6e0;--bg:#f2f6f3;--putih:#fff;--merah:#b3261e;--kuning:#f5c400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tinta);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:26px 0 10px;color:var(--hijau)}
+p.lead{color:var(--redup);margin:0 0 18px}
+.kartu{background:var(--putih);border:1px solid var(--garis);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,40,30,.05)}
+.kisi{display:grid;gap:14px}
+.dua{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.tiga{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kecil{font-size:12px;color:var(--redup)}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--redup)}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#e7f1ec;color:var(--hijau)}
+.chip.merah{background:#fdeceb;color:var(--merah)}
+.chip.abu{background:#eef1ef;color:var(--redup)}
+.chip.emas{background:#fdf6dc;color:#7a5c00}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+th{background:#eef4f0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--redup)}
+.wadah{overflow:auto}
+.alur{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.kotak{flex:1 1 210px;min-width:200px;background:var(--putih);border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kotak b{display:block;font-size:12.5px;margin-bottom:4px}
+.panah{align-self:center;color:var(--emas);font-weight:900;font-size:18px}
+
+body{background:#dfe9e3;margin:0;padding:18px 10px 40px;font:13px/1.5 "Segoe UI",system-ui,sans-serif;color:#12211b}
+.pusat{max-width:430px;margin:0 auto}
+.hp{background:#0b1913;border-radius:32px;padding:10px;box-shadow:0 18px 40px rgba(10,30,20,.30)}
+.layar{background:#eef4f0;border-radius:24px;overflow:hidden;height:760px;display:flex;flex-direction:column;position:relative}
+.hd{background:linear-gradient(150deg,#0f6b45,#14855a 55%,#0a4d31);color:#fff;padding:15px 16px 20px;border-radius:0 0 24px 24px;position:relative;flex:0 0 auto}
+.hd:after{content:"";position:absolute;left:16px;right:16px;bottom:8px;height:2px;background:linear-gradient(90deg,rgba(201,162,39,.95),transparent)}
+.kick{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.78;font-weight:900}
+.jud{font-size:18px;font-weight:900;margin-top:3px}
+.sub{font-size:11.5px;opacity:.86;margin-top:3px}
+.bodi{padding:12px 12px 18px;overflow:auto;flex:1}
+.kartu{background:#fff;border:1px solid #e2ebe6;border-radius:15px;padding:12px;margin-bottom:10px}
+.kartu b{font-size:13px}
+.kecil{font-size:10.5px;color:#5c6f66}
+.kartu.pintu{border-color:#e2c65a;background:#fffdf3}
+.grp{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2ebe6;border-radius:13px;padding:11px 12px;margin:9px 0 8px;cursor:pointer;user-select:none}
+.grp b{flex:1;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#0f6b45}
+.grp .n{font-size:10px;font-weight:900;color:#657a70;background:#f1f6f3;border-radius:99px;padding:2px 8px}
+.grp .ar{color:#0f6b45;font-weight:900;font-size:13px;transition:transform .15s}
+.grp.buka .ar{transform:rotate(90deg)}
+.it{background:#fff;border:1px solid #e2ebe6;border-radius:15px;padding:11px 12px;margin-bottom:9px}
+.it.temuan{border-color:#e7b9b5;background:#fffaf9}
+.it.galat{border-color:#d9534f;box-shadow:0 0 0 2px rgba(217,83,79,.12)}
+.it .atas{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.it .lb{flex:1;font-size:12.5px;font-weight:800;line-height:1.35}
+.fs{font-size:9.5px;font-weight:800;color:#7a5c00;background:#fdf6dc;border-radius:6px;padding:2px 6px}
+.ops{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ops button{display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;line-height:1.15;border:1.5px solid #e0e9e4;border-radius:11px;padding:8px 4px;font:800 10.5px/1 "Segoe UI",system-ui,sans-serif;color:#5c6f66;background:#fbfdfc;cursor:pointer;min-height:44px;white-space:normal}
+.ops button .bx{width:16px;height:16px;flex:0 0 16px;border-radius:5px;border:2px solid #c3d3ca;background:#fff;display:grid;place-items:center;font-size:10px;color:#fff}
+.ops button[data-on="1"]{border-color:#0f6b45;color:#0f6b45;background:#f2faf6}
+.ops button[data-on="1"] .bx{background:#0f6b45;border-color:#0f6b45}
+.ops button[data-on="2"]{border-color:#b3261e;color:#8f1d18;background:#fdf4f3}
+.ops button[data-on="2"] .bx{background:#b3261e;border-color:#b3261e}
+.ops button[data-on="3"]{border-color:#8b9a92;color:#5c6f66;background:#f5f8f6}
+.ops button[data-on="3"] .bx{background:#8b9a92;border-color:#8b9a92}
+.tam{border-top:1px dashed #e5ede9;margin-top:10px;padding-top:10px;display:flex;gap:9px;align-items:flex-start}
+.foto{width:56px;height:56px;flex:0 0 56px;border-radius:13px;border:1.5px dashed #cfdfd6;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fbfdfc;color:#8aa196;font:800 9px/1.2 "Segoe UI";cursor:pointer}
+.foto.wajib{border-color:#d9534f;color:#b3261e;background:#fdf4f4}
+.foto.punya{border:1.5px solid #b3261e;background:linear-gradient(140deg,#fdeceb,#f7cfcb);color:#8f1d18}
+.foto .ik{font-size:17px}
+.kol{flex:1;display:flex;flex-direction:column;gap:6px}
+.kol input{border:1px solid #e0e9e4;border-radius:9px;padding:8px 9px;font-size:11px;background:#fff;width:100%;box-sizing:border-box}
+.kol .jml{display:flex;gap:6px;align-items:center}
+.kol .jml input{width:60px;text-align:center;font-weight:800}
+.kol .jml span{font-size:10px;color:#657a70;font-weight:700}
+.gagal{background:#fdecea;border:1px solid #f3c1bd;color:#8f1d18;border-radius:12px;padding:10px 12px;font-size:11.5px;font-weight:700;margin:0 0 10px}
+.bt{display:block;width:100%;margin-top:9px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#0f6b45,#14855a);color:#fff;font:900 13.5px "Segoe UI";cursor:pointer}
+.bt.garis{background:#fff;color:#0f6b45;border:1.5px solid #cfe3d8}
+.bt.kcl{padding:10px;font-size:11.5px}
+.baris{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #e2ebe6;border-radius:14px;padding:11px 12px;margin-bottom:9px;cursor:pointer}
+.baris .nm{flex:1}
+.baris .nm b{font-size:12.5px}
+.chip{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#e7f1ec;color:#0f6b45}
+.chip.mrh{background:#fdeceb;color:#b3261e}.chip.abu{background:#eef1ef;color:#657a70}.chip.emas{background:#fdf6dc;color:#7a5c00}
+.tutup-pe{position:absolute;inset:0;background:rgba(8,24,17,.74);display:none;place-items:center;border-radius:24px;padding:16px;z-index:9}
+.tutup-pe.buka{display:grid}
+.pe{background:#fff;border-radius:18px;overflow:hidden;width:100%;max-width:290px}
+.pe .img{height:240px;background:linear-gradient(150deg,#bfe0cf,#8fc9ad 45%,#5ba783);display:grid;place-items:center;color:#0b3f2b;font:900 12px "Segoe UI";letter-spacing:.05em}
+.pe .kaki{padding:12px;display:flex;gap:8px}
+.pe .kaki button{flex:1;padding:11px;border-radius:11px;border:1.5px solid #d6e6de;background:#fff;color:#0f6b45;font:800 12px "Segoe UI";cursor:pointer}
+.pe .kaki button.hijau{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.pil-saring{display:flex;gap:6px;margin-bottom:10px}
+.pil-saring span{flex:1;text-align:center;font:800 11px "Segoe UI";padding:8px;border-radius:11px;background:#fff;border:1px solid #e2ebe6;color:#5c6f66}
+.pil-saring span.on{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.info{max-width:430px;margin:14px auto 0;background:#fff;border:1px solid #dbe8e2;border-radius:14px;padding:14px}
+</style></head><body>
+<div class="pusat"><div class="hp"><div class="layar">
+  <div class="hd"><div class="kick" id="kick">Laporan Harian</div><div class="jud" id="jud">Inspeksi Jaringan</div><div class="sub" id="sub">INSPEKSI 01 · ULP TOBOALI · Selasa, 1 Des 2026</div></div>
+  <div class="bodi" id="bodi"></div>
+  <div class="tutup-pe" id="pe"><div class="pe"><div class="img">FOTO TEMUAN</div><div class="kaki"><button onclick="fotoUlang()">Ambil Ulang</button><button class="hijau" onclick="document.getElementById('pe').classList.remove('buka')">Tutup</button></div></div></div>
+</div></div></div>
+<div class="info" id="info"></div>
+
+<script>
+const MASTER = [
+ {k:'Isolator', items:[
+   {id:'01', label:'Isolator Fasa R', fasa:'Jalan', jumlah:true, satuan:'Titik'},
+   {id:'02', label:'Isolator Fasa S', fasa:'Tengah', jumlah:true, satuan:'Titik'},
+   {id:'03', label:'Isolator Fasa T', fasa:'Hutan', jumlah:true, satuan:'Titik'}]},
+ {k:'Andongan', items:[
+   {id:'04', label:'Andongan Fasa R', fasa:'Jalan'},
+   {id:'05', label:'Andongan Fasa S', fasa:'Tengah'},
+   {id:'06', label:'Andongan Fasa T', fasa:'Hutan'}]},
+ {k:'ROW', items:[
+   {id:'07', label:'ROW Antar Gawang'},
+   {id:'08', label:'ROW Akar Merambat'}]},
+ {k:'Perlengkapan', items:[
+   {id:'09', label:'Traves'},
+   {id:'10', label:'Top Ties'}]},
+ {k:'Konduktor', items:[
+   {id:'11', label:'Kondisi Konduktor Fasa R', fasa:'Jalan', jumlah:true, satuan:'M'},
+   {id:'12', label:'Kondisi Konduktor Fasa S', fasa:'Tengah', jumlah:true, satuan:'M'},
+   {id:'13', label:'Kondisi Konduktor Fasa T', fasa:'Hutan', jumlah:true, satuan:'M'}]}
+];
+const SEMUA = MASTER.flatMap(g=>g.items);
+let layar='laporan';
+let terbuka = new Set(['Isolator','ROW']);
+let isian = {};       // id -> {status:'Baik'|'Temuan'|'Belum', ket, foto:bool, jml}
+let galat = new Set();
+let tiang = 'B0071';
+let penyulang = null;
+
+const el = id => document.getElementById(id);
+function kepala(kick,jud,sub){ el('kick').textContent=kick; el('jud').textContent=jud; el('sub').textContent=sub; }
+
+function render(){
+  if(layar==='laporan') return renderLaporan();
+  if(layar==='penyulang') return renderPenyulang();
+  if(layar==='tiang') return renderTiang();
+  if(layar==='checklist') return renderChecklist();
+  if(layar==='ringkas') return renderRingkas();
+}
+
+/* ---------- Layar 1: Laporan ---------- */
+function renderLaporan(){
+  kepala('Laporan Harian','Inspeksi Jaringan','INSPEKSI 01 · ULP TOBOALI · Selasa, 1 Des 2026');
+  el('bodi').innerHTML = `
+   <div class="kartu"><div class="kecil">Laporan hari ini</div><b>3 penyulang · 21 tiang · 4 temuan</b>
+     <div class="kecil" style="margin-top:4px">progres 38%</div>
+     <button class="bt" onclick="kepadaSelesai()">Selesaikan Pekerjaan</button></div>
+   <div class="kartu pintu"><div class="kecil" style="color:#7a5c00;font-weight:900">BARU</div><b>Inspeksi Tiang</b>
+     <div class="kecil">Periksa tiang per item: Isolator, Andongan, ROW, Perlengkapan, Konduktor.</div>
+     <button class="bt" onclick="layar='penyulang';render()">Buka Inspeksi Tiang</button></div>
+   <div class="kartu"><div class="kecil"><b>Palas</b> · Tier 1 · PMT Palas - ACR Palas</div>
+     <div class="kecil">12 tiang · 3 temuan · panjang 0,83 km</div>
+     <button class="bt garis kcl" onclick="layar='penyulang';render()">Tambah Temuan</button></div>
+   <div class="kartu"><div class="kecil"><b>Palas</b> · Tier 1 · ACR Palas - LBS Delas</div>
+     <div class="kecil">9 tiang · 1 temuan · panjang 0,61 km</div></div>`;
+  el('info').textContent = 'Layar 1. Ketuk "Buka Inspeksi Tiang" untuk memulai alur.';
+}
+
+function kepadaSelesai(){
+  const belum = SEMUA.filter(x=>!isian[x.id]);
+  alert(belum.length ? 'Belum bisa ditutup: masih ada '+belum.length+' item tiang belum diperiksa (contoh: '+(belum[0].label)+').' : 'Pekerjaan ditandai selesai. Server akan menghitung jumlah tiang + panjang rute.');
+}
+
+/* ---------- Layar 2: pilih penyulang ---------- */
+function renderPenyulang(){
+  kepala('Inspeksi Tiang','Pilih Penyulang','Hari ini · 3 penyulang');
+  el('bodi').innerHTML = `
+   <div class="baris" onclick="penyulang='PMT Palas - ACR Palas';layar='tiang';render()"><div class="nm"><b>PMT Palas - ACR Palas</b><div class="kecil">Palas · Tier 1 · 12/20 tiang</div></div><span class="chip">3 temuan</span></div>
+   <div class="baris" onclick="penyulang='ACR Palas - LBS Delas';layar='tiang';render()"><div class="nm"><b>ACR Palas - LBS Delas</b><div class="kecil">Palas · Tier 1 · 9/16 tiang</div></div><span class="chip">1 temuan</span></div>
+   <div class="baris" onclick="penyulang='LBS Delas - LBS Nyelanding';layar='tiang';render()"><div class="nm"><b>LBS Delas - LBS Nyelanding</b><div class="kecil">Palas · Tier 1 · 0/14 tiang</div></div><span class="chip abu">belum</span></div>
+   <button class="bt garis kcl" onclick="layar='laporan';render()">Kembali</button>`;
+  el('info').textContent = 'Layar 2. Pilih penyulang (ketuk salah satu).';
+}
+
+/* ---------- Layar 3: tiang ---------- */
+function renderTiang(){
+  kepala(penyulang||'Penyulang','Tiang','Segmen PLS-C0215 · 12 tiang');
+  el('bodi').innerHTML = `
+   <div class="pil-saring"><span class="on">Terperiksa 12</span><span>Belum 8</span></div>
+   <div class="baris" onclick="tiang='B0071';layar='checklist';render()"><div class="nm"><b>B0071</b><div class="kecil">belum diisi — ketuk untuk memeriksa</div></div><span class="chip mrh">perlu diisi</span></div>
+   <div class="baris" onclick="tiang='B0072';layar='checklist';render()"><div class="nm"><b>B0072</b><div class="kecil">17/17 item · 0 temuan</div></div><span class="chip">Baik</span></div>
+   <div class="baris" onclick="tiang='B0073';layar='checklist';render()"><div class="nm"><b>B0073</b><div class="kecil">1 temuan</div></div><span class="chip emas">penghubung</span></div>
+   <button class="bt garis kcl" onclick="layar='penyulang';render()">Kembali</button>`;
+  el('info').textContent = 'Layar 3. Ketuk tiang "B0071" untuk mencoba checklist.';
+}
+
+/* ---------- Layar 4: checklist ---------- */
+function jumlahTerisi(g){ return g.items.filter(x=>isian[x.id]).length; }
+function renderChecklist(){
+  kepala('Checklist · '+tiang,'Periksa Tiang','Segmen PLS-C0215 · GPS ±6 m');
+  let h='';
+  const adaGalat = galat.size>0;
+  if(adaGalat){
+    const rincian = [...galat].slice(0,4).map(id=>{const it=SEMUA.find(x=>x.id===id); return it?it.label:id;}).join(', ');
+    h += `<div class="gagal">Belum bisa disimpan — periksa: ${rincian}${galat.size>4?', …':''}</div>`;
+  }
+  MASTER.forEach(g=>{
+    const buka = terbuka.has(g.k);
+    h += `<div class="grp ${buka?'buka':''}" onclick="toggleGrp('${g.k}')"><b>${g.k}</b><span class="n">${jumlahTerisi(g)}/${g.items.length} terisi</span><span class="ar">▸</span></div>`;
+    if(!buka) return;
+    g.items.forEach(x=>{
+      const s = isian[x.id]||{};
+      const on = v => s.status===v ? 1 : 0;
+      const gl = galat.has(x.id);
+      let panel='';
+      if(s.status==='Temuan'){
+        const kelasFoto = s.foto ? 'punya' : 'wajib';
+        panel = `<div class="tam">
+          <div class="foto ${kelasFoto}" onclick="klikFoto('${x.id}')"><span class="ik">${s.foto?'📷':'＋'}</span>${s.foto?'ketuk':'foto wajib'}</div>
+          <div class="kol">
+            <input placeholder="Keterangan temuan (wajib)" value="${s.ket||''}" oninput="setKet('${x.id}',this.value)">
+            ${x.jumlah?`<div class="jml"><span>Jumlah</span><input type="number" min="1" value="${s.jml||''}" placeholder="0" oninput="setJml('${x.id}',this.value)"><span>${x.satuan}</span></div>`:''}
+          </div></div>`;
+      }
+      h += `<div class="it ${s.status==='Temuan'?'temuan':''} ${gl?'galat':''}">
+        <div class="atas"><span class="lb">${x.label}</span>${x.fasa?`<span class="fs">${x.fasa}</span>`:''}</div>
+        <div class="ops">
+          <button data-on="${on('Baik')}" onclick="pilih('${x.id}','Baik')"><span class="bx">${on('Baik')?'✓':''}</span>Baik</button>
+          <button data-on="${on('Temuan')?2:0}" onclick="pilih('${x.id}','Temuan')"><span class="bx">${on('Temuan')?'✓':''}</span>Ada Temuan</button>
+          <button data-on="${on('Belum')?3:0}" onclick="pilih('${x.id}','Belum')"><span class="bx">${on('Belum')?'✓':''}</span>Tidak Dicek</button>
+        </div>${panel}</div>`;
+    });
+  });
+  h += `<button class="bt garis kcl" onclick="tandaiSisa()">Tandai Sisa: Tidak Diperiksa</button>
+        <button class="bt" onclick="simpan()">Simpan Checklist Tiang</button>
+        <button class="bt garis kcl" onclick="layar='tiang';galat.clear();render()">Kembali ke Daftar Tiang</button>`;
+  el('bodi').innerHTML = h;
+  el('info').textContent = 'Layar 4. Coba: pilih "Ada Temuan" → isi foto (ketuk kotak) + keterangan + jumlah, lalu Simpan. Coba juga simpan dengan item kosong untuk melihat penolakan.';
+}
+
+function toggleGrp(k){ terbuka.has(k)?terbuka.delete(k):terbuka.add(k); render(); }
+function pilih(id, st){
+  isian[id] = Object.assign({}, isian[id], {status:st});
+  if(st!=='Temuan'){ isian[id].foto=false; isian[id].ket=''; isian[id].jml=''; }
+  galat.delete(id); render();
+}
+function setKet(id,v){ isian[id].ket=v; }
+function setJml(id,v){ isian[id].jml=v; }
+function klikFoto(id){
+  if(isian[id].foto) { el('pe').classList.add('buka'); return; }
+  isian[id].foto = true; galat.delete(id); render();
+}
+function fotoUlang(){ el('pe').classList.remove('buka'); }
+function tandaiSisa(){
+  SEMUA.forEach(x=>{ if(!isian[x.id]) isian[x.id]={status:'Belum'}; });
+  render();
+}
+
+/* ---------- simpan + validasi ---------- */
+function simpan(){
+  galat.clear();
+  SEMUA.forEach(x=>{
+    const s = isian[x.id];
+    if(!s || !s.status){ galat.add(x.id); return; }
+    if(s.status==='Temuan'){
+      if(!s.foto || !(s.ket||'').trim()) galat.add(x.id);
+      else if(x.jumlah && !(Number(s.jml)>=1)) galat.add(x.id);
+    }
+  });
+  if(galat.size){ render(); return; }
+  layar='ringkas'; render();
+}
+
+function renderRingkas(){
+  kepala('Tersimpan','Ringkasan Tiang',tiang+' · temuan otomatis');
+  const tm = SEMUA.filter(x=>isian[x.id] && isian[x.id].status==='Temuan');
+  const baik = SEMUA.filter(x=>isian[x.id] && isian[x.id].status==='Baik').length;
+  const belum = SEMUA.filter(x=>isian[x.id] && isian[x.id].status==='Belum').length;
+  el('bodi').innerHTML = `
+    <div class="kartu"><div class="kecil">Temuan dibuat otomatis (tidak input ulang)</div>
+      ${tm.length? tm.map((x,i)=>`<div style="margin-top:8px"><b>TJR.00${4+i}</b> · ${x.label}${x.jumlah?' · '+isian[x.id].jml+' '+x.satuan:''}<div class="kecil">${isian[x.id].ket} · foto 1</div></div>`).join('') : '<div class="kecil">Tidak ada temuan.</div>'}
+    </div>
+    <div class="kartu"><div class="kecil">Arsip item</div><b>${baik} Baik · ${belum} Tidak Diperiksa · ${tm.length} Ada Temuan</b>
+      <div class="kecil">Semua pilihan tersimpan di insjar_tiang_item.</div></div>
+    <button class="bt" onclick="mulaiLagi()">Lanjut Tiang Berikutnya</button>
+    <button class="bt garis" onclick="layar='laporan';render()">Kembali ke Laporan</button>`;
+  el('info').textContent = 'Layar 5. Selesai — silakan ulangi untuk tiang lain atau kembali ke laporan.';
+}
+function mulaiLagi(){ isian={}; galat.clear(); tiang = tiang==='B0071'?'B0072':'B0071'; layar='checklist'; render(); }
+
+render();
+</script></body></html>
