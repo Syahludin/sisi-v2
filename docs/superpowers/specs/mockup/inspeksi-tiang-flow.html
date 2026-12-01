@@ -1,0 +1,71 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Alur & penjelasan sheet inspeksi tiang</title><style>
+:root{--hijau:#0f6b45;--hijau2:#14855a;--emas:#c9a227;--tinta:#12211b;--redup:#5c6f66;--garis:#dbe6e0;--bg:#f2f6f3;--putih:#fff;--merah:#b3261e;--kuning:#f5c400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tinta);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:26px 0 10px;color:var(--hijau)}
+p.lead{color:var(--redup);margin:0 0 18px}
+.kartu{background:var(--putih);border:1px solid var(--garis);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,40,30,.05)}
+.kisi{display:grid;gap:14px}
+.dua{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.tiga{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kecil{font-size:12px;color:var(--redup)}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--redup)}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#e7f1ec;color:var(--hijau)}
+.chip.merah{background:#fdeceb;color:var(--merah)}
+.chip.abu{background:#eef1ef;color:var(--redup)}
+.chip.emas{background:#fdf6dc;color:#7a5c00}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+th{background:#eef4f0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--redup)}
+.wadah{overflow:auto}
+.alur{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.kotak{flex:1 1 210px;min-width:200px;background:var(--putih);border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kotak b{display:block;font-size:12.5px;margin-bottom:4px}
+.panah{align-self:center;color:var(--emas);font-weight:900;font-size:18px}
+</style></head><body><div class="wrap">
+<h1>Inspeksi Tiang — alur, sheet, dan penjelasan</h1>
+<p class="lead">Mockup rancangan, 1 Des 2026. Belum ada kode. Dibaca dari atas: tujuan tiap sheet, alur petugas, lalu jawaban pertanyaan “lebih dari 1 temuan pada kategori sama”.</p>
+
+<h2>1. Tiap sheet untuk apa (jangan tertukar)</h2>
+<div class="kisi tiga">
+  <div class="kartu"><span class="lbl">Data aset</span><b>db_Tiang</b><p class="kecil">Isi aset tiang: nama, nomor, koordinat, sirkuit, induk, status verifikasi. <b>Tidak</b> mencatat kegiatan inspeksi.</p></div>
+  <div class="kartu"><span class="lbl">Kegiatan (baru)</span><b>insjar_tiang</b><p class="kecil">Arsip <b>per tiang yang diperiksa</b>: tanggal, tim, penyulang/section/segmen, koordinat saat diperiksa, hasil, penanda penghubung. Inilah yang dipakai realisasi: jumlah tiang, panjang km, koordinat akhir.</p></div>
+  <div class="kartu"><span class="lbl">Kegiatan (baru)</span><b>insjar_tiang_item</b><p class="kecil">Arsip <b>per item periksa</b> pada tiap tiang: Baik / Ada Temuan / Tidak Diperiksa, keterangan, 1 foto temuan, dan tautan ke temuan yang dibuat.</p></div>
+  <div class="kartu"><span class="lbl">Temuan</span><b>db_temuan_inspeksi</b><p class="kecil">Temuan resmi (yang dipakai rekap, penerusan WO, laporan UIW). Diisi <b>otomatis</b> server dari item berstatus Ada Temuan.</p></div>
+  <div class="kartu"><span class="lbl">Realisasi</span><b>insjar_realisasi</b><p class="kecil">Ringkasan per penyulang + section: jumlah tiang, panjang_km, tiang awal/akhir, metode. Diisi dari hasil hitung, bukan angka manual.</p></div>
+  <div class="kartu"><span class="lbl">Master</span><b>db_Checklist_Tiang</b><p class="kecil">Daftar item periksa (Isolator Fasa R/S/T, Andongan, ROW, Traves, Top Ties, Konduktor …), tiap item menunjuk satu jenis_temuan_id. Diubah dari sheet, tanpa deploy.</p></div>
+</div>
+
+<h2>2. Alur data</h2>
+<div class="alur">
+  <div class="kotak"><b>1. Petugas pilih realisasi</b><span class="kecil">Penyulang + section hari ini. Tombol <i>Inspeksi Tiang</i> pada kartu laporan.</span></div><div class="panah">→</div>
+  <div class="kotak"><b>2. Pilih / pindai tiang</b><span class="kecil">Nomor tiang dicek ke db_Tiang. Tiang belum terverifikasi tetap boleh (ditandai penghubung).</span></div><div class="panah">→</div>
+  <div class="kotak"><b>3. Checklist per tiang</b><span class="kecil">Item dari db_Checklist_Tiang. Tiap item: Baik / Ada Temuan / Tidak Diperiksa, 1 foto bila Ada Temuan.</span></div><div class="panah">→</div>
+  <div class="kotak"><b>4. Simpan</b><span class="kecil">Server tulis insjar_tiang + baris insjar_tiang_item. Item Ada Temuan → otomatis 1 baris db_temuan_inspeksi (foto item ikut).</span></div><div class="panah">→</div>
+  <div class="kotak"><b>5. Selesaikan Pekerjaan</b><span class="kecil">Tombol di kartu laporan menandai selesai (tidak mengambil koordinat). Server menghitung jumlah tiang + panjang rute antar tiang berurutan + koordinat akhir.</span></div>
+</div>
+
+<h2>3. Pertanyaan Ketua: 1 titik, kategori sama, temuan lebih dari satu</h2>
+<div class="kartu">
+  <p style="margin-top:0">Contoh: pada satu tiang ada <b>dua isolator fasa R</b> yang retak, atau <b>dua titik ROW</b> bermasalah di gawang yang sama. Karena aturan Ketua <b>1 item = 1 temuan</b> (supaya foto di db_Temuan tepat), maka:</p>
+  <ul>
+    <li>Di layar checklist, item yang sama boleh <b>ditambah ulang</b> — tombol <b>“+ Temuan lagi pada item ini”</b>.</li>
+    <li>Tiap penambahan jadi baris sendiri di <code>insjar_tiang_item</code> (kode <code>…-ITM.03</code>, <code>…-ITM.04</code>), masing-masing <b>1 foto</b> dan 1 keterangan sendiri.</li>
+    <li>Masing-masing menghasilkan <b>1 baris temuan</b> di <code>db_temuan_inspeksi</code> dengan foto yang sama-sama tepat.</li>
+    <li>Di rekap, item yang berulang tampil sebagai “Isolator Fasa R — 2 temuan (ITM.03, ITM.04)”.</li>
+  </ul>
+  <table><thead><tr><th>Kode item</th><th>Item</th><th>Status</th><th>Keterangan</th><th>Foto</th><th>Temuan</th></tr></thead><tbody>
+  <tr><td>ITM.02</td><td>Isolator Fasa S (Fasa Tengah)</td><td><span class="chip">Baik</span></td><td>—</td><td class="kecil">—</td><td class="kecil">—</td></tr>
+  <tr><td>ITM.03</td><td>Isolator Fasa R (Fasa Jalan)</td><td><span class="chip merah">Ada Temuan</span></td><td>Retak, 1 sirip pecah</td><td class="kecil">foto-03.jpg</td><td class="kecil">TJR.004</td></tr>
+  <tr><td>ITM.04</td><td>Isolator Fasa R (Fasa Jalan) <span class="chip emas">ulang</span></td><td><span class="chip merah">Ada Temuan</span></td><td>Retak pada isolator kedua</td><td class="kecil">foto-04.jpg</td><td class="kecil">TJR.005</td></tr>
+  </tbody></table>
+  <p class="kecil" style="margin-bottom:0">Item yang tidak diperiksa tetap tersimpan sebagai arsip (status <b>Tidak Diperiksa</b>), tidak hilang dan tidak membuat temuan.</p>
+</div>
+
+<h2>4. Yang belum diputuskan</h2>
+<div class="kartu kecil">
+  <p style="margin:0">(a) Nama master checklist: <code>db_Checklist_Tiang</code> di SiSi_Master — setuju? &nbsp; (b) Foto per item cukup 1 (sudah dijawab). &nbsp; (c) Item “Tidak Diperiksa” wajib alasan atau tidak? &nbsp; (d) Apakah checklist juga dipakai untuk Gardu kelak, atau khusus jaringan?</p>
+</div>
+</div></body></html>

@@ -64,3 +64,26 @@ Alasan tab terpisah: jumlah item bisa 20-40 per tiang, tidak muat enak sebagai k
 3. Foto per item: 1 foto atau 2 (dekat + jauh)?
 4. Status item: cukup `OK` / `ADA_TEMUAN` / `TIDAK_DIPERIKSA`? Item yang tidak diperiksa boleh disimpan?
 5. Satu item berfoto = satu temuan, atau beberapa item bisa digabung menjadi satu temuan per kelompok?
+
+## Jawaban & mockup (1 Des, malam lanjut)
+
+Tujuan tiap sheet (supaya tidak tertukar):
+- `db_Tiang` = data aset (tidak mencatat kegiatan).
+- `insjar_tiang` = arsip kegiatan per tiang: tanggal, tim, penyulang/section/segmen, koordinat saat diperiksa, hasil, penanda penghubung. Inilah sumber angka realisasi (jumlah tiang, panjang, koordinat akhir).
+- `insjar_tiang_item` = arsip per item periksa (Baik / Ada Temuan / Tidak Diperiksa) + 1 foto temuan + tautan temuan.
+- `db_temuan_inspeksi` = temuan resmi, diisi otomatis dari item Ada Temuan (1 item = 1 temuan supaya foto cocok).
+- `insjar_realisasi` = ringkasan per penyulang+section (jumlah tiang, panjang_km, tiang awal/akhir, metode).
+- `db_Checklist_Tiang` = master daftar item (Isolator Fasa R/S/T, Andongan, ROW, Traves, Top Ties, Konduktor...), tiap item menunjuk jenis_temuan_id.
+
+Keputusan yang sudah dijawab:
+- Foto per item **1** (foto temuan).
+- Status item: **Baik / Ada Temuan / Tidak Diperiksa**.
+- Item Tidak Diperiksa **tetap dicatat sebagai arsip**.
+- **1 item = 1 temuan**.
+- Lebih dari 1 temuan pada kategori sama di satu titik: item yang sama boleh ditambah ulang ("+ Temuan lagi pada item ini") — tiap penambahan jadi baris sendiri (ITM.03, ITM.04) dengan 1 foto + 1 keterangan, dan masing-masing menjadi 1 temuan.
+- `insjar_tiang` bertambah `segmen`, `segmen_id`; `section_id` dan `segmen_id` diletakkan paling belakang.
+
+Mockup:
+- `docs/superpowers/specs/mockup/inspeksi-tiang-flow.html` — penjelasan sheet + alur + kasus multi-temuan.
+- `docs/superpowers/specs/mockup/inspeksi-tiang-hp.html` — 4 layar HP (kartu laporan, daftar tiang, checklist, ringkasan/tutup).
+- `docs/superpowers/specs/mockup/inspeksi-tiang-web.html` — rekap web + rincian checklist satu tiang.
