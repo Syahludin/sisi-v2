@@ -975,8 +975,8 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
   // v0.63.0: mulaiShiftYandal = login tahap 2 (tiket sekali pakai dari login, bukan token)
   assert.deepStrictEqual(publik.sort(), ['getUpdateAppPublik', 'login', 'mulaiShiftYandal', 'ping'], 'hanya ping, login (2 tahap), dan update APK (v1.0.61) tanpa sesi');
   const tanpaMenu = Object.keys(ep).filter((k) => !ep[k].publik && !ep[k].menu).sort();
-  assert.deepStrictEqual(tanpaMenu, ['cekSesi', 'daftarNotif', 'gantiPassword', 'getArsipYandal', 'getFotoP0WoYandal', 'getKalenderTim', 'getMaster', 'getNotifikasi',
-    'getP0WoYandal', 'getRankYandal', 'getStatusP0Cc', 'getTiketApi', 'getUpdateApp', 'logout', 'requestP0Cc', 'simpanGarduYandal', 'simpanP0Yandal', 'simpanSwitchingYandal',
+  assert.deepStrictEqual(tanpaMenu, ['bersihkanCacheBaca', 'cekSesi', 'daftarNotif', 'gantiPassword', 'getArsipYandal', 'getFotoP0WoYandal', 'getKalenderTim', 'getMaster', 'getNotifikasi',
+    'getP0WoYandal', 'getRankYandal', 'getStatusP0Cc', 'getTiketApi', 'getUpdateApp', 'laporDiagnosis', 'logout', 'requestP0Cc', 'simpanGarduYandal', 'simpanP0Yandal', 'simpanSwitchingYandal',
     'tandaiNotifikasi', 'uploadFotoGarduYandal', 'uploadFotoP0Yandal', 'uploadFotoSwitchingYandal'],
     'endpoint tanpa menu hanya yang milik sesi sendiri');
   // v0.67.0: gantiPassword hanya akun sesi sendiri (sesi.userId), password lama wajib, tim YANDAL ditolak paling awal
@@ -1015,6 +1015,7 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
     simpanLaporanUp3: /peranLaporanUp3_\(sesi, true\)/, simpanLaporanUiw: /peranLaporanUp3_\(sesi, true\)/,
     getGaspolUp3: /peranLaporanUp3_\(sesi, false\)/, kirimGaspolUp3: /peranLaporanUp3_\(sesi, true\)/,
     getLaporanGangguan: /peranLaporanUp3_\(sesi, false\)/, getWorkplanUp3: /peranLaporanUp3_\(sesi, false\)/,
+  getRincianKegiatan: /peranLaporanUp3_\(sesi, false\)/, getRincianKegiatanCp: /peranLaporanUp3_\(sesi, false\)/, getFotoKegiatan: /peranLaporanUp3_\(sesi, false\)/, getFotoKegiatanCp: /peranLaporanUp3_\(sesi, false\)/,
     getPetugasYandal: /peranPetugasYandal_\(sesi, false\)/, simpanPetugasYandal: /peranPetugasYandal_\(sesi, true\)/,
     // v0.99.0: Laporan per Tim Yandal = data bersama ULP, khusus admin (bukan PETUGAS) paling awal
     getLaporanTimYandal: /^function getLaporanTimYandal_\(sesi, data\) \{\s*wajibAdminLaporanYandal_\(sesi\)/,
@@ -1049,9 +1050,10 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
   for (const k of Object.keys(ep).filter((k) => /InsDu/.test(ep[k].fn.name))) assert.strictEqual(ep[k].menu, 'OPS_INSDU_INPUT', k);
   // v1.0.10: WO tindak lanjut. Admin = bukan PETUGAS paling awal; tim = PETUGAS ROW / HARTEK / YANDAL (YANDAL HP + shift) paling awal
   const epWo = Object.keys(ep).filter((k) => /(Wo|WoAdmin|WoTim|WoPindah)_$/.test(ep[k].fn.name));
-  assert.deepStrictEqual(epWo.sort(), ['getFotoWoAdmin', 'getFotoWoPindah', 'getFotoWoTim', 'getWoAdmin', 'getWoPindah', 'getWoTim', 'hapusPekerjaanWo', 'mulaiWo', 'pindahWo', 'selesaiWo', 'simpanPekerjaanWo', 'tarikWo', 'teruskanWo', 'ubahPekerjaanWo', 'uploadFotoWo']);
+  assert.deepStrictEqual(epWo.sort(), ['getFotoWoAdmin', 'getFotoWoPindah', 'getFotoWoTim', 'getWoAdmin', 'getWoPindah', 'getWoTim', 'hapusPekerjaanWo', 'hapusPekerjaanWoAdmin', 'hapusWo', 'mulaiWo', 'pindahWo', 'selesaiWo', 'simpanPekerjaanWo', 'tarikWo', 'teruskanWo', 'ubahPekerjaanWo', 'uploadFotoWo']);
   // v1.0.18: pindah / tarik WO terkirim = menu Pindah Tim TO; Penerusan WO hanya daftar + teruskan
   const menuAdminWo = { getWoAdmin: 'OPS_PENERUSAN_WO', getFotoWoAdmin: 'OPS_PENERUSAN_WO', teruskanWo: 'OPS_PENERUSAN_WO',
+                        hapusPekerjaanWoAdmin: 'OPS_PENERUSAN_WO', hapusWo: 'OPS_PENERUSAN_WO',
                         tarikWo: 'OPS_PINDAH_TIM_TO', getWoPindah: 'OPS_PINDAH_TIM_TO', getFotoWoPindah: 'OPS_PINDAH_TIM_TO', pindahWo: 'OPS_PINDAH_TIM_TO' };
   for (const k of Object.keys(menuAdminWo)) {
     cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data(, tanpaBatas)?\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
@@ -1061,7 +1063,7 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
     cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data, platform\\) \\{\\s*wajibPetugasWo_\\(sesi, platform\\)');
     assert.strictEqual(ep[k].menu, 'OPS_WO_TIM', k);
   }
-  assert.deepStrictEqual(epWo.filter((k) => ep[k].tulis).sort(), ['hapusPekerjaanWo', 'mulaiWo', 'pindahWo', 'selesaiWo', 'simpanPekerjaanWo', 'tarikWo', 'teruskanWo', 'ubahPekerjaanWo', 'uploadFotoWo'], 'tulis WO butuh UBAH');
+  assert.deepStrictEqual(epWo.filter((k) => ep[k].tulis).sort(), ['hapusPekerjaanWo', 'hapusPekerjaanWoAdmin', 'hapusWo', 'mulaiWo', 'pindahWo', 'selesaiWo', 'simpanPekerjaanWo', 'tarikWo', 'teruskanWo', 'ubahPekerjaanWo', 'uploadFotoWo'], 'tulis WO butuh UBAH');
   // v1.0.16: verifikasi WO ganda = admin paling awal, menu OPS_WO_GANDA, putuskan butuh UBAH
   const epGanda = Object.keys(ep).filter((k) => /WoGanda_$/.test(ep[k].fn.name)).sort();
   assert.deepStrictEqual(epGanda, ['getFotoWoGanda', 'getWoGanda', 'putuskanWoGanda']);
@@ -1071,10 +1073,17 @@ test('audit guard: semua endpoint lewat guard_, menu & tulis sesuai, kepemilikan
   }
   assert.deepStrictEqual(epGanda.filter((k) => ep[k].tulis), ['putuskanWoGanda']);
   // v1.0.50: peta Temuan Inspeksi = admin paling awal, menu OPS_PETA_TEMUAN, baca saja
-  for (const k of ['getPetaTemuan', 'getFotoPetaTemuan', 'getRekapJenisTemuan']) {
+  for (const k of ['getPetaTemuan', 'getFotoPetaTemuan', 'getRekapJenisTemuan', 'getRincianTemuan']) {
     cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data(, tanpaBatas)?\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
     assert.deepStrictEqual([ep[k].menu, !!ep[k].tulis], ['OPS_PETA_TEMUAN', false], k);
   }
+  // 26 Nov 2026: popup Rekap Temuan di Checkpoint (menu OPS_CHECKPOINT) memanggil fungsi rincian yang sama lewat pintu menunya sendiri
+  assert.deepStrictEqual([ep.getRincianTemuanCp.menu, ep.getRincianTemuanCp.fn === ep.getRincianTemuan.fn, !!ep.getRincianTemuanCp.tulis, !!ep.getRincianTemuanCp.cache], ['OPS_CHECKPOINT', true, false, false]);
+  for (const k of ['getHasilC4a', 'getRincianTemuanC4a']) {
+    cekMilik[k] = new RegExp('^function ' + ep[k].fn.name + '\\(sesi, data\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
+    assert.strictEqual(ep[k].menu, 'OPS_C4A', k);
+  }
+  cekMilik.getRincianTemuanCp = new RegExp('^function ' + ep.getRincianTemuanCp.fn.name + '\\(sesi, data\\) \\{\\s*wajibAdminWo_\\(sesi\\)');
   const tulisInsJar = Object.keys(ep).filter((k) => /InsJar|TemuanInspeksi|C4A/.test(ep[k].fn.name) && ep[k].tulis).sort();
   assert.deepStrictEqual(tulisInsJar, ['buatHeaderInsJar', 'buatLaporanC4A', 'segelSinkronInsJar', 'simpanRealisasiInsJar', 'simpanTemuanInsJar', 'simpanTemuanInspeksi', 'tutupLaporanC4A', 'ubahHeaderInsJar', 'ubahRealisasiInsJar', 'ubahTemuanInsJar', 'ubahTemuanInspeksi', 'uploadFotoInsJar', 'uploadFotoTemuanInspeksi'], 'endpoint tulis InsJar butuh UBAH');
   for (const k of Object.keys(ep).filter((k) => /InsJar/.test(ep[k].fn.name))) assert.strictEqual(ep[k].menu, 'OPS_INSJAR_INPUT', k);
@@ -1532,6 +1541,9 @@ test('v1.0.34 web admin: doPost platform WEB, login + guard khusus Admin / Admin
 
 test('audit: login dibatasi lewat cache SEBELUM lock & baca sheet (per username + global)', () => {
   const { gl, log, sheets } = konteksLogin();
+  // review 22 Nov 2026: rem global + rem audit berkunci per menit; tes ±1 dtk (PBKDF2) dulu kadang melewati pergantian menit = flaky
+  const tengahMenit = Math.floor(Date.now() / 60000) * 60000 + 30000;
+  require('node:vm').runInContext('Date.now = function () { return ' + tengahMenit + '; };', gl);
   let lock = 0;
   gl.LockService = { getScriptLock: () => ({ tryLock: () => { lock++; return true; }, releaseLock: () => {} }) };
   const salah = (u) => kodeError(() => gl.login_(null, { username: u, password: 'salah-salah-salah' }, 'MOBILE'));
@@ -2522,7 +2534,7 @@ test('v0.62.4: versi app di Pengaturan = pubspec; tidak ada string >= 40 karakte
       const p = path.join(d, f);
       if (fs.statSync(p).isDirectory()) jalan(p);
       else if (/\.(js|dart|json)$/.test(f)) fs.readFileSync(p, 'utf8').split('\n').forEach((l, i) => {
-        if (/[0-9A-Za-z_-]{40,}/.test(l)) panjang.push(p.slice(akar.length) + ':' + (i + 1));
+        if (/[0-9A-Za-z_-]{40,}/.test(l.replace(/SliverGridDelegateWith\w+/g, ''))) panjang.push(p.slice(akar.length) + ':' + (i + 1));
       });
     }
   };
@@ -3902,9 +3914,10 @@ test('v0.66.2: matriks guard: tiap endpoint bersesi hanya lolos untuk akun + pla
   const semua = ['yandal/MOBILE', 'row/MOBILE', 'admin/MOBILE', 'admin/WEB'];
   assert.deepStrictEqual(JSON.parse(JSON.stringify(matriks)), {
     cekSesi: semua, getMaster: semua,
+    bersihkanCacheBaca: ['admin/WEB'],   // 1 Des 2026: halaman Pengaturan, web saja
     // menu ROW_LAPORAN / OPS_LAP_* tidak ada di db_Menu uji = semua ditolak (fail closed)
     getArsipHariRow: [], getArsipRow: [], getFotoArsipRow: [], getLaporanRow: [], getLaporanUiw: [], getLaporanUp3: [], getRingkasanLaporan: [],
-    simpanLaporanUiw: [], simpanLaporanUp3: [], getGaspolUp3: [], kirimGaspolUp3: [], getLaporanGangguan: [], getWorkplanUp3: [],
+    simpanLaporanUiw: [], simpanLaporanUp3: [], getGaspolUp3: [], kirimGaspolUp3: [], getLaporanGangguan: [], getWorkplanUp3: [], getRincianKegiatan: [], getRincianKegiatanCp: [], getFotoKegiatan: [], getFotoKegiatanCp: [],
     // v0.70.0: OPS_BA_GARDU tidak ada di db_Menu uji = semua ditolak (peran admin dicek di test BA sendiri)
     getNomorGarduBaru: [], getOwnerIdGardu: [], simpanBaGardu: [], uploadFotoBaGardu: [],
     getDaftarBaGardu: [], buatPdfBaGardu: [], getBaGardu: [], getFotoBaGardu: [], getPdfBaGardu: [], ubahBaGardu: [],
@@ -3920,10 +3933,10 @@ test('v0.66.2: matriks guard: tiap endpoint bersesi hanya lolos untuk akun + pla
     // v1.0.8: OPS_INSDU_INPUT tidak ada di db_Menu uji = semua ditolak (fail closed)
     getMasterInsDu: [], getInsDuHarian: [], buatHeaderInsDu: [], ubahHeaderInsDu: [], simpanRealisasiInsDu: [], ubahRealisasiInsDu: [], simpanPengukuranInsDu: [], hapusRealisasiInsDu: [], simpanTemuanInsDu: [], ubahTemuanInsDu: [], uploadFotoInsDu: [],
     // v1.0.10: OPS_PENERUSAN_WO / OPS_WO_TIM tidak ada di db_Menu uji = semua ditolak (fail closed)
-    getWoAdmin: [], getFotoWoAdmin: [], teruskanWo: [], tarikWo: [], getWoPindah: [], getFotoWoPindah: [], pindahWo: [], getWoTim: [], getFotoWoTim: [], mulaiWo: [], simpanPekerjaanWo: [], ubahPekerjaanWo: [], hapusPekerjaanWo: [], uploadFotoWo: [], selesaiWo: [],
+    getWoAdmin: [], getFotoWoAdmin: [], teruskanWo: [], tarikWo: [], getWoPindah: [], getFotoWoPindah: [], pindahWo: [], getWoTim: [], getFotoWoTim: [], mulaiWo: [], simpanPekerjaanWo: [], ubahPekerjaanWo: [], hapusPekerjaanWo: [], hapusPekerjaanWoAdmin: [], hapusWo: [], uploadFotoWo: [], selesaiWo: [],
     getWoGanda: [], getFotoWoGanda: [], putuskanWoGanda: [],
     getPetaTemuan: [], getFotoPetaTemuan: [],   // v1.0.50: OPS_PETA_TEMUAN tidak ada di db_Menu uji
-    getRekapJenisTemuan: [], getCheckpoint: [], getCoverGardu: [],   // v1.0.51: OPS_PETA_TEMUAN / OPS_CHECKPOINT / OPS_REKAP_GANGGUAN tidak ada di db_Menu uji
+    getRekapJenisTemuan: [], getRincianTemuan: [], getRincianTemuanCp: [], getHasilC4a: [], getRincianTemuanC4a: [], getCheckpoint: [], getCoverGardu: [],   // v1.0.51: OPS_PETA_TEMUAN / OPS_CHECKPOINT / OPS_REKAP_GANGGUAN tidak ada di db_Menu uji
     // v1.0.17: segel sinkron atomik, menu modul tim tidak ada di db_Menu uji = semua ditolak
     segelSinkronHartek: [], segelSinkronInsJar: [], segelSinkronInsDu: [],
     getArsipHartek: [], getArsipInsJar: [], getArsipInsDu: [],
@@ -3934,6 +3947,7 @@ test('v0.66.2: matriks guard: tiap endpoint bersesi hanya lolos untuk akun + pla
     getNotifikasi: ['yandal/MOBILE', 'row/MOBILE', 'admin/MOBILE', 'admin/WEB'],
     tandaiNotifikasi: ['yandal/MOBILE', 'row/MOBILE', 'admin/MOBILE', 'admin/WEB'],
     getUpdateApp: ['yandal/MOBILE', 'row/MOBILE', 'admin/MOBILE', 'admin/WEB'],
+    laporDiagnosis: ['yandal/MOBILE', 'row/MOBILE', 'admin/MOBILE', 'admin/WEB'],   // 25 Nov 2026
     getFotoTemuanInspeksi: [], getFotoTemuanInsJar: [], getFotoTemuanInsDu: [],
     getRiwayatGardu: [],
     updateUkurMasterGardu: [],
@@ -4025,6 +4039,73 @@ test('v0.67.0: ADMIN_siapkanSheetGardu membuat Rekap_BA + db_Gardu + db_Pejabat_
   sheets.g.db_Gardu.data[0][1] = 'Nomor Gardu';
   assert.strictEqual(kodeError(() => gg.cekStrukturGardu_('GARDU_SHEET_ID', 'db_Gardu')), 'STRUKTUR_BERUBAH');
   assert.strictEqual(kodeError(() => gg.cekStrukturGardu_('GARDU_SHEET_ID', 'Master_Gardu')), 'SHEET_TIDAK_ADA', 'bukan sheet v2');
+});
+
+test('ADMIN_siapkanSheetGardu: susun ulang = cadangan bak_ dibuat dulu + dropdown lama dibersihkan; cadangan gagal = tab tidak ditulis; sudah sesuai = tanpa cadangan', () => {
+  const gg = buatKonteks({ ...PROPS, PBKDF2_ITERASI: '1000', GARDU_SHEET_ID: 'g' });
+  const log = [], bersih = [];
+  const dasar = sheetPalsu(log);
+  const urut = [];
+  const buat = (nama, data) => {
+    const sh = dasar(nama, data), gr = sh.getRange;
+    sh.getName = () => nama;
+    sh.getMaxRows = () => 100;
+    sh.getRange = (...a) => Object.assign(gr(...a), { clearDataValidations: () => bersih.push(nama), setDataValidation: () => {}, setNumberFormat: () => {} });
+    return sh;
+  };
+  const sheets = { m: {}, g: {} };
+  const ss = (id) => ({ getSheetByName: (n) => sheets[id][n] || null, insertSheet: (n) => { sheets[id][n] = buat(n, [[]]); return sheets[id][n]; } });
+  gg.SpreadsheetApp = { openById: ss };
+  gg.pastikanPemilik_ = () => {};
+  gg.Utilities.formatDate = () => '20261123_101500';
+  gg.ADMIN_siapkanSheetGardu();
+  assert.strictEqual(Object.keys(sheets.g).filter((n) => n.startsWith('bak_')).length, 0, 'tab baru dibuat = tanpa cadangan');
+  // Rekap_BA lama: kolom terakhir hilang (susun ulang), dengan copyTo
+  const rekap = sheets.g.Rekap_BA;
+  rekap.data[0].pop();
+  rekap.data.push(rekap.data[0].map((_, i) => 'v' + i));
+  rekap.getParent = () => ss('g');
+  let gagal = true;
+  rekap.copyTo = () => { if (gagal) throw new Error('kuota'); const s = buat('Copy of Rekap_BA', rekap.data.map((r) => r.slice())); s.setName = (n) => { sheets.g[n] = s; urut.push(n); }; return s; };
+  const sebelum = JSON.stringify(rekap.data);
+  bersih.length = 0;
+  const r1 = gg.ADMIN_siapkanSheetGardu();
+  assert.strictEqual(r1.Rekap_BA.status, 'BATAL');
+  assert.strictEqual(JSON.stringify(rekap.data), sebelum, 'cadangan gagal = tab tidak ditulis');
+  gagal = false;
+  const r2 = JSON.parse(JSON.stringify(gg.ADMIN_siapkanSheetGardu()));
+  assert.strictEqual(r2.Rekap_BA.status, 'SUSUN_ULANG');
+  assert.strictEqual(urut.length, 1);
+  assert.ok(/^bak_Rekap_BA_\d{8}_\d{6}$/.test(urut[0]));
+  assert.strictEqual(JSON.stringify(sheets.g[urut[0]].data), sebelum, 'cadangan = isi sebelum diubah');
+  assert.ok(bersih.includes('Rekap_BA'), 'dropdown lama dibersihkan sebelum dipasang ulang');
+  const n = urut.length;
+  gg.ADMIN_siapkanSheetGardu();
+  assert.strictEqual(urut.length, n, 'sudah sesuai = tanpa cadangan baru');
+});
+
+test('susun ulang tab: teks berawalan 0 (OwnerId) ikut ditulis sebagai teks, bukan angka', () => {
+  const gg = buatKonteks({ ...PROPS, GARDU_SHEET_ID: 'g' });
+  const tulis = [];
+  const sh = { getDataRange: () => ({ getValues: () => [['section_id', 'OwnerId'], ['s1', '07161300101']] }), getLastColumn: () => 2,
+    getRange: () => ({ setValues: (v) => tulis.push(v) }) };
+  const r = gg.susunUlangMenurutNama_(sh, ['section_id', 'penyulang', 'OwnerId']);
+  assert.strictEqual(r.status, 'OK');
+  assert.strictEqual(tulis[0][1][2], "'07161300101");
+  assert.strictEqual(tulis[0][1][0], 's1');
+});
+
+test('susun ulang tab: baris kosong di tengah dipertahankan (posisi tetap, tidak ada baris lama tertinggal ganda di bawah)', () => {
+  const gg = buatKonteks({ ...PROPS, GARDU_SHEET_ID: 'g' });
+  const isi = [['a', 'b'], ['1', 'x'], ['', ''], ['3', 'z']];
+  const tulis = [];
+  const sh = { getDataRange: () => ({ getValues: () => isi.map((r) => r.slice()) }), getLastColumn: () => 2,
+    getRange: (r) => ({ setValues: (v) => tulis.push({ r, v }) }) };
+  const hasil = gg.susunUlangMenurutNama_(sh, ['a', 'c', 'b']);
+  assert.strictEqual(hasil.baris, 2, 'yang dihitung hanya baris berisi');
+  assert.strictEqual(tulis[0].v.length, isi.length, 'jumlah baris ditulis = jumlah baris lama');
+  assert.deepStrictEqual(tulis[0].v[2], ['', '', ''], 'baris kosong tetap di posisinya');
+  assert.deepStrictEqual(tulis[0].v[3], ['3', '', 'z']);
 });
 
 test('v0.67.0: gantiPassword: password lama wajib benar, baru >= 10 & beda, sesi lain dicabut, sesi ini tetap, akun YANDAL ditolak', () => {
@@ -5681,7 +5762,7 @@ test('v0.81.0: ping membawa info versi (server, minimum, link, catatan), semua j
   const gv = buatKonteks(PROPS);
   const props = gv.PropertiesService.getScriptProperties();
   const v0 = JSON.parse(JSON.stringify(gv.proses_({ action: 'ping' }, 'MOBILE')));
-  assert.deepStrictEqual([v0.ok, v0.versi, v0.data.versi], [true, gv.VERSI_BACKEND_, { server: gv.VERSI_BACKEND_, minimum: gv.VERSI_BACKEND_, linkUnduh: '', catatan: '', notifikasi: true, tiangApi: '' }]);
+  assert.deepStrictEqual([v0.ok, v0.versi, v0.data.versi], [true, gv.VERSI_BACKEND_, { server: gv.VERSI_BACKEND_, minimum: gv.VERSI_BACKEND_, linkUnduh: '', catatan: '', notifikasi: true, tiangApi: '', inspeksiApi: '', petaTileUrl: '' }]);
   props.setProperty('VERSI_APP_MINIMUM', '0.75.0');
   props.setProperty('LINK_UPDATE_APP', 'https://drive.google.com/drive/folders/abc');
   props.setProperty('CATATAN_UPDATE_APP', 'Notifikasi update\nversi');
@@ -5697,6 +5778,20 @@ test('v0.81.0: ping membawa info versi (server, minimum, link, catatan), semua j
   props.setProperty('NOTIFIKASI_UPDATE_APP', 'YA');
   assert.strictEqual(gv.infoVersi_().notifikasi, true);
   assert.deepStrictEqual(['0.80.0', '0.81.0', '0.81.1', '1.0.0', '0.100.0', 'x'].map((v) => gv.bandingVersi_(v, '0.81.0')), [-1, 0, 1, 1, 1, null]);
+});
+
+test('ping: versi.petaTileUrl dari PETA_TILE_URL (https + {z}{x}{y}, maks 200); kosong / salah = \'\' (HP pakai OSM)', () => {
+  const gv = buatKonteks(PROPS);
+  const props = gv.PropertiesService.getScriptProperties();
+  assert.strictEqual(gv.infoVersi_().petaTileUrl, '');
+  props.setProperty('PETA_TILE_URL', 'https://t.contoh.id/{z}/{x}/{y}.png');
+  assert.strictEqual(gv.infoVersi_().petaTileUrl, 'https://t.contoh.id/{z}/{x}/{y}.png');
+  props.setProperty('PETA_TILE_URL', 'http://t.contoh.id/{z}/{x}/{y}.png');
+  assert.strictEqual(gv.infoVersi_().petaTileUrl, '', 'http ditolak');
+  props.setProperty('PETA_TILE_URL', 'https://t.contoh.id/tile.png');
+  assert.strictEqual(gv.infoVersi_().petaTileUrl, '', 'tanpa {z}{x}{y} ditolak');
+  props.setProperty('PETA_TILE_URL', 'https://t.contoh.id/{z}/{x}/{y}.png?' + 'a'.repeat(200));
+  assert.strictEqual(gv.infoVersi_().petaTileUrl, '', 'lebih dari 200 karakter ditolak');
 });
 
 test('v1.0.56: Pindah Tim Petugas hanya untuk app >= 1.0.56 (UPDATE_APLIKASI_DULU), fitur lain app lama tetap jalan', () => {
@@ -5744,12 +5839,13 @@ test('v0.76.1: audit guard: semua endpoint bersesi punya rem per menit, peran di
     simpanLaporanUp3: 'peranLaporanUp3_(sesi, true)', simpanLaporanUiw: 'peranLaporanUp3_(sesi, true)',
     getGaspolUp3: 'peranLaporanUp3_(sesi, false)', kirimGaspolUp3: 'peranLaporanUp3_(sesi, true)',
     getLaporanGangguan: 'peranLaporanUp3_(sesi, false)', getWorkplanUp3: 'peranLaporanUp3_(sesi, false)',
+    getRincianKegiatan: 'peranLaporanUp3_(sesi, false)', getRincianKegiatanCp: 'peranLaporanUp3_(sesi, false)', getFotoKegiatan: 'peranLaporanUp3_(sesi, false)', getFotoKegiatanCp: 'peranLaporanUp3_(sesi, false)',
     getPetugasYandal: 'peranPetugasYandal_(sesi, false)', simpanPetugasYandal: 'peranPetugasYandal_(sesi, true)',
     getAbsensi: 'wajibPengabsen_(sesi)', simpanAbsensi: 'wajibPengabsen_(sesi)',   // v1.0.51
     getIzinMaterial: 'wajibAdminGudang_(sesi)', simpanIzinMaterial: 'wajibAdminGudang_(sesi)', getGudangStok: 'wajibAdminGudang_(sesi)', tambahStokGudang: 'wajibAdminGudang_(sesi)', kirimStokTim: 'wajibAdminGudang_(sesi)', tarikStokTim: 'wajibAdminGudang_(sesi)', koreksiStok: 'wajibAdminGudang_(sesi)', getSelisihGudang: 'wajibAdminGudang_(sesi)', selesaikanSelisih: 'wajibAdminGudang_(sesi)', getPemakaianGudang: 'wajibAdminGudang_(sesi)', koreksiPemakaian: 'wajibAdminGudang_(sesi)', batalkanPemakaian: 'wajibAdminGudang_(sesi)', getFotoGudang: 'wajibAdminGudang_(sesi)',
     getStokYandal: 'wajibPetugasGudang_(sesi)', simpanPemeriksaanStok: 'wajibPetugasGudang_(sesi)', simpanPemakaianMcb: 'wajibPetugasGudang_(sesi)', simpanPemakaianSusulan: 'wajibPetugasGudang_(sesi)', getFotoGudangYandal: 'wajibPetugasGudang_(sesi)',   // v1.0.57
     getLaporanTimYandal: 'wajibAdminLaporanYandal_(sesi)',
-    gantiPassword: 'if (petugasYandal_(sesi))', daftarNotif: "if (platform !== 'MOBILE')", getPemakaian: "if (!sesi || (sesi.role !== 'ADMIN'", getArsipYandal: 'if (!petugasYandal_(sesi)', getRankYandal: 'if (!sesi || (sesi.role',
+    gantiPassword: 'if (petugasYandal_(sesi))', daftarNotif: "if (platform !== 'MOBILE')", bersihkanCacheBaca: "if (platform !== 'WEB')", getPemakaian: "if (!sesi || (sesi.role !== 'ADMIN'", getArsipYandal: 'if (!petugasYandal_(sesi)', getRankYandal: 'if (!sesi || (sesi.role',
     getP0WoYandal: 'wajibPetugasYandalHp_(sesi, platform)', getFotoP0WoYandal: 'wajibPetugasYandalHp_(sesi, platform)',   // v1.0.31
     requestP0Cc: 'wajibPetugasYandalHp_(sesi, platform)', getStatusP0Cc: 'wajibPetugasYandalHp_(sesi, platform)',   // v1.0.50
   };
@@ -5760,13 +5856,14 @@ test('v0.76.1: audit guard: semua endpoint bersesi punya rem per menit, peran di
     if (/Hartek/.test(nama)) awal[k] = 'wajibPetugasHartek_(sesi)';   // v0.87.0
     if (/InsJar/.test(nama)) awal[k] = 'wajibPetugasInsJar_(sesi)';   // v1.0.0
     if (/InsDu/.test(nama)) awal[k] = 'wajibPetugasInsDu_(sesi)';   // v1.0.8
-    if (['getWoAdmin_', 'getFotoWoAdmin_', 'teruskanWo_', 'tarikWo_', 'getWoGanda_', 'getFotoWoGanda_', 'putuskanWoGanda_', 'getWoPindah_', 'getFotoWoPindah_', 'pindahWo_', 'getPetaTemuan_', 'getFotoPetaTemuan_', 'getRekapJenisTemuan_'].includes(nama)) awal[k] = 'wajibAdminWo_(sesi)';   // v1.0.10, v1.0.15 foto, v1.0.16 ganda
+    if (['getWoAdmin_', 'getFotoWoAdmin_', 'teruskanWo_', 'hapusPekerjaanWoAdmin_', 'hapusWo_', 'tarikWo_', 'getWoGanda_', 'getFotoWoGanda_', 'putuskanWoGanda_', 'getWoPindah_', 'getFotoWoPindah_', 'pindahWo_', 'getPetaTemuan_', 'getFotoPetaTemuan_', 'getRincianTemuan_', 'getRekapJenisTemuan_', 'getHasilC4a_'].includes(nama)) awal[k] = 'wajibAdminWo_(sesi)';   // v1.0.10, v1.0.15 foto, v1.0.16 ganda
     else if (/(Wo|WoTim)_$/.test(nama)) awal[k] = 'wajibPetugasWo_(sesi, platform)';
     if (/TemuanInspeksi|C4A/.test(nama)) awal[k] = 'wajibAdminTemuan_(sesi)';   // v1.0.0, C4A 15 Nov 2026
     if (/JadwalPadam/.test(nama)) awal[k] = 'wajibAdminJadwalPadam_(sesi)';   // v1.0.17
     if (nama === 'getKalenderTim_') awal[k] = 'wajibSesiKalender_(sesi)';   // v1.0.17, v1.0.18 semua akun
     if (['getNotifikasi_', 'tandaiNotifikasi_'].includes(nama)) awal[k] = 'wajibSesiLonceng_(sesi)';   // v1.0.19
     if (nama === 'getUpdateApp_') awal[k] = 'wajibSesiUpdate_(sesi)';   // v1.0.19
+    if (nama === 'laporDiagnosis_') awal[k] = 'wajibSesiDiagnosis_(sesi)';   // 25 Nov 2026
     if (nama === 'getTiketApi_') awal[k] = 'wajibTiketApi_(sesi, platform)';   // v1.0.38
     if (['getRiwayatGardu_', 'updateUkurMasterGardu_', 'getHiGardu_', 'updateHiGardu_'].indexOf(nama) !== -1) awal[k] = 'wajibAdminRiwayatGardu_(sesi)';   // v1.0.17, v1.0.22, v1.0.35
     if (['getHistoriGangguan_', 'sinkronHistoriGangguan_', 'getCoverGardu_', 'getCheckpoint_'].includes(nama)) awal[k] = 'wajibAdminGgn_(sesi)';   // v1.0.37, v1.0.51
@@ -7490,13 +7587,14 @@ test('v0.97.0: rincian grounding hanya untuk pekerjaan grounding; Pasang = sesud
 test('v0.98.11: db_jenis_peralatan di SiSi_Master dan nama_peralatan otomatis hasil grounding (Jaringan = nama switching section, Gardu = nomor gardu)', () => {
   const x = konteksHartek();
   const Hp = x.h.HARTEK_MASTER_HEADER_.db_jenis_peralatan;
-  assert.deepStrictEqual([...Hp], ['nomor', 'jenis_peralatan', 'aktif', 'peralatan_id', 'revision', 'timestamp_update', 'diubah_oleh']);
+  assert.deepStrictEqual([...Hp], ['nomor', 'jenis_peralatan', 'aktif', 'dipakai', 'peralatan_id', 'revision', 'timestamp_update', 'diubah_oleh']);   // 1 Des 2026: + dipakai (HARTEK/INSJAR/KEDUANYA)
   x.sheets.m.db_jenis_peralatan = sheetPalsu([])('db_jenis_peralatan', [
     Hp.slice(),
-    [1, 'Trafo', true, 'alat-1', 1, '', ''],
-    [2, 'Arrester', true, 'alat-2', 1, '', ''],
-    [3, 'LBS', true, 'alat-3', 1, '', ''],
-    [4, 'Nonaktif', false, 'alat-4', 1, '', ''],
+    [1, 'Trafo', true, '', 'alat-1', 1, '', ''],
+    [2, 'Arrester', true, '', 'alat-2', 1, '', ''],
+    [3, 'LBS', true, '', 'alat-3', 1, '', ''],
+    [4, 'Nonaktif', false, '', 'alat-4', 1, '', ''],
+    [5, 'Khusus tiang', true, 'INSJAR', 'alat-5', 1, '', ''],   // 1 Des 2026: hanya untuk inspeksi jaringan
   ]);
   x.sheets.m.db_Jaringan.data.push(['s-lbs', 'PNY-A', 'LBS Rias - LBS Bikang', '', 10, true, 1, '', '']);
   const res = JSON.parse(JSON.stringify(x.h.getMaterialHartek_(x.sesi)));
@@ -8933,6 +9031,37 @@ function konteksWo() {
   return { ...x, h, dr, timH, timY, timMati, timIns, temuan, kt, admin, sesiH, j, ymd };
 }
 
+// Review Minggu 22 Nov 2026: getWoTim = 37% waktu server production (log_Ukur 18-22 Nov: 8.846 panggilan, rata 5,1 dtk), dipanggil
+// tiap sinkron HP walau tidak ada yang berubah. Jawaban dibagi per tim + tanggal lewat cache; revisi WO naik di setiap tulis tab WO.
+test('getWoTim: HP kedua satu tim dari cache (tanpa baca sheet penuh); tulis tab WO = revisi naik, jawaban segar', () => {
+  const x = konteksWo();
+  const id = x.temuan();
+  x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.sesi.timId, revision: 1 });
+  const a = x.j(x.h.getWoTim_(x.sesi, {}, 'MOBILE'));
+  x.log.length = 0;
+  const b = x.j(x.h.getWoTim_({ ...x.sesi, userId: U(), username: '16130.row01b', deviceId: 'dev2' }, {}, 'MOBILE'));
+  const penuh = x.log.filter((l) => l.startsWith('BACA_PENUH:'));
+  assert.ok(!penuh.some((l) => /db_temuan_inspeksi|db_temuan_tindak_lanjut|db_wo_ganda/.test(l)), 'tab WO tidak dibaca ulang: ' + penuh.join(','));
+  assert.deepStrictEqual(b, a, 'jawaban sama untuk anggota tim yang sama');
+  // tulis lewat endpoint WO (helper tabel) = revisi WO naik = jawaban berikutnya dibaca ulang
+  const revLama = x.h.PropertiesService.getScriptProperties().getProperty('WO_REV');
+  x.h.mulaiWo_(x.sesi, { temuanId: id, revision: a.wo[0].revision }, 'MOBILE');
+  assert.notStrictEqual(x.h.PropertiesService.getScriptProperties().getProperty('WO_REV'), revLama);
+  assert.strictEqual(x.h.getWoTim_(x.sesi, {}, 'MOBILE').wo[0].wo.status, 'DIKERJAKAN');
+  // tim lain tidak memakai jawaban tim ini
+  assert.strictEqual(x.h.getWoTim_(x.sesiH, {}, 'MOBILE').wo.length, 0);
+  // guard tetap jalan sebelum cache: sesi bukan petugas WO ditolak walau jawaban tim tersimpan
+  assert.strictEqual(kodeError(() => x.h.getWoTim_({ ...x.sesi, role: 'ADMIN' }, {}, 'MOBILE')), 'AKSES_DITOLAK');
+  assert.strictEqual(kodeError(() => x.h.getWoTim_(x.sesi, { apa: 1 }, 'MOBILE')), 'FIELD_TIDAK_DIKENAL');
+});
+
+test('getWoTim: laporanUtamaAda tetap segar sampai Laporan Utama ada (tidak ikut cache tim)', () => {
+  const x = konteksWo();
+  assert.strictEqual(x.h.getWoTim_(x.sesi, {}, 'MOBILE').laporanUtamaAda, false);
+  x.sync([x.op('header', 'buat', U(), x.kodeH, { tanggal: x.hariIni })]);
+  assert.strictEqual(x.h.getWoTim_(x.sesi, {}, 'MOBILE').laporanUtamaAda, true, 'header ROW dibuat (bukan tab WO) tetap terlihat');
+});
+
 test('v1.0.10 WO: admin teruskan / pindah / tarik selama TERKIRIM; mulai mengunci; tim lain & admin ditolak; temuan inspeksi terkunci', () => {
   const x = konteksWo();
   const id = x.temuan();
@@ -9007,22 +9136,51 @@ test('v1.0.15 WO: getFotoWoTim_ hanya foto WO tim sendiri (temuan + pekerjaan), 
   assert.strictEqual(kodeError(() => x.h.getFotoWoTim_(x.admin, { temuanId: id, slot: 'TIANG' }, 'MOBILE')), 'AKSES_DITOLAK');
 });
 
-test('v1.0.26 WO: ubah pekerjaan DRAFT hanya sesudah foto Sebelum dan sebelum foto Sesudah, revision dicek, foto tetap', () => {
+test('v1.0.26 + 30 Nov 2026 WO: ubah pekerjaan DRAFT boleh kapan saja sebelum Selesai (tanpa foto pun), revision dicek, foto tetap', () => {
   const x = konteksWo();
   const id = x.temuan();
   let rev = x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.sesi.timId, revision: 1 }).revision;
   rev = x.h.mulaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE').revision;
   const p = x.h.simpanPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, diameter: 30, sectionId: x.sekB }, 'MOBILE');
   const ubah = (isi) => x.h.ubahPekerjaanWo_(x.sesi, { koordinat: '-3.020000, 106.520000', temuanId: id, tlId: p.tlId, revision: 1, diameter: 0, ...isi }, 'MOBILE');
-  assert.strictEqual(kodeError(() => ubah({})), 'FOTO_SEBELUM_BELUM_ADA');
+  // pendekatan B: foto Sebelum belum ada pun pekerjaan boleh diperbaiki
+  const u0 = x.j(ubah({}));
+  assert.deepStrictEqual([u0.revision, u0.pekerjaan.pekerjaan], [2, 'Rabas / Pangkas']);
+  assert.strictEqual(kodeError(() => ubah({})), 'KONFLIK_REVISION', 'revision lama ditolak');
   x.h.uploadFotoWo_(x.sesi, fotoWo(p.tlId, 'SEBELUM'), 'MOBILE');
-  assert.strictEqual(kodeError(() => ubah({})), 'KONFLIK_REVISION', 'foto menaikkan revision');
-  const u = x.j(ubah({ revision: 2, catatan: 'ternyata rabas' }));
-  assert.deepStrictEqual([u.revision, u.pekerjaan.pekerjaan, u.pekerjaan.koordinat, u.pekerjaan.catatan, u.pekerjaan.foto.SEBELUM !== ''], [3, 'Rabas / Pangkas', '-3.020000, 106.520000', 'ternyata rabas', true]);
-  assert.strictEqual(kodeError(() => x.h.ubahPekerjaanWo_(x.sesiH, { koordinat: '-3.02, 106.52', temuanId: id, tlId: p.tlId, revision: 3, jenisId: 'jh1', jumlah: 1 }, 'MOBILE')), 'BUKAN_MILIK_TIM');
+  const u1 = x.j(ubah({ revision: 3, catatan: 'ternyata rabas' }));
+  assert.deepStrictEqual([u1.revision, u1.pekerjaan.pekerjaan, u1.pekerjaan.koordinat, u1.pekerjaan.catatan, u1.pekerjaan.foto.SEBELUM !== ''], [4, 'Rabas / Pangkas', '-3.020000, 106.520000', 'ternyata rabas', true]);
+  assert.strictEqual(kodeError(() => x.h.ubahPekerjaanWo_(x.sesiH, { koordinat: '-3.02, 106.52', temuanId: id, tlId: p.tlId, revision: 4, jenisId: 'jh1', jumlah: 1 }, 'MOBILE')), 'BUKAN_MILIK_TIM');
+  // 30 Nov 2026: foto Sesudah sudah ada = isian MASIH boleh diubah (dulu FOTO_SESUDAH_SUDAH_ADA); foto tidak diganti
   x.h.uploadFotoWo_(x.sesi, fotoWo(p.tlId, 'SESUDAH'), 'MOBILE');
-  assert.strictEqual(kodeError(() => ubah({ revision: 4 })), 'FOTO_SESUDAH_SUDAH_ADA');
+  const u2 = x.j(ubah({ revision: 5 }));
+  assert.deepStrictEqual([u2.revision, u2.pekerjaan.foto.SEBELUM !== '', u2.pekerjaan.foto.SESUDAH !== ''], [6, true, true]);
   assert.match(x.h.simpanPekerjaanWo_.toString(), /isiPekerjaanWo_\(sesi, d, t\)/);
+});
+
+test('30 Nov 2026 WO ROW: temuan tanpa section_id (migrasi/impor) dikenali dari NAMA section; Selesai jalan, section terkunci', () => {
+  const x = konteksWo();
+  const id = x.temuan({ section_id: '' });
+  let rev = x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.sesi.timId, revision: 1 }).revision;
+  rev = x.h.mulaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE').revision;
+  // HP mengirim tanpa sectionId: server mencari id dari nama 'Kampung Baru' di db_Jaringan penyulang TB-01
+  const p = x.j(x.h.simpanPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, diameter: 30 }, 'MOBILE'));
+  const TL = x.h.TEMUAN_HEADER_.db_temuan_tindak_lanjut;
+  const tlRow = x.sheets.t.db_temuan_tindak_lanjut.data.find((b) => b[TL.indexOf('tl_id')] === p.tlId);
+  assert.deepStrictEqual([tlRow[TL.indexOf('section_id')], tlRow[TL.indexOf('section')]], [x.sekB, 'Kampung Baru']);
+  // section temuan (hasil pencarian nama) tetap terkunci untuk pekerjaan ini
+  assert.strictEqual(kodeError(() => x.h.ubahPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, tlId: p.tlId, revision: 1, diameter: 30, sectionId: x.sekC }, 'MOBILE')), 'SECTION_TERKUNCI');
+  for (const sl of ['SEBELUM', 'PEKERJAAN', 'SESUDAH']) x.h.uploadFotoWo_(x.sesi, fotoWo(p.tlId, sl), 'MOBILE');
+  x.sync([x.op('header', 'buat', U(), x.kodeH, { tanggal: x.hariIni })]);
+  const s = x.j(x.h.selesaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE'));
+  assert.strictEqual(s.realisasi.length, 1);
+  assert.strictEqual(kolom(x, 'row_Eksekusi', 1, 'Section'), 'Kampung Baru', 'realisasi memakai section hasil pencarian nama');
+  // nama section yang tidak ada di master tetap wajib dipilih petugas
+  const id2 = x.temuan({ section_id: '', section: 'Section Karangan' });
+  x.h.teruskanWo_(x.admin, { temuanId: id2, timId: x.sesi.timId, revision: 1 });
+  const w2 = x.j(x.h.getWoTim_(x.sesi, {}, 'MOBILE')).wo.find((w) => w.temuanId === id2);
+  x.h.mulaiWo_(x.sesi, { temuanId: id2, revision: w2.revision }, 'MOBILE');
+  assert.strictEqual(kodeError(() => x.h.simpanPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id2, diameter: 30 }, 'MOBILE')), 'FIELD_WAJIB');
 });
 
 test('v1.0.10 WO ROW: diameter -> jenis, foto wajib 3, butuh Laporan Utama ROW, Selesai = row_Realisasi + row_Eksekusi (sumber TEMUAN) + row_Foto', () => {
@@ -9068,6 +9226,8 @@ test('v1.0.10 WO ROW: diameter -> jenis, foto wajib 3, butuh Laporan Utama ROW, 
   assert.strictEqual(x.h.selesaiWo_(x.sesi, { temuanId: id, revision: s.revision }, 'MOBILE').duplikat, true);
   assert.strictEqual(x.sheets.r.row_Eksekusi.data.length, 3);
   assert.strictEqual(kodeError(() => x.h.simpanPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, diameter: 0 }, 'MOBILE')), 'WO_SUDAH_SELESAI');
+  // 30 Nov 2026: sesudah WO Selesai pekerjaan tetap terkunci untuk ubah
+  assert.strictEqual(kodeError(() => x.h.ubahPekerjaanWo_(x.sesi, { koordinat: '-3.020000, 106.520000', temuanId: id, tlId: p1.tlId, revision: 1, diameter: 0 }, 'MOBILE')), 'WO_SUDAH_SELESAI');
   assert.strictEqual(kodeError(() => x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.timH, revision: s.revision })), 'WO_SUDAH_SELESAI');
   assert.strictEqual(x.j(x.h.getWoAdmin_(x.admin, { status: 'SELESAI' })).temuan[0].pekerjaanWo.length, 2);
   // WO kedua di penyulang yang sama memakai row_Realisasi yang sama
@@ -9785,8 +9945,8 @@ test('v1.0.34 migrasi inspeksi v1: induk yang tidak ada di v1 dibuat otomatis (L
   const S = {
     header: [baris(17, { [H.kodeHeader]: 'IJR-16130261003001', [H.subTim]: 'Tim Asing' })],
     realisasi: [
-      // A: penyulang utama tanpa Laporan Utama (kode header kosong = dipotong dari kode); tim dari temuannya
-      baris(13, { [R.kodePekerjaanPeny]: 'IJR-16130261004001-PNY.001', [R.tanggal]: '2026-10-04', [R.hari]: 'Minggu', [R.penyulang]: 'TB-01', [R.tier]: 'Tier 1', [R.totalTiang]: 20 }),
+      // A: penyulang utama tanpa Laporan Utama (kode header dari kolom B); tim dari temuannya
+      baris(13, { [R.kodeHeader]: 'IJR-16130261004001', [R.kodePekerjaanPeny]: 'IJR-16130261004001-PNY.001', [R.tanggal]: '2026-10-04', [R.hari]: 'Minggu', [R.penyulang]: 'TB-01', [R.tier]: 'Tier 1', [R.totalTiang]: 20 }),
       // induk ada di v1 tapi dikarantina (tim asing) = tetap karantina
       baris(13, { [R.kodeHeader]: 'IJR-16130261003001', [R.kodePekerjaanPeny]: 'IJR-16130261003001-PNY.001' }),
     ],
@@ -9979,6 +10139,27 @@ test('v1.0.19 lonceng: admin = temuan inspeksi baru (bukan input admin), tim = W
   assert.strictEqual(x.j(x.h.getNotifikasi_(x.sesi)).belum, 1, 'kiriman ulang = item baru');
   assert.deepStrictEqual(x.h.tandaiNotifikasi_(x.admin, { semua: true }).belum, 0);
   assert.ok(x.sheets.a.log_Notif_Dilihat, 'tab dibuat otomatis');
+});
+
+// Review Minggu 22 Nov 2026: getNotifikasi = 12% waktu server production; cache tim 60 dtk hampir tidak pernah kena (lonceng tiap 3 menit).
+test('lonceng tim: dari cache selama tab temuan tidak ditulis (tanpa baca sheet penuh); WO diteruskan = item langsung muncul', () => {
+  const x = konteksLonceng();
+  const umur = {};
+  const asli = x.h.CacheService.getScriptCache;
+  x.h.CacheService.getScriptCache = () => { const c = asli(); const put = c.put; c.put = (k, v, d) => { umur[k.split(':').slice(0, 3).join(':')] = d; return put(k, v, d); }; return c; };
+  const t1 = x.temuan();
+  x.h.teruskanWo_(x.admin, { temuanId: t1, timId: x.sesi.timId, revision: 1 });
+  assert.strictEqual(x.j(x.h.getNotifikasi_(x.sesi)).belum, 1);
+  assert.ok(umur['lonceng-item:v2:tim'] >= 600, 'item tim disimpan >= 10 menit (dulu 60 dtk): ' + JSON.stringify(umur));
+  x.log.length = 0;
+  x.h.CacheService.getScriptCache().remove('lonceng-lihat:v1:' + x.sesi.userId);   // hanya bagian item tim yang diuji
+  const kedua = { ...x.sesi, userId: U(), username: '16130.row01b' };
+  assert.strictEqual(x.j(x.h.getNotifikasi_(kedua)).belum, 1, 'anggota tim lain melihat item yang sama');
+  assert.ok(!x.log.includes('BACA_PENUH:db_temuan_inspeksi'), 'tab temuan tidak dibaca ulang: ' + x.log.join(','));
+  // jam lonceng: kunci tidak bergantung waktu umur cache, revisi WO yang memutuskan
+  const t2 = x.temuan();
+  x.h.teruskanWo_(x.admin, { temuanId: t2, timId: x.sesi.timId, revision: 1 });
+  assert.strictEqual(x.j(x.h.getNotifikasi_(kedua)).belum, 2, 'teruskan menulis tab temuan = revisi naik = item baru langsung');
 });
 
 test('v1.0.19 update APK: versi tertinggi di folder, hanya bila lebih baru dari app, file dibuka link, link unduh langsung', () => {
@@ -11697,4 +11878,230 @@ test('21 Nov 2026: endpoint BA ringan: unggah foto + tulis 3 sheet lama (update 
   assert.ok(kunci.some(([k]) => k === 'foto') && kunci.some(([k]) => k === 'sheetLama'));
   assert.deepStrictEqual(kunci.filter(([k, ya]) => (k === 'foto' || k === 'sheetLama') && ya), [], 'tidak di dalam lock');
   assert.match(String(x.gardu()['Hasil Sinkron Sheet Lama']), /./, 'hasil sinkron tetap dicatat');
+});
+
+// 23 Nov 2026: hapus pekerjaan WO di seluruh tim (status BATAL). Realisasi tim ikut dibatalkan untuk pekerjaan yang sudah TERCATAT.
+function revTlWo(x, tlId) {
+  const TL = x.h.TEMUAN_HEADER_.db_temuan_tindak_lanjut;
+  return Number(x.sheets.t.db_temuan_tindak_lanjut.data.find((b) => b[TL.indexOf('tl_id')] === tlId)[TL.indexOf('revision')]);
+}
+function stTlWo(x) {
+  const TL = x.h.TEMUAN_HEADER_.db_temuan_tindak_lanjut;
+  return x.sheets.t.db_temuan_tindak_lanjut.data.slice(1).map((b) => b[TL.indexOf('status')]);
+}
+
+test('WO hapus pekerjaan ROW: DRAFT oleh petugas / admin; TERCATAT = eksekusi BATAL + laporan turun + ringkasan dihitung ulang; WO utuh hanya bila semua BATAL', () => {
+  const x = konteksWo();
+  const id = x.temuan();
+  let rev = x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.sesi.timId, revision: 1 }).revision;
+  rev = x.h.mulaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE').revision;
+  const baru = (isi) => x.h.simpanPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, ...isi }, 'MOBILE');
+  const pD = baru({ diameter: 60 });
+  const p1 = baru({ diameter: 30 });
+  const p2 = baru({ diameter: 0, sectionId: x.sekB });
+  // DRAFT: petugas tim lain ditolak; admin boleh tanpa alasan
+  assert.strictEqual(kodeError(() => x.h.hapusPekerjaanWo_(x.sesiH, { tlId: pD.tlId, revision: revTlWo(x, pD.tlId) }, 'MOBILE')), 'BUKAN_MILIK_TIM');
+  assert.strictEqual(x.h.hapusPekerjaanWoAdmin_(x.admin, { tlId: pD.tlId, revision: revTlWo(x, pD.tlId) }).status, 'BATAL');
+  assert.strictEqual(x.h.hapusPekerjaanWoAdmin_(x.admin, { tlId: pD.tlId, revision: 1 }).duplikat, true, 'kirim ulang = duplikat');
+  assert.strictEqual(kodeError(() => x.h.hapusPekerjaanWoAdmin_(x.sesi, { tlId: p1.tlId, revision: 1 })), 'AKSES_DITOLAK', 'petugas bukan admin');
+  for (const p of [p1, p2]) for (const s of ['SEBELUM', 'PEKERJAAN', 'SESUDAH']) x.h.uploadFotoWo_(x.sesi, fotoWo(p.tlId, s), 'MOBILE');
+  x.sync([x.op('header', 'buat', U(), x.kodeH, { tanggal: x.hariIni })]);
+  const s = x.j(x.h.selesaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE'));
+  assert.deepStrictEqual(x.j(x.h.getLaporanRow_(x.sesi, {})).laporan[0].total, { rabas: 1, sedang: 1, besar: 0 });
+  // TERCATAT: alasan wajib
+  assert.strictEqual(kodeError(() => x.h.hapusPekerjaanWo_(x.sesi, { tlId: p1.tlId, revision: revTlWo(x, p1.tlId) }, 'MOBILE')), 'FIELD_WAJIB');
+  const h1 = x.h.hapusPekerjaanWo_(x.sesi, { tlId: p1.tlId, revision: revTlWo(x, p1.tlId), alasan: 'salah input' }, 'MOBILE');
+  assert.strictEqual(h1.status, 'BATAL');
+  assert.deepStrictEqual([kolom(x, 'row_Eksekusi', 1, 'status'), kolom(x, 'row_Eksekusi', 2, 'status')], ['BATAL', 'AKTIF']);
+  assert.deepStrictEqual([kolom(x, 'row_Realisasi', 1, 'Sedang'), kolom(x, 'row_Realisasi', 1, 'Rabas')], [0, 1], 'hitung ulang realisasi');
+  assert.deepStrictEqual(x.j(x.h.getLaporanRow_(x.sesi, {})).laporan[0].total, { rabas: 1, sedang: 0, besar: 0 }, 'laporan / WA ikut turun');
+  // header WO tetap Selesai, ringkasan + jumlah dihitung ulang
+  assert.deepStrictEqual([x.kt(id, 'status'), x.kt(id, 'status_wo'), x.kt(id, 'jumlah_pekerjaan')], ['Selesai', 'SELESAI', 1]);
+  assert.strictEqual(x.kt(id, 'tindak_lanjut'), 'Rabas / Pangkas 1 Gawang');
+  // WO utuh: masih ada pekerjaan aktif = ditolak
+  const revT = () => Number(x.kt(id, 'revision'));
+  assert.strictEqual(kodeError(() => x.h.hapusWo_(x.admin, { temuanId: id, revision: revT(), alasan: 'duplikat' })), 'WO_MASIH_ADA_PEKERJAAN');
+  assert.strictEqual(kodeError(() => x.h.hapusWo_(x.sesi, { temuanId: id, revision: revT(), alasan: 'duplikat' })), 'AKSES_DITOLAK');
+  x.h.hapusPekerjaanWoAdmin_(x.admin, { tlId: p2.tlId, revision: revTlWo(x, p2.tlId), alasan: 'dobel' });
+  assert.deepStrictEqual(stTlWo(x), ['BATAL', 'BATAL', 'BATAL']);
+  assert.strictEqual(x.kt(id, 'jumlah_pekerjaan'), 0);
+  assert.strictEqual(kodeError(() => x.h.hapusWo_(x.admin, { temuanId: id, revision: revT() })), 'FIELD_WAJIB', 'alasan wajib');
+  const w = x.h.hapusWo_(x.admin, { temuanId: id, revision: revT(), alasan: 'temuan salah' });
+  assert.strictEqual(w.status, 'BATAL');
+  assert.deepStrictEqual([x.kt(id, 'status'), x.kt(id, 'status_wo')], ['BATAL', 'BATAL']);
+  assert.strictEqual(x.h.hapusWo_(x.admin, { temuanId: id, revision: 1, alasan: 'lagi' }).duplikat, true);
+  assert.strictEqual(x.j(x.h.getWoAdmin_(x.admin, { status: 'SEMUA' })).temuan.length, 0, 'tidak tampil di daftar');
+  assert.strictEqual(x.j(x.h.getRekapJenisTemuan_(x.admin, {})).baris.length, 0, 'tidak masuk rekap jenis temuan');
+  assert.strictEqual(s.realisasi.length, 2);
+});
+
+test('WO hapus pekerjaan ROW: eksekusi di luar jendela 7 hari = DATA_TERKUNCI, WO tidak berubah', () => {
+  const x = konteksWo();
+  const id = x.temuan();
+  let rev = x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.sesi.timId, revision: 1 }).revision;
+  rev = x.h.mulaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE').revision;
+  const p = x.h.simpanPekerjaanWo_(x.sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, diameter: 30 }, 'MOBILE');
+  for (const sl of ['SEBELUM', 'PEKERJAAN', 'SESUDAH']) x.h.uploadFotoWo_(x.sesi, fotoWo(p.tlId, sl), 'MOBILE');
+  x.sync([x.op('header', 'buat', U(), x.kodeH, { tanggal: x.hariIni })]);
+  x.h.selesaiWo_(x.sesi, { temuanId: id, revision: rev }, 'MOBILE');
+  // eksekusi tidak ada di jendela baca (dihapus dari sheet) = DATA_TERKUNCI
+  x.sheets.r.row_Eksekusi.data.splice(1, 1);
+  assert.strictEqual(kodeError(() => x.h.hapusPekerjaanWo_(x.sesi, { tlId: p.tlId, revision: revTlWo(x, p.tlId), alasan: 'x' }, 'MOBILE')), 'DATA_TERKUNCI');
+  assert.deepStrictEqual(stTlWo(x), ['TERCATAT']);
+});
+
+test('WO hapus pekerjaan YANDAL: P0 BATAL + rekap shift ikut (Jumlah P0 turun), alasan wajib', () => {
+  const x = siapkanP0();
+  const props = x.g.PropertiesService.getScriptProperties();
+  props.setProperty('TEMUAN_SHEET_ID', 't');
+  props.setProperty('FOTO_TEMUAN_FOLDER_ID', 'wofoto');
+  const buat = sheetPalsu(x.log);
+  x.sheets.t = {};
+  for (const [nama, hdr] of Object.entries(x.g.TEMUAN_HEADER_)) x.sheets.t[nama] = buat(nama, [hdr.slice()]);
+  const id = U();
+  const tgl = x.hari;
+  x.sheets.t.db_temuan_inspeksi.data.push(barisTemuanWo(x.g, { nomor: 1, kode_header: 'IJR-16130' + tgl.slice(2, 4) + tgl.slice(5, 7) + tgl.slice(8, 10) + '001',
+    kode_temuan: 'IJR-X-TJR.001', tanggal: tgl, objek_inspeksi: 'Jaringan', penyulang: 'Tanjung Labu', section: 'FCO Jar Tj. Sangkar', section_id: x.sek.a,
+    jenis_temuan: 'FCO rusak', status: 'Penugasan Tim', sumber: 'ADMIN', temuan_id: id, revision: 1 }));
+  const sesi = x.g.sesiDariToken_(x.s.token);
+  x.jam.atur('09:00:00');
+  let rev = x.g.teruskanWo_(x.sesiAdmin, { temuanId: id, timId: x.tim.t13, revision: 1 }).revision;
+  rev = x.g.mulaiWo_(sesi, { temuanId: id, revision: rev }, 'MOBILE').revision;
+  const p = x.g.simpanPekerjaanWo_(sesi, { koordinat: '-3.010000, 106.510000', temuanId: id, namaPekerjaan: 'Ganti FCO' }, 'MOBILE');
+  const jamF = { SEBELUM: '09:05:00', PEKERJAAN: '09:20:00', SESUDAH: '09:35:00' };
+  for (const sl of ['SEBELUM', 'PEKERJAAN', 'SESUDAH']) x.g.uploadFotoWo_(sesi, fotoWo(p.tlId, sl, { waktu: x.iso(jamF[sl]), lat: -3.0, lng: 106.5 }), 'MOBILE');
+  x.g.selesaiWo_(sesi, { temuanId: id, revision: rev }, 'MOBILE');
+  assert.strictEqual(x.kolS('Jumlah P0'), 1);
+  const TL = x.g.TEMUAN_HEADER_.db_temuan_tindak_lanjut;
+  const revTl = Number(x.sheets.t.db_temuan_tindak_lanjut.data.find((b) => b[TL.indexOf('tl_id')] === p.tlId)[TL.indexOf('revision')]);
+  assert.strictEqual(kodeError(() => x.g.hapusPekerjaanWo_(sesi, { tlId: p.tlId, revision: revTl }, 'MOBILE')), 'FIELD_WAJIB');
+  assert.strictEqual(x.g.hapusPekerjaanWo_(sesi, { tlId: p.tlId, revision: revTl, alasan: 'salah pekerjaan' }, 'MOBILE').status, 'BATAL');
+  const b = x.sheets.y.yan_P0.data.length - 1;
+  assert.strictEqual(x.kol(b, 'status'), 'BATAL');
+  assert.strictEqual(x.kolS('Jumlah P0'), 0, 'rekap shift dihitung ulang');
+});
+
+test('WO hapus pekerjaan HARTEK: baris db_Hartek_Pekerjaan + Material pekerjaan itu hilang, pekerjaan WO BATAL, ringkasan kosong', () => {
+  const x = konteksWo();
+  const buat = sheetPalsu(x.log);
+  x.sheets.m.db_Material = buat('db_Material', [x.h.HARTEK_MASTER_HEADER_.db_Material.slice(), [1, 'Kabel NYY', 'm', true, 'mat-1', 1, '', '']]);
+  izinMaterialUji(buat, x.h, x.sheets.m, x.timH);
+  x.sheets.m.db_Kepemilikan_Material = buat('db_Kepemilikan_Material', [x.h.HARTEK_MASTER_HEADER_.db_Kepemilikan_Material.slice(), [1, 'PLN', true, 'kep-1', 1, '', '']]);
+  const id = x.temuan({ objek_inspeksi: 'Gardu', no_gardu: 'TB0001', gardu_id: 'gar-1', jenis_temuan: 'Trafo bocor' });
+  let rev = x.h.teruskanWo_(x.admin, { temuanId: id, timId: x.timH, revision: 1 }).revision;
+  rev = x.h.mulaiWo_(x.sesiH, { temuanId: id, revision: rev }, 'MOBILE').revision;
+  const k = '-3.010000, 106.510000', pk2 = U(), mt1 = U();
+  const a = x.h.simpanPekerjaanWo_(x.sesiH, { koordinat: k, temuanId: id, rincian: JSON.stringify({
+    pekerjaan: [{ jenisId: 'jh1', jumlah: 3 }, { id: pk2, jenisId: 'jh2', jumlah: 2 }],
+    material: [{ id: mt1, materialId: 'mat-1', jumlah: 12.5, kepemilikan: 'PLN' }] }) }, 'MOBILE');
+  for (const sl of ['SEBELUM', 'SESUDAH']) x.h.uploadFotoWo_(x.sesiH, fotoWo(a.tlId, sl), 'MOBILE');
+  x.h.buatHeaderHartek_(x.sesiH, {});
+  x.h.selesaiWo_(x.sesiH, { temuanId: id, revision: rev }, 'MOBILE');
+  assert.deepStrictEqual([x.sheets.h.db_Hartek_Pekerjaan.data.length, x.sheets.h.db_Hartek_Material.data.length], [3, 2]);
+  assert.strictEqual(kodeError(() => x.h.hapusPekerjaanWo_(x.sesiH, { tlId: a.tlId, revision: revTlWo(x, a.tlId) }, 'MOBILE')), 'FIELD_WAJIB');
+  assert.strictEqual(x.h.hapusPekerjaanWo_(x.sesiH, { tlId: a.tlId, revision: revTlWo(x, a.tlId), alasan: 'salah isi' }, 'MOBILE').status, 'BATAL');
+  assert.deepStrictEqual([x.sheets.h.db_Hartek_Pekerjaan.data.length, x.sheets.h.db_Hartek_Material.data.length], [1, 1], 'hanya header sheet tersisa');
+  assert.deepStrictEqual(stTlWo(x), ['BATAL']);
+  assert.deepStrictEqual([x.kt(id, 'status'), x.kt(id, 'jumlah_pekerjaan'), x.kt(id, 'tindak_lanjut')], ['Selesai', 0, '']);
+});
+
+test('v1.0.92 migrasi realisasi inspeksi jaringan: kode v1 kosong dibuat ulang (-PNY lanjut dari v2), kunci sudah di v2 atau sama dengan baris v1 sebelumnya dilewati', () => {
+  const x = konteksWo();
+  const h = x.h;
+  x.sheets.m.db_Tim.data.push([x.timIns, 'INSPEKSI_JARINGAN', 'Inspeksi Jaringan 01', '01', true]);
+  const baris = (n, isi) => { const b = Array(n).fill(''); for (const [k, v] of Object.entries(isi)) b[k] = v; return b; };
+  const H = h.MIGINS_KOL_.header, R = h.MIGINS_KOL_.realisasi;
+  const hdr = { [H.kodeHeader]: 'IJR-16130261010001', [H.tanggal]: '2026-10-10', [H.subTim]: 'Inspeksi Jaringan 01', [H.ulp]: 'Toboali' };
+  const real = (isi) => baris(13, { [R.kodeHeader]: 'IJR-16130261010001', [R.tanggal]: '2026-10-10', [R.hari]: 'Sabtu', [R.tier]: 'Tier 1', ...isi });
+  const S = {
+    header: [baris(17, hdr)],
+    realisasi: [
+      real({ [R.penyulang]: 'TB-01', [R.section]: 'Kota', [R.totalTiang]: 10 }),
+      real({ [R.penyulang]: 'TB-01', [R.section]: 'KOTA', [R.totalTiang]: 99 }),   // kunci sama dengan baris sebelumnya -> dilewati
+      real({ [R.penyulang]: 'TB-02', [R.section]: 'Pasar', [R.totalTiang]: 20 }),
+    ],
+    insdu: [], temuan: [],
+  };
+  const M = { tim: x.sheets.m.db_Tim.data.slice(1).map((r) => ({ tim_id: r[0], jenis: r[1], nama: r[2], kode: r[3], aktif: r[4] })), jenisTemuan: [], gardu: [], realisasiV2: [] };
+  const a = x.j(h.analisisMigrasiInspeksi_(S, M));
+  assert.deepStrictEqual(a.rencana.insjar_realisasi.map((o) => o.kode_realisasi), ['IJR-16130261010001-PNY.001', 'IJR-16130261010001-PNY.002']);
+  assert.strictEqual(a.catatan.filter((c) => c.status === 'DILEWATI').length, 1);
+  // data v2 sudah punya PNY.001 untuk penyulang TB-01/Kota: kunci itu dilewati, baru dibuat PNY.002 untuk TB-02 (lanjut dari nomor terbesar v2)
+  const b = x.j(h.analisisMigrasiInspeksi_(S, { ...M, realisasiV2: [{ kode_header: 'IJR-16130261010001', kode_realisasi: 'IJR-16130261010001-PNY.003', tanggal: '2026-10-10', penyulang: 'TB-01', section: 'Kota', tier: 'Tier 1' }] }));
+  assert.deepStrictEqual(b.rencana.insjar_realisasi.map((o) => o.kode_realisasi), ['IJR-16130261010001-PNY.004']);
+  assert.ok(b.catatan.some((c) => c.status === 'DILEWATI' && /sudah ada di v2/.test(c.alasan)));
+});
+
+test('v1.0.93 migrasi: Laporan Utama v1 kode 8 karakter diberi kode IJR- (tanggal + nomor lanjut dari v2), realisasinya ikut terpetakan', () => {
+  const x = konteksWo();
+  const h = x.h;
+  x.sheets.m.db_Tim.data.push([x.timIns, 'INSPEKSI_JARINGAN', 'Inspeksi Jaringan 01', '01', true]);
+  const baris = (n, isi) => { const b = Array(n).fill(''); for (const [k, v] of Object.entries(isi)) b[k] = v; return b; };
+  const H = h.MIGINS_KOL_.header, R = h.MIGINS_KOL_.realisasi;
+  const hdr = (kode, tg) => baris(17, { [H.kodeHeader]: kode, [H.tanggal]: tg, [H.subTim]: 'Inspeksi Jaringan 01', [H.ulp]: 'Toboali' });
+  const S = {
+    header: [hdr('0e15e35a', '22 Desember 2025'), hdr('25f04b08', '23 Desember 2025'), hdr('a1b2c3d4', '22 Desember 2025')],
+    realisasi: [
+      baris(13, { [R.kodeHeader]: '0e15e35a', [R.tanggal]: '22 Desember 2025', [R.penyulang]: 'Palas', [R.section]: 'Jernang', [R.tier]: 'Tier 2', [R.totalTiang]: 69 }),
+      baris(13, { [R.kodeHeader]: '25f04b08', [R.tanggal]: '23 Desember 2025', [R.penyulang]: 'Palas', [R.section]: 'Jernang', [R.tier]: 'Tier 2', [R.totalTiang]: 120 }),
+    ],
+    insdu: [], temuan: [],
+  };
+  const M = { tim: x.sheets.m.db_Tim.data.slice(1).map((r) => ({ tim_id: r[0], jenis: r[1], nama: r[2], kode: r[3], aktif: r[4] })), jenisTemuan: [], gardu: [],
+    headerV2: [{ kode_header: 'IJR-16130251222001' }], realisasiV2: [] };
+  const a = x.j(h.analisisMigrasiInspeksi_(S, M));
+  assert.deepStrictEqual(a.rencana.insjar_header.map((o) => o.kode_header), ['IJR-16130251222002', 'IJR-16130251223001', 'IJR-16130251222003']);
+  assert.deepStrictEqual(a.rencana.insjar_realisasi.map((o) => o.kode_header), ['IJR-16130251222002', 'IJR-16130251223001']);
+  assert.strictEqual(a.hitung.karantina, 0);
+});
+
+test('v1.0.93 migrasi: nomor kode header baru melewati kode IJR- yang sudah ada di sumber v1 (tidak bentrok)', () => {
+  const x = konteksWo();
+  const h = x.h;
+  x.sheets.m.db_Tim.data.push([x.timIns, 'INSPEKSI_JARINGAN', 'Inspeksi Jaringan 01', '01', true]);
+  const baris = (n, isi) => { const b = Array(n).fill(''); for (const [k, v] of Object.entries(isi)) b[k] = v; return b; };
+  const H = h.MIGINS_KOL_.header;
+  const hdr = (kode, tg) => baris(17, { [H.kodeHeader]: kode, [H.tanggal]: tg, [H.subTim]: 'Inspeksi Jaringan 01', [H.ulp]: 'Toboali' });
+  const S = { header: [hdr('IJR-16130260613001', '13 Juni 2026'), hdr('0a0a0a0a', '13 Juni 2026')], realisasi: [], insdu: [], temuan: [] };
+  const M = { tim: x.sheets.m.db_Tim.data.slice(1).map((r) => ({ tim_id: r[0], jenis: r[1], nama: r[2], kode: r[3], aktif: r[4] })), jenisTemuan: [], gardu: [], headerV2: [] };
+  const a = x.j(h.analisisMigrasiInspeksi_(S, M));
+  assert.deepStrictEqual(a.rencana.insjar_header.map((o) => o.kode_header), ['IJR-16130260613001', 'IJR-16130260613002']);
+  assert.strictEqual(a.hitung.karantina, 0);
+});
+
+test('v1.0.94 migrasi: salinan header kode sama (identik atau beda isi) -> yang terakhir di sumber menggantikan yang lama', () => {
+  const x = konteksWo();
+  const h = x.h;
+  x.sheets.m.db_Tim.data.push([x.timIns, 'INSPEKSI_JARINGAN', 'Inspeksi Jaringan 01', '01', true]);
+  const baris = (n, isi) => { const b = Array(n).fill(''); for (const [k, v] of Object.entries(isi)) b[k] = v; return b; };
+  const H = h.MIGINS_KOL_.header;
+  const hdr = (kode, tg, km) => baris(17, { [H.kodeHeader]: kode, [H.tanggal]: tg, [H.subTim]: 'Inspeksi Jaringan 01', [H.ulp]: 'Toboali', [H.kmAwal]: km });
+  const S = { header: [hdr('IJR-16130260613001', '13 Juni 2026', '1'), hdr('IJR-16130260613001', '13 Juni 2026', '1'), hdr('IJR-16130260614001', '14 Juni 2026', '5'), hdr('IJR-16130260614001', '14 Juni 2026', '9')], realisasi: [], insdu: [], temuan: [] };
+  const M = { tim: x.sheets.m.db_Tim.data.slice(1).map((r) => ({ tim_id: r[0], jenis: r[1], nama: r[2], kode: r[3], aktif: r[4] })), jenisTemuan: [], gardu: [], headerV2: [] };
+  const a = x.j(h.analisisMigrasiInspeksi_(S, M));
+  assert.deepStrictEqual(a.rencana.insjar_header.map((o) => o.kode_header), ['IJR-16130260613001', 'IJR-16130260614001']);
+  assert.strictEqual(Number(a.rencana.insjar_header[0].km_awal), 1);
+  assert.strictEqual(a.catatan.filter((c) => c.status === 'DIGANTI').length, 2);
+  assert.strictEqual(a.catatan.filter((c) => c.status === 'KARANTINA').length, 0, 'isi beda juga diganti: yang terakhir');
+  assert.strictEqual(Number(a.rencana.insjar_header[1].km_awal), 9);
+});
+
+test('v1.0.95 migrasi: header v1 (kode 8 karakter) yang realisasinya sudah ada di v2 memakai kode header v2 itu, tidak dibuat ulang', () => {
+  const x = konteksWo();
+  const h = x.h;
+  x.sheets.m.db_Tim.data.push([x.timIns, 'INSPEKSI_JARINGAN', 'Inspeksi Jaringan 01', '01', true]);
+  const baris = (n, isi) => { const b = Array(n).fill(''); for (const [k, v] of Object.entries(isi)) b[k] = v; return b; };
+  const H = h.MIGINS_KOL_.header, R = h.MIGINS_KOL_.realisasi;
+  const S = {
+    header: [baris(17, { [H.kodeHeader]: '867adea0', [H.tanggal]: '29 Desember 2025', [H.subTim]: 'Inspeksi Jaringan 01', [H.ulp]: 'Toboali' })],
+    realisasi: [baris(13, { [R.kodeHeader]: '867adea0', [R.tanggal]: '29 Desember 2025', [R.penyulang]: 'Palas', [R.section]: 'Jernang', [R.tier]: 'Tier 2', [R.totalTiang]: 69 })],
+    insdu: [], temuan: [],
+  };
+  const M = { tim: x.sheets.m.db_Tim.data.slice(1).map((r) => ({ tim_id: r[0], jenis: r[1], nama: r[2], kode: r[3], aktif: r[4] })), jenisTemuan: [], gardu: [],
+    headerV2: [{ kode_header: 'IJR-16130251229001' }],
+    realisasiV2: [{ kode_header: 'IJR-16130251229001', kode_realisasi: 'IJR-16130251229001-PNY.001', tanggal: '2025-12-29', penyulang: 'Palas', section: 'Jernang', tier: 'Tier 2' }] };
+  const a = x.j(h.analisisMigrasiInspeksi_(S, M));
+  assert.deepStrictEqual(a.rencana.insjar_header.map((o) => o.kode_header), ['IJR-16130251229001']);
+  assert.strictEqual(a.rencana.insjar_realisasi.length, 0, 'realisasi sudah ada di v2 = dilewati');
+  assert.ok(a.catatan.some((c) => c.status === 'DILEWATI' && /sudah ada di v2/.test(c.alasan)));
 });

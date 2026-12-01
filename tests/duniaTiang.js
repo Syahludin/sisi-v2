@@ -16,6 +16,8 @@ function dunia() {
     m: {
       db_Jaringan: buat('db_Jaringan', barisJaringan(sk.MASTER_SHEET_ID.db_Jaringan, [['s1', 'TOBOALI 1', 'PMT TOBOALI 1', '', 10, true, 1, '', ''],
         ['s2', 'TOBOALI 1', 'LBS AIR BARA', 's1', 20, true, 1, '', ''], ['s3', 'PAYUNG', 'PMT PAYUNG', '', 10, true, 1, '', '']])),
+      // 1 Des 2026: master jenis peralatan (dipakai bersama Hartek + tiang), kosong dulu; uji mengisi sendiri
+      db_jenis_peralatan: buat('db_jenis_peralatan', [g.HARTEK_MASTER_HEADER_.db_jenis_peralatan.slice()]),
     },
     a: { log_Audit: buat('log_Audit', [['waktu', 'user_id', 'username', 'role', 'aksi', 'target', 'detail', 'platform', 'device_id']]) },
     t: {},

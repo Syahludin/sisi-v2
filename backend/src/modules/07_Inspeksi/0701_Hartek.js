@@ -60,7 +60,9 @@ var HARTEK_MASTER_HEADER_ = {
   // v0.96.0: master kepemilikan material di SiSi_Master (dropdown kepemilikan di form material Hartek)
   db_Kepemilikan_Material: ['nomor', 'kepemilikan', 'aktif', 'kepemilikan_id', 'revision', 'timestamp_update', 'diubah_oleh'],
   // v0.98.11: master jenis peralatan hasil grounding di SiSi_Master
-  db_jenis_peralatan: ['nomor', 'jenis_peralatan', 'aktif', 'peralatan_id', 'revision', 'timestamp_update', 'diubah_oleh']
+  // 1 Des 2026: kolom 'dipakai' (HARTEK / INSJAR / KEDUANYA) disisipkan antara aktif dan peralatan_id supaya master
+  // jenis peralatan dipakai bersama tim Hartek dan tim inspeksi jaringan tanpa saling mengganggu. Kosong dibaca HARTEK.
+  db_jenis_peralatan: ['nomor', 'jenis_peralatan', 'aktif', 'dipakai', 'peralatan_id', 'revision', 'timestamp_update', 'diubah_oleh']
 };
 
 var HARTEK_HARI_ = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -271,7 +273,11 @@ function kepemilikanAktifHartek_() {
 function jenisPeralatanAktifHartek_() {
   try {
     return tabel_('MASTER_SHEET_ID', HARTEK_SHEET_.JENIS_PERALATAN).rows
-      .filter(function (r) { return isAktif_(r.aktif) && String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim(); })
+      .filter(function (r) {
+        if (!isAktif_(r.aktif)) return false;
+        if (dipakaiPeralatan_(r.dipakai) === 'INSJAR') return false;   // 1 Des 2026: khusus tiang, tidak untuk Hartek
+        return !!String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim();
+      })
       .map(function (r) {
         var nm = String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim();
         return { peralatanId: String(r.peralatan_id || nm), nama: nm };
@@ -280,6 +286,85 @@ function jenisPeralatanAktifHartek_() {
     if (e && e.kode === 'SHEET_TIDAK_ADA') return [];
     throw e;
   }
+}
+
+/**
+ * 1 Des 2026 (permintaan Master Guswan): nilai kolom `dipakai` di db_jenis_peralatan.
+ * Dipakai bersama Hartek dan tim inspeksi jaringan; kosong / tak dikenal dibaca HARTEK supaya Hartek tidak pernah
+ * kehilangan pilihan karena baris lama belum ditandai.
+ * -> 'HARTEK' | 'INSJAR' | 'KEDUANYA'
+ */
+function dipakaiPeralatan_(nilai) {
+  var v = String(nilai === null || nilai === undefined ? '' : nilai).trim().toUpperCase();
+  return v === 'INSJAR' || v === 'KEDUANYA' ? v : 'HARTEK';
+}
+
+/** 1 Des 2026: jenis peralatan yang boleh dipilih untuk tiang (db_jenis_peralatan aktif, INSJAR / KEDUANYA). */
+function peralatanAktifTiang_() {
+  try {
+    return tabel_('MASTER_SHEET_ID', HARTEK_SHEET_.JENIS_PERALATAN).rows
+      .filter(function (r) {
+        var nm = String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim();
+        if (!nm || !String(r.peralatan_id || '').trim()) return false;
+        if (!isAktif_(r.aktif)) return false;
+        return dipakaiPeralatan_(r.dipakai) !== 'HARTEK';
+      })
+      .map(function (r) {
+        return { peralatanId: String(r.peralatan_id).trim(), nama: String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim() };
+      })
+      .sort(function (a, b) { return a.nama.localeCompare(b.nama, 'id', { numeric: true }); });
+  } catch (e) {
+    if (e && e.kode === 'SHEET_TIDAK_ADA') return [];
+    throw e;
+  }
+}
+
+/**
+ * Admin (Master Guswan): tandai kolom `dipakai` db_jenis_peralatan untuk daftar nama sekaligus, supaya tidak perlu
+ * mengedit sel satu per satu. Nama dicocokkan tanpa beda huruf besar / kecil. opsi { uji: true } = hitung saja.
+ * -> { dipakai, diubah, sudah, lewat: [nama tidak ditemukan], uji }
+ */
+function ADMIN_tandaiPeralatan(dipakai, daftarNama, opsi) {
+  pastikanPemilik_();
+  opsi = opsi || {};
+  var nilai = String(dipakai || '').trim().toUpperCase();
+  if (['HARTEK', 'INSJAR', 'KEDUANYA'].indexOf(nilai) === -1) throw new SisiError_('DATA_TIDAK_VALID', 'dipakai');
+  var cari = (daftarNama || []).map(function (n) { return String(n || '').trim().toLowerCase(); }).filter(Boolean);
+  if (!cari.length) throw new SisiError_('FIELD_WAJIB', 'daftarNama');
+  var t = tabel_('MASTER_SHEET_ID', HARTEK_SHEET_.JENIS_PERALATAN);
+  var kol = t.header.indexOf('dipakai');
+  if (kol === -1) throw new SisiError_('KOLOM_TIDAK_ADA', 'dipakai (jalankan ADMIN_siapkanSheetHartek)');
+  var hasil = { dipakai: nilai, diubah: 0, sudah: 0, lewat: [], uji: !!opsi.uji }, ubah = [];
+  t.rows.forEach(function (r) {
+    var nm = String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim().toLowerCase();
+    if (cari.indexOf(nm) === -1) return;
+    if (String(r.dipakai || '').trim().toUpperCase() === nilai) { hasil.sudah++; return; }
+    ubah.push(r._baris);
+  });
+  (daftarNama || []).forEach(function (asal) {
+    var n = String(asal || '').trim();
+    if (!n) return;
+    var ada = t.rows.some(function (r) { return String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim().toLowerCase() === n.toLowerCase(); });
+    if (!ada) hasil.lewat.push(n);
+  });
+  hasil.diubah = ubah.length;
+  if (opsi.uji || !ubah.length) return hasil;
+  denganLock_(function () {
+    ubah.forEach(function (baris) { t.sheet.getRange(baris, kol + 1).setValue(nilai); });
+  });
+  return hasil;
+}
+
+/** Admin (Master Guswan): pasang dropdown HARTEK / INSJAR / KEDUANYA pada kolom `dipakai` (sekali jalan, aman diulang). */
+function ADMIN_pasangDropdownDipakaiPeralatan() {
+  pastikanPemilik_();
+  var t = tabel_('MASTER_SHEET_ID', HARTEK_SHEET_.JENIS_PERALATAN);
+  var kol = t.header.indexOf('dipakai');
+  if (kol === -1) throw new SisiError_('KOLOM_TIDAK_ADA', 'dipakai (jalankan ADMIN_siapkanSheetHartek)');
+  var maks = typeof t.sheet.getMaxRows === 'function' ? t.sheet.getMaxRows() : t.rows.length + 1;
+  var aturan = SpreadsheetApp.newDataValidation().requireValueInList(['HARTEK', 'INSJAR', 'KEDUANYA'], true).setAllowInvalid(true).build();
+  t.sheet.getRange(2, kol + 1, Math.max(1, maks - 1), 1).setDataValidation(aturan);
+  return { terpasang: 1 };
 }
 
 /** v0.98.11: nama peralatan hasil grounding dari lokasi pekerjaan:
