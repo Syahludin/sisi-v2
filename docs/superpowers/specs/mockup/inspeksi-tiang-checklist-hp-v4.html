@@ -1,0 +1,166 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Mockup HP v4 — checklist kotak centang inspeksi tiang</title><style>
+:root{--hijau:#0f6b45;--hijau2:#14855a;--emas:#c9a227;--tinta:#12211b;--redup:#5c6f66;--garis:#dbe6e0;--bg:#f2f6f3;--putih:#fff;--merah:#b3261e;--kuning:#f5c400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tinta);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:26px 0 10px;color:var(--hijau)}
+p.lead{color:var(--redup);margin:0 0 18px}
+.kartu{background:var(--putih);border:1px solid var(--garis);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,40,30,.05)}
+.kisi{display:grid;gap:14px}
+.dua{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.tiga{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kecil{font-size:12px;color:var(--redup)}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--redup)}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#e7f1ec;color:var(--hijau)}
+.chip.merah{background:#fdeceb;color:var(--merah)}
+.chip.abu{background:#eef1ef;color:var(--redup)}
+.chip.emas{background:#fdf6dc;color:#7a5c00}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+th{background:#eef4f0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--redup)}
+.wadah{overflow:auto}
+.alur{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.kotak{flex:1 1 210px;min-width:200px;background:var(--putih);border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kotak b{display:block;font-size:12.5px;margin-bottom:4px}
+.panah{align-self:center;color:var(--emas);font-weight:900;font-size:18px}
+
+.hp{background:#0b1913;border-radius:30px;padding:10px;box-shadow:0 14px 30px rgba(10,30,20,.28)}
+.layar{background:#eef4f0;border-radius:22px;overflow:hidden;min-height:760px;display:flex;flex-direction:column;position:relative}
+.hd{background:linear-gradient(150deg,#0f6b45,#14855a 55%,#0a4d31);color:#fff;padding:16px 16px 22px;border-radius:0 0 26px 26px;position:relative}
+.hd::after{content:"";position:absolute;left:16px;right:16px;bottom:9px;height:2px;background:linear-gradient(90deg,rgba(201,162,39,.9),transparent)}
+.hd .kick{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;font-weight:900}
+.hd .t{font-size:18px;font-weight:900;margin-top:3px}
+.hd .s{font-size:11.5px;opacity:.85;margin-top:3px}
+.bodi{padding:12px 12px 22px;overflow:auto;flex:1}
+.grp{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2ebe6;border-radius:13px;padding:11px 12px;margin:10px 0 8px}
+.grp b{flex:1;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#0f6b45}
+.grp .n{font-size:10px;font-weight:900;color:#657a70;background:#f1f6f3;border-radius:99px;padding:2px 8px}
+.grp .ar{color:#0f6b45;font-weight:900;font-size:13px}
+.it{background:#fff;border:1px solid #e2ebe6;border-radius:15px;padding:11px 12px;margin-bottom:9px}
+.it.cek{border-color:#e3b4b0;background:#fffafa}
+.it .atas{display:flex;align-items:center;gap:10px}
+.cb{width:24px;height:24px;flex:0 0 24px;border-radius:7px;border:2px solid #b9cbc1;background:#fff;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:900}
+.cb.on{background:#b3261e;border-color:#b3261e}
+.cb.on.biru{background:#0f6b45;border-color:#0f6b45}
+.it .lb{flex:1;font-size:12.5px;font-weight:800;line-height:1.35}
+.it .fs{font-size:9.5px;font-weight:800;color:#7a5c00;background:#fdf6dc;border-radius:6px;padding:2px 6px}
+.tam{border-top:1px dashed #e5ede9;margin-top:10px;padding-top:10px;display:flex;gap:9px;align-items:center}
+.foto{width:52px;height:52px;flex:0 0 52px;border-radius:13px;border:1.5px dashed #cfdfd6;display:grid;place-items:center;background:#fbfdfc;color:#8aa196;font-size:16px;text-align:center;line-height:1.1;font-weight:800}
+.foto.wajib{border-color:#d9534f;color:#b3261e;background:#fdf4f4}
+.foto.punya{border:1.5px solid #b3261e;background:linear-gradient(140deg,#fdeceb,#f7cfcb);color:#8f1d18}
+.foto small{display:block;font-size:8px}
+.kol{flex:1;display:flex;flex-direction:column;gap:6px}
+.kol input{border:1px solid #e0e9e4;border-radius:9px;padding:8px 9px;font-size:11px;background:#fff}
+.kol .jml{display:flex;gap:6px;align-items:center}
+.kol .jml input{width:58px;text-align:center;font-weight:800}
+.kol .jml span{font-size:10px;color:#657a70;font-weight:700}
+.gagal{margin:0 0 10px;background:#fdecea;border:1px solid #f3c1bd;color:#8f1d18;border-radius:12px;padding:10px 12px;font-size:11.5px;font-weight:700}
+.bt{display:block;width:100%;margin-top:9px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#0f6b45,#14855a);color:#fff;font-weight:900;font-size:13.5px}
+.bt.garis{background:#fff;color:#0f6b45;border:1.5px solid #cfe3d8}
+.bt.kcl{padding:10px;font-size:11.5px}
+.baru{font-size:9px;font-weight:900;color:#0f6b45;background:#e7f1ec;border-radius:6px;padding:2px 6px}
+</style></head>
+<body><div class="wrap"><h1>Mockup HP v4 — Checklist Inspeksi Tiang (kotak centang)</h1>
+<p class="lead">Cara pakai: centang item yang <b>ada temuan</b>. Item yang tidak dicentang = Baik (ditandai hijau saat simpan). Item bertanda “jumlah” memakai isian jumlah. Foto + keterangan wajib untuk item yang dicentang.</p>
+<div class="kisi dua">
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">Segmen PLS-C0215 · GPS ±6 m</div></div>
+ <div class="bodi">
+  <div class="grp"><b>Isolator</b><span class="n">1 dicentang</span><span class="ar">▾</span></div>
+  <div class="it cek">
+    <div class="atas"><span class="cb on">✓</span>
+    <span class="lb">Isolator Fasa R</span><span class="fs">Jalan</span><span class="baru">jumlah</span></div><div class="tam"><div class="foto punya">📷</div><div class="kol">
+        <input value="Retak, 1 sirip pecah" placeholder="Keterangan temuan (wajib)">
+        <div class="jml"><span>Jumlah</span><input value="2"><span>Titik</span></div>
+        </div></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Isolator Fasa S</span><span class="fs">Tengah</span></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Isolator Fasa T</span><span class="fs">Hutan</span></div></div>
+  <div class="grp"><b>Andongan</b><span class="n">0 dicentang</span><span class="ar">▸</span></div>
+  <div class="grp"><b>ROW</b><span class="n">1 dicentang</span><span class="ar">▾</span></div>
+  <div class="it cek">
+    <div class="atas"><span class="cb on">✓</span>
+    <span class="lb">ROW Antar Gawang</span></div><div class="tam"><div class="foto punya">📷</div><div class="kol">
+        <input value="Ranting 1,5 m dari konduktor fasa R" placeholder="Keterangan temuan (wajib)">
+        
+        </div></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">ROW Akar Merambat</span></div></div>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 1 — kotak centang + isian muncul saat dicentang</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">Segmen PLS-C0215 · GPS ±6 m</div></div>
+ <div class="bodi">
+  <div class="grp"><b>Perlengkapan</b><span class="n">1 dicentang</span><span class="ar">▾</span></div>
+  <div class="it cek">
+    <div class="atas"><span class="cb on">✓</span>
+    <span class="lb">Traves</span></div><div class="tam"><div class="foto wajib">📷<small>wajib</small></div><div class="kol">
+        <input value="" placeholder="Keterangan temuan (wajib)">
+        
+        </div></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Top Ties</span></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Kondisi Konduktor Fasa R</span><span class="fs">Jalan</span><span class="baru">jumlah</span></div></div>
+  <div class="gagal">Belum bisa disimpan — item “Traves” dicentang tetapi <b>foto</b> dan <b>keterangan</b> masih kosong.</div>
+  <button class="bt garis kcl">Tandai Sisa Item: Baik</button>
+  <button class="bt">Simpan Checklist Tiang</button>
+  <p class="kecil">“Tandai sisa: Baik” mencentang otomatis semua item yang belum disentuh sebagai Baik, supaya tidak ada item kosong.</p>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 2 — ditolak karena foto/keterangan kosong</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Tersimpan</div><div class="t">Ringkasan Tiang</div><div class="s">B0071 · 2 temuan otomatis</div></div>
+ <div class="bodi">
+  <div class="it"><div class="atas"><span class="cb on biru">✓</span><span class="lb">Isolator Fasa R · <b>2 Titik</b><div class="kecil">TJR.004 · foto 1</div></span></div></div>
+  <div class="it"><div class="atas"><span class="cb on biru">✓</span><span class="lb">ROW Antar Gawang · <b>1 Titik</b><div class="kecil">TJR.005 · foto 1</div></span></div></div>
+  <div class="it"><div class="atas"><span class="cb">✓</span><span class="lb">Item lain: Baik / Tidak Diperiksa<div class="kecil">tersimpan sebagai arsip</div></span></div></div>
+  <button class="bt">Lanjut Tiang Berikutnya</button>
+  <button class="bt garis">Kembali ke Laporan</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 3 — hasil simpan: temuan otomatis + jumlah</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0074</div><div class="t">Periksa Tiang</div><div class="s">Segmen PLS-C0215 · GPS ±9 m</div></div>
+ <div class="bodi">
+  <div class="grp"><b>Konduktor</b><span class="n">0 dicentang</span><span class="ar">▾</span></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Kondisi Konduktor Fasa R</span><span class="fs">Jalan</span><span class="baru">jumlah</span></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Kondisi Konduktor Fasa S</span><span class="fs">Tengah</span><span class="baru">jumlah</span></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Kondisi Konduktor Fasa T</span><span class="fs">Hutan</span><span class="baru">jumlah</span></div></div>
+  <div class="grp"><b>Lain-lain</b><span class="n">0 dicentang</span><span class="ar">▾</span></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Pohon Dekat Jaringan</span></div></div>
+  <div class="it">
+    <div class="atas"><span class="cb"></span>
+    <span class="lb">Bangunan Dekat Jaringan</span></div></div>
+  <button class="bt garis kcl">Tandai Semua Baik</button>
+  <button class="bt">Simpan Checklist Tiang</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 4 — item berjumlah vs tanpa jumlah</p></div>
+
+</div>
+<div class="kartu" style="margin-top:16px"><b>Aturan di versi kotak centang</b>
+<ul class="kecil" style="margin:6px 0 0 18px;padding:0">
+<li>Tidak dicentang = Baik. Dicentang = Ada Temuan (kartu jadi merah muda).</li>
+<li>Item bertanda <b>jumlah</b> (dari master `pakai_jumlah = YA`) menampilkan isian Jumlah + satuan.</li>
+<li>Dicentang tanpa foto/keterangan = simpan ditolak, item ditandai merah.</li>
+<li>Tombol “Tandai Sisa Item: Baik / Tandai Semua Baik” menutup item yang belum disentuh agar tidak ada yang kosong.</li>
+<li>Hasil simpan: 1 item bercentang = 1 temuan di db_temuan_inspeksi, dengan `jumlah` ikut (contoh: 2 Titik).</li>
+</ul></div>
+</div></body></html>
