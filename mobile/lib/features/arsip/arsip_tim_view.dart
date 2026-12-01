@@ -14,8 +14,10 @@ import '../../widgets/sisi_widgets.dart';
 import '../../widgets/wa_panel.dart';
 import '../hartek/hartek_gaya.dart';
 import '../hartek/hartek_store.dart' show GudangHartekSql;
+import '../insjar/insjar_form.dart' show MasterInsJar;
 import '../insjar/insjar_header.dart';
 import 'arsip_tim.dart';
+import 'pil_tab_arsip.dart';
 import '../../widgets/refresh_sisi.dart';
 
 /// v1.0.17: pembungkus layar laporan tim (Hartek / Inspeksi Jaringan / Inspeksi Gardu) dengan pil "Hari ini | Arsip",
@@ -32,53 +34,18 @@ class LaporanTimDenganArsip extends StatefulWidget {
 class _LaporanTimDenganArsipState extends State<LaporanTimDenganArsip> {
   int _tab = 0;
 
-  Widget _pill(String label, IconData ikon, int i) {
-    final aktif = _tab == i;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: aktif,
-        child: GestureDetector(
-          onTap: () => setState(() => _tab = i),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(color: aktif ? AppColors.navy700 : Colors.transparent, borderRadius: BorderRadius.circular(999)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(ikon, size: 16, color: aktif ? Colors.white : AppColors.neutral700),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: aktif ? Colors.white : AppColors.neutral700)),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
+  // v1.0.92: pil "Hari ini | Arsip" TIDAK lagi digambar di sini (dulu muncul di atas header utama);
+  // sekarang dipasang HalamanHeaderTetap lewat PilTabArsip, tepat di bawah header layar.
   @override
-  Widget build(BuildContext context) => Column(children: [
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: AppColors.neutral150, borderRadius: BorderRadius.circular(999)),
-              child: Row(children: [
-                _pill('Hari ini', Icons.today_rounded, 0),
-                _pill('Arsip', Icons.inventory_2_outlined, 1),
-              ]),
-            ),
-          ),
+  Widget build(BuildContext context) => TabArsipScope(
+        tab: _tab,
+        pilih: (i) => setState(() => _tab = i),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: IndexedStack(index: _tab, children: [widget.hariIni, widget.arsip]),
         ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: IndexedStack(index: _tab, children: [widget.hariIni, widget.arsip]),
-          ),
-        ),
-      ]);
+      );
 }
 
 /// v1.0.17: tab Arsip modul tim (pola ArsipView ROW): pilih rentang (sampai kemarin), Download per bulan dengan progres,
@@ -103,6 +70,7 @@ class _ArsipTimViewState extends State<ArsipTimView> {
   ({int selesai, int total, DateTime bulan})? _unduh;
   String? _pesan;
   final Set<String> _buka = {};
+  Map<String, String> _satuanJenis = const {};   // satuan master per jenis temuan, hanya untuk teks WA Inspeksi Jaringan (26 Nov 2026)
 
   DateTime get _kemarin {
     final k = Wib.dinding(DateTime.now());
@@ -115,6 +83,15 @@ class _ArsipTimViewState extends State<ArsipTimView> {
     final k = _kemarin;
     _rentang = DateTimeRange(start: DateTime(k.year, k.month, 1), end: k);
     unawaited(_muatLokal(bukaTerbaru: true));
+    if (widget.modul.kode == 'INSJAR') unawaited(_muatSatuan());
+  }
+
+  /// Master jenis temuan dari HP (atau unduhan) untuk satuan di teks WA; gagal / offline = kosong (semua "Titik" seperti dulu).
+  Future<void> _muatSatuan() async {
+    try {
+      final m = MasterInsJar(await widget.deps.insjar.master(widget.sesi));
+      if (mounted) setState(() => _satuanJenis = m.satuanJenis);
+    } catch (_) {/* tanpa satuan master */}
   }
 
   Future<void> _muatLokal({bool bukaTerbaru = false}) async {
@@ -230,7 +207,7 @@ class _ArsipTimViewState extends State<ArsipTimView> {
   }
 
   void _lihat(Map<String, dynamic> l) => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => _DetailArsipTim(modul: widget.modul, sesi: widget.sesi, laporan: l),
+        builder: (_) => _DetailArsipTim(modul: widget.modul, sesi: widget.sesi, laporan: l, satuanJenis: _satuanJenis),
       ));
 
   @override
@@ -324,7 +301,7 @@ class _ArsipTimViewState extends State<ArsipTimView> {
                       const SizedBox(height: 8),
                       Padding(
                         padding: const EdgeInsets.only(left: 24),
-                        child: _KartuHariArsip(modul: widget.modul, sesi: widget.sesi, l: l, onLihat: () => _lihat(l)),
+                        child: _KartuHariArsip(modul: widget.modul, sesi: widget.sesi, l: l, satuanJenis: _satuanJenis, onLihat: () => _lihat(l)),
                       ),
                     ],
                 ],
@@ -383,7 +360,8 @@ class _KartuGrupArsip extends StatelessWidget {
 }
 
 class _KartuHariArsip extends StatelessWidget {
-  const _KartuHariArsip({required this.modul, required this.sesi, required this.l, required this.onLihat});
+  const _KartuHariArsip({required this.modul, required this.sesi, required this.l, required this.onLihat, this.satuanJenis = const {}});
+  final Map<String, String> satuanJenis;
   final ModulArsipTim modul;
   final Sesi sesi;
   final Map<String, dynamic> l;
@@ -436,7 +414,7 @@ class _KartuHariArsip extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => tampilkanWa(context, judul: 'WA ${h['kodeHeader'] ?? ''}', teks: modul.waTeks(l, sesi)),
+              onPressed: () => tampilkanWa(context, judul: 'WA ${h['kodeHeader'] ?? ''}', teks: modul.waTeks(l, sesi, satuanJenis)),
               style: FilledButton.styleFrom(backgroundColor: AppColors.success600),
               icon: const Icon(Icons.send_rounded, size: 18),
               label: const Text('Kirim WA'),
@@ -449,7 +427,8 @@ class _KartuHariArsip extends StatelessWidget {
 }
 
 class _DetailArsipTim extends StatelessWidget {
-  const _DetailArsipTim({required this.modul, required this.sesi, required this.laporan});
+  const _DetailArsipTim({required this.modul, required this.sesi, required this.laporan, this.satuanJenis = const {}});
+  final Map<String, String> satuanJenis;
   final ModulArsipTim modul;
   final Sesi sesi;
   final Map<String, dynamic> laporan;
@@ -492,7 +471,7 @@ class _DetailArsipTim extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 14),
-          WaPanel(teks: modul.waTeks(laporan, sesi)),
+          WaPanel(teks: modul.waTeks(laporan, sesi, satuanJenis)),
         ]),
         ),
       ),
