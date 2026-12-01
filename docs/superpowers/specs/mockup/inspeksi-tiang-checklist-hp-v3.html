@@ -1,0 +1,152 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Mockup HP v3 — checklist inspeksi tiang (expand, wajib isi)</title><style>
+:root{--hijau:#0f6b45;--hijau2:#14855a;--emas:#c9a227;--tinta:#12211b;--redup:#5c6f66;--garis:#dbe6e0;--bg:#f2f6f3;--putih:#fff;--merah:#b3261e;--kuning:#f5c400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tinta);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:26px 0 10px;color:var(--hijau)}
+p.lead{color:var(--redup);margin:0 0 18px}
+.kartu{background:var(--putih);border:1px solid var(--garis);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,40,30,.05)}
+.kisi{display:grid;gap:14px}
+.dua{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.tiga{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kecil{font-size:12px;color:var(--redup)}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--redup)}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#e7f1ec;color:var(--hijau)}
+.chip.merah{background:#fdeceb;color:var(--merah)}
+.chip.abu{background:#eef1ef;color:var(--redup)}
+.chip.emas{background:#fdf6dc;color:#7a5c00}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+th{background:#eef4f0;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--redup)}
+.wadah{overflow:auto}
+.alur{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.kotak{flex:1 1 210px;min-width:200px;background:var(--putih);border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kotak b{display:block;font-size:12.5px;margin-bottom:4px}
+.panah{align-self:center;color:var(--emas);font-weight:900;font-size:18px}
+
+.hp{background:#0b1913;border-radius:30px;padding:10px;box-shadow:0 14px 30px rgba(10,30,20,.28)}
+.layar{background:#eef4f0;border-radius:22px;overflow:hidden;min-height:740px;display:flex;flex-direction:column;position:relative}
+.hd{background:linear-gradient(150deg,#0f6b45,#14855a 55%,#0a4d31);color:#fff;padding:16px 16px 22px;border-radius:0 0 26px 26px;position:relative}
+.hd::after{content:"";position:absolute;left:16px;right:16px;bottom:9px;height:2px;background:linear-gradient(90deg,rgba(201,162,39,.9),transparent)}
+.hd .kick{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;font-weight:900}
+.hd .t{font-size:18px;font-weight:900;margin-top:3px}
+.hd .s{font-size:11.5px;opacity:.85;margin-top:3px}
+.bodi{padding:12px 12px 22px;overflow:auto;flex:1}
+.grp{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2ebe6;border-radius:13px;padding:11px 12px;margin:10px 0 8px;box-shadow:0 1px 2px rgba(16,40,30,.04)}
+.grp b{flex:1;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#0f6b45}
+.grp .n{font-size:10px;font-weight:900;color:#657a70;background:#f1f6f3;border-radius:99px;padding:2px 8px}
+.grp .ar{color:#0f6b45;font-weight:900;font-size:13px}
+.grp.tutup{border-style:dashed;background:#fbfdfc}
+.it{background:#fff;border:1px solid #e2ebe6;border-radius:16px;padding:12px;margin-bottom:10px}
+.it.galat{border-color:#d9534f;box-shadow:0 0 0 2px rgba(217,83,79,.10)}
+.it .atas{display:flex;align-items:flex-start;gap:8px}
+.it .kode{font-size:9.5px;font-weight:900;color:#7d8f86;background:#f1f6f3;border-radius:6px;padding:2px 6px;margin-top:1px}
+.it .lb{flex:1;font-size:13px;font-weight:800;line-height:1.35}
+.it .fs{font-size:10px;font-weight:800;color:#7a5c00;background:#fdf6dc;border-radius:6px;padding:2px 6px}
+.it .bwh{display:flex;align-items:center;gap:9px;margin-top:11px}
+.pil{flex:1;display:flex;gap:4px;background:#f1f6f3;border:1px solid #e4ede8;border-radius:12px;padding:4px}
+.pil span{flex:1;text-align:center;font-size:10px;font-weight:800;padding:8px 2px;border-radius:9px;color:#657a70;white-space:nowrap}
+.pil span.on{background:#0f6b45;color:#fff}
+.pil span.on.mrh{background:#b3261e}
+.pil span.on.abu{background:#8b9a92}
+.foto{width:52px;height:52px;flex:0 0 52px;border-radius:13px;border:1.5px dashed #cfdfd6;display:grid;place-items:center;background:#fbfdfc;color:#8aa196;font-size:16px;position:relative;text-align:center;line-height:1.1;font-weight:800}
+.foto.wajib{border-color:#d9534f;border-style:dashed;color:#b3261e;background:#fdf4f4}
+.foto.punya{border:1.5px solid #0f6b45;background:linear-gradient(140deg,#dff0e7,#bfe0cf);color:#0f6b45}
+.foto small{font-size:8px;display:block;font-weight:800}
+.ket{margin-top:9px}
+.ket input{width:100%;border:1px solid #dbe8e2;border-radius:9px;padding:9px 10px;font-size:11.5px;background:#f7fbf9;color:#4c6459}
+.ket .wj{color:#b3261e;font-weight:800;font-size:10px;margin-top:5px}
+.gagal{margin:0 0 10px;background:#fdecea;border:1px solid #f3c1bd;color:#8f1d18;border-radius:12px;padding:10px 12px;font-size:11.5px;font-weight:700}
+.bt{display:block;width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#0f6b45,#14855a);color:#fff;font-weight:900;font-size:13.5px}
+.bt.garis{background:#fff;color:#0f6b45;border:1.5px solid #cfe3d8}
+.tutup-pe{position:absolute;inset:0;background:rgba(8,24,17,.72);display:grid;place-items:center;border-radius:22px;padding:16px}
+.pe{background:#fff;border-radius:18px;overflow:hidden;width:100%;max-width:280px}
+.pe .img{height:230px;background:linear-gradient(150deg,#bfe0cf,#8fc9ad 45%,#5ba783);display:grid;place-items:center;color:#0b3f2b;font-size:13px;font-weight:900}
+.pe .kaki{padding:12px;display:flex;gap:8px}
+.pe .kaki button{flex:1;padding:10px;border-radius:11px;border:1.5px solid #d6e6de;background:#fff;color:#0f6b45;font-weight:800;font-size:12px}
+.pe .kaki button.hijau{background:#0f6b45;color:#fff}
+</style></head>
+<body><div class="wrap"><h1>Mockup HP v3 — Checklist Inspeksi Tiang</h1>
+<p class="lead">Kelompok bisa dibuka/tutup. Semua item wajib dipilih. Bila “Ada Temuan”: foto + keterangan wajib; kalau kosong, simpan ditolak dan kolom ditandai. Tombol “+ Temuan lagi” dihapus — temuan mengikuti kriteria item.</p>
+<div class="kisi dua">
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">Segmen PLS-C0215 · GPS ±6 m</div></div>
+ <div class="bodi">
+  <div class="grp"><b>Isolator</b><span class="n">2/3 terisi</span><span class="ar">▾</span></div>
+  <div class="it">
+    <div class="atas"><span class="kode">01</span><span class="lb">Isolator Fasa R</span><span class="fs">Jalan</span></div>
+    <div class="bwh"><div class="pil"><span class="">Baik</span><span class="on mrh">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto punya">📷</div></div><div class="ket"><input value="Retak, 1 sirip pecah" placeholder="Keterangan temuan (wajib)"></div></div>
+  <div class="it">
+    <div class="atas"><span class="kode">02</span><span class="lb">Isolator Fasa S</span><span class="fs">Tengah</span></div>
+    <div class="bwh"><div class="pil"><span class="on">Baik</span><span class="">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto">＋</div></div></div>
+  <div class="it">
+    <div class="atas"><span class="kode">03</span><span class="lb">Isolator Fasa T</span><span class="fs">Hutan</span></div>
+    <div class="bwh"><div class="pil"><span class="">Baik</span><span class="">Ada Temuan</span><span class="on abu">Belum Dicek</span></div><div class="foto">＋</div></div></div>
+  <div class="grp tutup"><b>Andongan</b><span class="n">0/3 terisi</span><span class="ar">▸</span></div>
+  <div class="grp tutup"><b>ROW</b><span class="n">0/2 terisi</span><span class="ar">▸</span></div>
+  <p class="kecil">Mengetuk judul kelompok membuka/menutup isinya. Jumlah terisi tampil di kanan supaya tahu mana yang belum.</p>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 1 — kelompok bisa dilipat</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">Segmen PLS-C0215 · GPS ±6 m</div></div>
+ <div class="bodi">
+  <div class="grp"><b>Isolator</b><span class="n">2/3 terisi</span><span class="ar">▾</span></div>
+  <div class="it">
+    <div class="atas"><span class="kode">01</span><span class="lb">Isolator Fasa R</span><span class="fs">Jalan</span></div>
+    <div class="bwh"><div class="pil"><span class="">Baik</span><span class="on mrh">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto wajib" style="font-size:15px">📷<small>wajib</small></div></div><div class="ket"><input placeholder="Keterangan temuan (wajib)"><div class="wj">Keterangan &amp; foto wajib diisi bila Ada Temuan</div></div></div>
+  <div class="it">
+    <div class="atas"><span class="kode">02</span><span class="lb">Isolator Fasa S</span><span class="fs">Tengah</span></div>
+    <div class="bwh"><div class="pil"><span class="on">Baik</span><span class="">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto">＋</div></div></div>
+  <div class="gagal">Belum bisa disimpan — item 01 “Isolator Fasa R” berstatus Ada Temuan tetapi <b>foto</b> dan <b>keterangan</b> masih kosong.</div>
+  <div class="it galat">
+    <div class="atas"><span class="kode">03</span><span class="lb">Isolator Fasa T</span><span class="fs">Hutan</span></div>
+    <div class="bwh"><div class="pil"><span class="">Baik</span><span class="">Ada Temuan</span><span class="on abu">Belum Dicek</span></div><div class="foto">＋</div></div></div>
+  <button class="bt">Simpan Checklist Tiang</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 2 — simpan ditolak karena belum lengkap</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">Segmen PLS-C0215 · GPS ±6 m</div></div>
+ <div class="bodi">
+  <div class="grp"><b>ROW &amp; Perlengkapan</b><span class="n">3/3 terisi</span><span class="ar">▾</span></div>
+  <div class="it">
+    <div class="atas"><span class="kode">07</span><span class="lb">ROW Antar Gawang</span></div>
+    <div class="bwh"><div class="pil"><span class="">Baik</span><span class="on mrh">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto punya">📷</div></div><div class="ket"><input value="Ranting 1,5 m dari konduktor fasa R" placeholder="Keterangan temuan (wajib)"></div></div>
+  <div class="it">
+    <div class="atas"><span class="kode">08</span><span class="lb">Traves</span></div>
+    <div class="bwh"><div class="pil"><span class="on">Baik</span><span class="">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto">＋</div></div></div>
+  <div class="it">
+    <div class="atas"><span class="kode">09</span><span class="lb">Top Ties</span></div>
+    <div class="bwh"><div class="pil"><span class="on">Baik</span><span class="">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto">＋</div></div></div>
+  <div class="grp tutup"><b>Konduktor</b><span class="n">0/3 terisi</span><span class="ar">▸</span></div>
+  <button class="bt">Simpan Checklist Tiang</button>
+  <button class="bt garis">Tutup &amp; Lanjut Tiang Berikutnya</button>
+ </div>
+</div></div><p class="kecil" style="text-align:center">Layar 3 — semua terisi, siap simpan</p></div>
+
+<div><div class="hp"><div class="layar">
+ <div class="hd"><div class="kick">Checklist · B0071</div><div class="t">Periksa Tiang</div><div class="s">Foto temuan</div></div>
+ <div class="bodi">
+  <div class="grp"><b>Isolator</b><span class="n">1/3 terisi</span><span class="ar">▾</span></div>
+  <div class="it">
+    <div class="atas"><span class="kode">01</span><span class="lb">Isolator Fasa R</span><span class="fs">Jalan</span></div>
+    <div class="bwh"><div class="pil"><span class="">Baik</span><span class="on mrh">Ada Temuan</span><span class="">Belum Dicek</span></div><div class="foto punya">📷</div></div><div class="ket"><input value="Retak, 1 sirip pecah" placeholder="Keterangan temuan (wajib)"></div></div>
+ </div>
+ <div class="tutup-pe"><div class="pe">
+   <div class="img">FOTO TEMUAN (BESAR)</div>
+   <div class="kaki"><button>Ambil Ulang</button><button class="hijau">Tutup</button></div>
+ </div></div>
+</div></div><p class="kecil" style="text-align:center">Layar 4 — foto dibesarkan saat diketuk</p></div>
+
+</div>
+<div class="kartu" style="margin-top:16px"><b>Aturan yang digambar di mockup ini</b>
+<ul class="kecil" style="margin:6px 0 0 18px;padding:0">
+<li>Kelompok (Isolator, Andongan, ROW, Perlengkapan, Konduktor) bisa dilipat; lencana “n/m terisi”.</li>
+<li>Setiap item wajib salah satu: Baik / Ada Temuan / Belum Dicek. Masih kosong = simpan ditolak.</li>
+<li>Ada Temuan → foto (52 px, ketuk untuk besar) dan keterangan wajib. Kosong = tolak + kolom bertanda merah.</li>
+<li>Tombol “+ Temuan lagi pada item ini” <b>dihapus</b>: temuan mengikuti kriteria item (1 item = 1 temuan).</li>
+</ul></div>
+</div></body></html>
