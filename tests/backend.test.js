@@ -237,6 +237,11 @@ function sheetPalsu(log) {
     }),
     appendRow: (v) => { log.push('TULIS:' + nama); data.push(v.map(sel)); },
     deleteRow: (r) => { log.push('HAPUS:' + nama); data.splice(r - 1, 1); },
+    // 1 Des 2026: perlengkapan sheet menambah kolom baru (insjar_realisasi panjang_km dst.) -> perlu API sisip
+    getMaxColumns: () => Math.max(26, data[0].length),
+    insertColumnBefore: (c) => { data.forEach((b) => { while (b.length < c - 1) b.push(''); b.splice(c - 1, 0, ''); }); log.push('SISIP:' + nama); },
+    insertColumnsAfter: (c, n) => { data.forEach((b) => { while (b.length < c + n) b.push(''); }); log.push('SISIP:' + nama); },
+    moveColumns: (range, ke) => { log.push('PINDAH:' + nama); },
   });
   return buat;
 }
@@ -8552,6 +8557,8 @@ test('v1.0.5 ADMIN_siapkanSheetInsJar: kolom section_awal / section_akhir / segm
   const sh = x.sheets.i.insjar_realisasi;
   sh.data.length = 0; sh.data.push(lama.slice(), isi.slice());
   sh.deleteColumn = (c) => { sh.data.forEach((b) => b.splice(c - 1, 1)); };
+  // 1 Des 2026: kolom baru (panjang_km dst.) ditambahkan di ujung -> perlengkapan sheet memakai insertColumnBefore
+  sh.insertColumnBefore = (c, n = 1) => { sh.data.forEach((b) => { for (let i = 0; i < n; i++) b.splice(c - 1, 0, ''); }); };
   x.h.ADMIN_cekSheetInsJar();
   assert.deepStrictEqual(sh.data[0], lama, 'cek tidak mengubah apa pun');
   assert.strictEqual(x.h.ADMIN_siapkanSheetInsJar(), 0);

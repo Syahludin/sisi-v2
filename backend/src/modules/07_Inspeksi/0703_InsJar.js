@@ -45,6 +45,8 @@ var INSJAR_HEADER_ = {
   insjar_realisasi: ['nomor', 'kode_header', 'kode_realisasi', 'tanggal', 'hari', 'ulp', 'tim', 'penyulang', 'tier',
     'section', 'total_tiang', 'jumlah_temuan',
     'realisasi_id', 'header_id', 'tim_id'].concat(INSJAR_AUDIT_)
+        // 1 Des 2026: realisasi dihitung dari tiang yang diinspeksi (bukan total tiang x 0,05)
+        .concat(['panjang_km', 'metode_panjang', 'status_panjang', 'tiang_awal_id', 'tiang_akhir_id'])
 };
 
 /** v1.0.5: kolom lama yang dihapus ADMIN_siapkanSheetInsJar (sesudah cadangan spreadsheet dibuat). */
@@ -103,7 +105,8 @@ var TEMUAN_HEADER_ = {
 var INSJAR_MASTER_HEADER_ = {
   // C4A: uiw_* = padanan Daftar Kategori file UIW (kode A1..C3, kategori Komponen / Peralatan / Pohon, nama temuan UIW)
   db_Jenis_Temuan: ['nomor', 'jenis_temuan', 'objek_inspeksi', 'tier_inspeksi', 'urutan', 'aktif', 'jenis_temuan_id', 'revision', 'timestamp_update', 'diubah_oleh',
-    'uiw_kode', 'uiw_kategori', 'uiw_temuan']
+    'uiw_kode', 'uiw_kategori', 'uiw_temuan',
+    'satuan']   // 26 Nov 2026: satuan volume (Titik / Gwg / Btg ...), dibaca web (rekap temuan) dan HP (laporan WA)
 };
 
 var INSJAR_KET_TL_ = ['P0', 'Perlu Padam', 'Tidak Padam'];
@@ -152,6 +155,7 @@ function tabelInsJar_(nama) {
     var beda = bedaStruktur_(t.header.slice(0, hk.length), hk);
     if (beda.length) throw new SisiError_('STRUKTUR_BERUBAH', nama + ' ' + beda.slice(0, 3).join('; '));
   }
+  if (WO_TAB_BEREVISI_.indexOf(nama) !== -1) t.revProp = WO_REV_PROP_;   // review 22 Nov 2026: tulis = cache getWoTim basi
   return t;
 }
 
@@ -268,9 +272,97 @@ function jenisTemuanAktifInsJar_(objek, tier) {
       jenisTemuanId: String(r.jenis_temuan_id), nama: String(r.jenis_temuan).trim(),
       objekInspeksi: objekTemuanMaster_(r), tierInspeksi: tierTemuanMaster_(r),
       // C4A (15 Nov 2026): padanan Daftar Kategori UIW, untuk ringkasan / label kategori di HP
-      uiwKode: String(r.uiw_kode || '').trim(), uiwKategori: String(r.uiw_kategori || '').trim(), uiwTemuan: String(r.uiw_temuan || '').trim()
+      uiwKode: String(r.uiw_kode || '').trim(), uiwKategori: String(r.uiw_kategori || '').trim(), uiwTemuan: String(r.uiw_temuan || '').trim(),
+      satuan: String(r.satuan || '').trim()
     };
   });
+}
+
+/**
+ * 26 Nov 2026 (Master Guswan): satuan tiap jenis temuan, disimpan di kolom `satuan` db_Jenis_Temuan. Tabel ini hanya nilai awal untuk
+ * ADMIN_isiSatuanJenisTemuan (isi sel kosong); sumber kebenaran sesudahnya adalah kolom di sheet master. Sama dengan
+ * docs/superpowers/specs/satuan-jenis-temuan.tsv.
+ */
+var SATUAN_JENIS_TEMUAN_ = {
+  "Isolator Tarik Flash": "Titik",
+  "Isolator Tarik Gompel": "Titik",
+  "Isolator Tarik Iler": "Titik",
+  "Isolator Tumpu Flash": "Titik",
+  "Isolator Tumpu Gompel": "Titik",
+  "Isolator Tumpu Miring": "Titik",
+  "Sarang Semut di Isolator": "Titik",
+  "1 Arrester Tidak Ada": "Titik",
+  "Arrester Rusak": "Titik",
+  "Travers Bengkok": "Titik",
+  "Travers Miring": "Titik",
+  "Top Ties Lepas dari SUTM": "Titik",
+  "Joint Panas": "Titik",
+  "Suhu Schoen >50°": "Titik",
+  "Suhu LBS >40°": "Titik",
+  "Suhu LBS >50°": "Titik",
+  "Kawat Rantas": "Titik",
+  "Layang - Layang": "Titik",
+  "SUTM Hampir Lepas": "Titik",
+  "Andongan SUTM Kendur (Fasa R)": "Titik",
+  "Andongan SUTM Kendur (Fasa S)": "Titik",
+  "Andongan SUTM Kendur (Fasa T)": "Titik",
+  "Pangkas": "Gwg",
+  "Rabas": "Gwg",
+  "Rabas / Tebang": "Btg",
+  "Akar Merambat": "Titik",
+  "Sarang Burung di Jaringan": "Titik",
+  "Skur GW Kendur": "Titik",
+  "Skur GW Lepas": "Titik",
+  "Skur GW Putus": "Titik",
+  "Skur HGW Lepas": "Titik",
+  "Skur HGW Putus": "Titik",
+  "Tiang GSW Miring": "Titik",
+  "Tiang HGW Miring": "Titik",
+  "Tiang Miring": "Titik",
+  "Tiang Retak Mayor": "Titik",
+  "Tiang Retak Minor": "Titik",
+  "Manset Tiang Pecah": "Titik",
+  "Arrester Jebol": "Titik",
+  "Arrester Tidak Ada": "Titik",
+  "Grounding Arrseter Trafo Tidak Ada": "Titik",
+  "Grounding Netral Trafo Tidak Ada": "Titik",
+  "Konstruksi Grounding Arrester dan Grounding Trafo di Gabung": "Titik",
+  "Tidak Ada Grounding": "Titik",
+  "Dinding Berlubang": "Titik",
+  "Lantai Berlubang": "Titik",
+  "Pintu Copot": "Titik",
+  "Ampere Oli Berminyak": "Titik",
+  "Busbar Korona": "Titik",
+  "Manset Pecah": "Titik",
+  "Pipa Puding Keropos": "Titik",
+  "Sepatu Kabel Bushing TM Korona": "Titik",
+  "Sepatu Kabel Bushing TR Korona": "Titik",
+  "Trafo Rembes": "Titik"
+};
+
+/**
+ * Isi kolom `satuan` db_Jenis_Temuan yang masih KOSONG dari SATUAN_JENIS_TEMUAN_ (nama jenis persis). Sel yang sudah terisi tidak ditimpa.
+ * uji = true: hanya melapor. Jawaban { diisi, kosong, tidakDikenal } (kosong = sel kosong sebelum jalan; tidakDikenal = nama tak ada di tabel).
+ */
+function ADMIN_isiSatuanJenisTemuan(uji) {
+  pastikanPemilik_();
+  var hasil = { diisi: 0, kosong: 0, tidakDikenal: 0 };
+  denganLock_(function () {
+    var t = tabel_('MASTER_SHEET_ID', INSJAR_SHEET_.JENIS_TEMUAN);
+    var col = t.header.indexOf('satuan');
+    if (col === -1) throw new SisiError_('SHEET_TIDAK_SIAP', 'kolom satuan belum ada di db_Jenis_Temuan: jalankan ADMIN_siapkanSheetInsJar dulu');
+    t.rows.forEach(function (r) {
+      var nama = String(r.jenis_temuan || '').trim();
+      if (!nama || String(r.satuan || '').trim()) return;
+      hasil.kosong++;
+      if (!Object.prototype.hasOwnProperty.call(SATUAN_JENIS_TEMUAN_, nama)) { hasil.tidakDikenal++; console.log('satuan: "' + nama + '" tidak ada di tabel bawaan, dibiarkan kosong'); return; }
+      if (uji) { console.log('satuan: "' + nama + '" AKAN diisi ' + SATUAN_JENIS_TEMUAN_[nama]); return; }
+      t.sheet.getRange(r._baris, col + 1).setValue(SATUAN_JENIS_TEMUAN_[nama]);
+      hasil.diisi++;
+    });
+  });
+  console.log((uji ? '[UJI] ' : '') + 'satuan jenis temuan: diisi ' + hasil.diisi + ', kosong ' + hasil.kosong + ', tidak dikenal ' + hasil.tidakDikenal);
+  return hasil;
 }
 
 function jenisTemuanInsJar_(jenisTemuanId, objek, tier) {
@@ -303,6 +395,7 @@ function temuanKeHpInsJar_(t) {
     noGardu: String(t.no_gardu || ''), garduId: String(t.gardu_id || ''), temuanAsalId: String(t.temuan_asal_id || ''),
     belumDiperbaiki: String(t.belum_diperbaiki || ''),
     c4aId: String(t.c4a_id || ''), uniqueid: String(t.uniqueid || ''), ketTindakLanjut: String(t.keterangan_tindak_lanjut || ''),   // C4A (15 Nov 2026)
+    dibuatOleh: String(t.dibuat_oleh || ''),   // review 22 Nov 2026: HP hanya menawarkan ubah temuan C4A milik akun sendiri (ubahTemuanInspeksi_)
     // v1.0.10: WO tindak lanjut
     wo: { status: String(t.status_wo || ''), timId: String(t.tim_tindak_lanjut_id || ''), tim: String(t.tim_tindak_lanjut || ''),
           jenisTim: String(t.jenis_tim_tindak_lanjut || ''), catatanAdmin: String(t.catatan_admin || ''),
@@ -699,11 +792,25 @@ function ubahTemuanInspeksi_(sesi, data) {
     jenisTemuanId: INSJAR_ISI_TEMUAN_.jenisTemuanId, nomorTiang: INSJAR_ISI_TEMUAN_.nomorTiang, deskripsi: INSJAR_ISI_TEMUAN_.deskripsi,
     koordinat: INSJAR_ISI_TEMUAN_.koordinat, ketTindakLanjut: { tipe: 'pilihan', wajib: true, pilihan: INSJAR_KET_TL_ }
   });
+  var konfH = inspeksiBacaKonf_();
+  if (konfH) {
+    // inspeksi di Hostinger: aturan (temuan admin C4A, pembuat / SUPER, WO belum jalan, revision) ditegakkan di internal_inspeksi.php
+    var isi = { aksi: 'ubah_temuan_c4a', temuanId: d.temuanId, revision: d.revision, userId: sesi.userId, role: sesi.role, jenisTemuanId: d.jenisTemuanId, ketTindakLanjut: d.ketTindakLanjut };
+    if (d.nomorTiang) isi.nomorTiang = d.nomorTiang;
+    if (d.deskripsi) isi.deskripsi = d.deskripsi;
+    if (d.koordinat) isi.koordinat = d.koordinat.teks;
+    var h = kirimInternalInspeksi_(konfH, isi);
+    auditLog_(sesi, 'C4A_TEMUAN_UBAH', h.kodeTemuan, d.jenisTemuanId + ' · ' + d.ketTindakLanjut, 'MOBILE', headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
+    jadwalkanSinkronUiw_();
+    return h;
+  }
   return denganLock_(function () {
     var tt = tabelInsJar_(INSJAR_SHEET_.TEMUAN);
     var t = tt.rows.filter(function (x) { return String(x.temuan_id) === String(d.temuanId); })[0];
     if (!t) throw new SisiError_('DATA_TIDAK_DITEMUKAN', d.temuanId);
     if (String(t.sumber) !== 'ADMIN' || !String(t.c4a_id || '')) throw new SisiError_('AKSES_DITOLAK', 'hanya temuan admin C4A');
+    // review Minggu 22 Nov 2026: sama dengan laporan C4A (milik akun): pembuat temuan, atau SUPER untuk koreksi
+    if (String(t.dibuat_oleh) !== String(sesi.userId) && sesi.role !== 'SUPER') throw new SisiError_('BUKAN_MILIK_ANDA', d.temuanId);
     cekTemuanBolehDiubahWo_(t);
     if (Number(t.revision) !== d.revision) throw new SisiError_('KONFLIK_REVISION', d.temuanId);
     var jenis = jenisTemuanInsJar_(d.jenisTemuanId, INSJAR_OBJEK_, String(t.tier_inspeksi || t.tier || ''));
@@ -750,7 +857,7 @@ function getTemuanInspeksi_(sesi, data) {
     if (hari > TEMUAN_RENTANG_MAKS_HARI_) throw new SisiError_('RENTANG_TERLALU_PANJANG', String(hari));
     // tanggal dihitung sekali per baris (bukan di tiap perbandingan sort)
     var rentang = tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.map(function (t) { return { t: t, tg: tglInsJar_(t) }; }).filter(function (x) {
-      return x.tg >= d.dari && x.tg <= d.sampai && (!d.penyulang || String(x.t.penyulang).trim() === d.penyulang);
+      return !temuanBatalWo_(x.t) && x.tg >= d.dari && x.tg <= d.sampai && (!d.penyulang || String(x.t.penyulang).trim() === d.penyulang);
     }).sort(function (a, b) {
       return a.tg < b.tg ? 1 : a.tg > b.tg ? -1 : String(a.t.kode_temuan).localeCompare(String(b.t.kode_temuan));
     });
@@ -760,7 +867,7 @@ function getTemuanInspeksi_(sesi, data) {
   }
   var tanggal = d.tanggal || tanggalHariIniHartek_();
   var rows = tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.filter(function (t) {
-    return tglInsJar_(t) === tanggal && (!d.penyulang || String(t.penyulang).trim() === d.penyulang);
+    return !temuanBatalWo_(t) && tglInsJar_(t) === tanggal && (!d.penyulang || String(t.penyulang).trim() === d.penyulang);
   }).sort(function (a, b) { return String(a.kode_temuan).localeCompare(String(b.kode_temuan)); });
   return { tanggal: tanggal, temuan: rows.map(temuanKeHpInsJar_) };
 }
