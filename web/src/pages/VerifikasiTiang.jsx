@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import BarisKpi from '../components/BarisKpi.jsx';
 import Ikon from '../components/Ikon.jsx';
 import SisiLoader from '../components/SisiLoader.jsx';
+import Dialog from '../components/Dialog.jsx';
+import { aksiMenu } from '../katalog.js';
 import { kodeGalat, pesan } from '../pesan.js';
-import { hitungStatusTiang, persenJalur, SARING_TIANG, saringTiang, selesaiJalur, statusTiang, totalJalur } from '../tiang.js';
+import { hitungStatusTiang, kpiTiang, MENU_TIANG, persenJalur, SARING_TIANG, saringTiang, selesaiJalur, statusTiang, totalJalur } from '../tiang.js';
+import DetailTiang from './verifikasiTiang/DetailTiang.jsx';
 import './verifikasiTiang.css';
 
 /**
  * Verifikasi Tiang (menu OPS_VERIFIKASI_TIANG, ADMIN / SUPER). Pola daftar + rincian (spec desain Hijau Rimba S6 A): kiri = jalur dengan
  * progres, kanan = tiang jalur terpilih (getTiangJalur, dimuat saat jalur dibuka, disimpan per jalur sampai Muat Ulang) dengan saringan
- * status. Layar sempit: dua langkah (daftar jalur -> rincian, tombol kembali). Verifikasi tetap hanya dari HP. Logika murni di tiang.js.
+ * status. Layar sempit: dua langkah (daftar jalur -> rincian, tombol kembali). Logika murni di tiang.js.
  */
-export default function VerifikasiTiang({ api }) {
+export default function VerifikasiTiang({ api, sesi }) {
+  const aksi = sesi ? aksiMenu(sesi, MENU_TIANG) : '';
   const [jalur, setJalur] = useState(null);
+  const [ukuran, setUkuran] = useState([]);
+  const [pilihan, setPilihan] = useState(null);   // konstruksi / jaringan / segmen / switching (pilihan penyulang di detail tiang)
+  const [antre, setAntre] = useState([]);          // tiang menunggu verifikasi (data awal petugas / tiang baru), terlama dulu
+  const [dibuka, setDibuka] = useState(null);      // { t (tiang) }
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
   const [pilih, setPilih] = useState('');
@@ -22,9 +31,12 @@ export default function VerifikasiTiang({ api }) {
   const muat = useCallback(async (opsi = {}) => {
     setMemuat(true); setGalat('');
     try {
-      const j = (await api('getVerifikasiTiang', {}, { batasMs: 120000, ...opsi })).data.jalur || [];
-      setJalur(j);
+      const d = (await api('getVerifikasiTiang', {}, { batasMs: 120000, ...opsi })).data;
+      setJalur(d.jalur || []);
+      setUkuran(d.ukuran || []);
+      setPilihan({ konstruksi: d.konstruksi || [], jaringan: d.jaringan || [], segmen: d.segmen || [], switching: d.switching || [], peralatan: d.peralatan || [] });
       setTiang({});
+      api('getAntrianTiang', {}).then((r) => setAntre(r.data.tiang || [])).catch(() => setAntre([]));   // tambahan: gagal tidak mengganggu daftar jalur
     } catch (e) { setGalat(pesan(kodeGalat(e))); }
     setMemuat(false);
   }, [api]);
@@ -43,29 +55,52 @@ export default function VerifikasiTiang({ api }) {
     }
   }, [api, tiang]);
 
+  /** Buka detail satu tiang. Dari antrean, datanya lengkap diambil dulu (getTiangDataAwal); dari tabel jalur sudah lengkap. */
+  const bukaDetail = useCallback(async (x) => {
+    setDibuka(null);
+    if (x.sirkuit) { setDibuka({ t: x }); return; }
+    try {
+      const d = (await api('getTiangDataAwal', { tiangId: x.tiangId })).data;
+      if (d.tiang?.[0]) setDibuka({ t: d.tiang[0] });
+    } catch (e) { setGalat(pesan(kodeGalat(e))); }
+  }, [api]);
+
+  // muat() mengosongkan daftar tiang per jalur, jadi jalur yang terbuka dimuat ulang SESUDAHNYA (kalau bersamaan, panel bisa kosong)
+  const selesaiSimpan = useCallback(async (baru) => {
+    setDibuka({ t: baru });
+    const kode = pilih || baru.kode;
+    await muat({ langsung: true });
+    if (kode) buka(kode, true);
+  }, [buka, muat, pilih]);
+
   const t = jalur ? totalJalur(jalur) : null;
   return (
     <div className="hlm vt">
       <header className="hlm-header">
         <div className="hlm-judul">
+          <span className="hlm-label">Jaringan &amp; Gardu</span>
           <h1>Verifikasi Tiang</h1>
-          <p>Progres verifikasi tiang TM per jalur. Pilih jalur untuk melihat tiangnya; verifikasi dikerjakan dari HP.</p>
+          <p>Progres verifikasi tiang TM per jalur. Data awal dari petugas diverifikasi di sini atau dari HP; tiang terverifikasi terkunci; data bisa diedit admin langsung di detail tiang, foto hanya dari HP. Target 90% sebelum temuan per tiang dimulai, hanya tiang lengkap dengan foto lapangan yang dihitung.</p>
         </div>
         <div className="hlm-aksi">
           <button type="button" className="k-tombol k-tombol--garis" onClick={() => muat({ langsung: true })} disabled={memuat}>
             {memuat ? <SisiLoader ukuran={16} label="Memuat" /> : <Ikon nama="ulang" ukuran={16} />}Muat Ulang
           </button>
         </div>
+        {jalur && <BarisKpi sel={kpiTiang(t, jalur.length)} />}
       </header>
       {galat && <p className="k-pesan k-pesan--galat" role="alert">{galat}</p>}
+      {antre.length > 0 && <Antrean antre={antre} onBuka={bukaDetail} />}
+      <Dialog buka={!!dibuka} judul={dibuka ? (dibuka.t.nomorTiang || dibuka.t.nama || dibuka.t.tiangId) : ''} sub="Detail tiang" onTutup={() => setDibuka(null)} lebar="min(1180px, 97vw)" tombolTutup>
+        {dibuka && <DetailTiang key={dibuka.t.tiangId + ':' + (dibuka.t.revision ?? '')} t={dibuka.t} api={api} aksi={aksi} pilihan={pilihan} kode={dibuka.t.kode || pilih} ukuranPilihan={ukuran} onTutup={() => setDibuka(null)} onSelesai={selesaiSimpan} />}
+      </Dialog>
       {!jalur && memuat && <div className="k-tengah"><SisiLoader ukuran={40} label="Memuat" /></div>}
       {jalur && (
         <>
-          <Ringkasan t={t} jumlahJalur={jalur.length} />
           {!jalur.length ? <p className="k-kosong">Belum ada tiang. Jalankan migrasi tiang dari ITB (ADMIN_migrasiTiangItb).</p> : (
             <div className={'vt-split' + (pilih ? ' vt-split--rincian' : '')}>
               <DaftarJalur jalur={jalur} pilih={pilih} onPilih={buka} />
-              <Rincian j={jalur.find((x) => x.kode === pilih)} isi={tiang[pilih]} onKembali={() => setPilih('')} onUlang={() => buka(pilih, true)} />
+              <Rincian j={jalur.find((x) => x.kode === pilih)} isi={tiang[pilih]} onKembali={() => setPilih('')} onUlang={() => buka(pilih, true)} onBuka={bukaDetail} />
             </div>
           )}
         </>
@@ -74,25 +109,22 @@ export default function VerifikasiTiang({ api }) {
   );
 }
 
-function Ringkasan({ t, jumlahJalur }) {
-  const persen = persenJalur(t);
+/** Tiang yang menunggu verifikasi admin: data awal petugas inspeksi jaringan dan tiang baru dari lapangan (perlu review). */
+function Antrean({ antre, onBuka }) {
   return (
-    <section className="vt-ringkas">
-      <div className="vt-total">
-        <b>{persen}%</b>
-        <div>
-          <span>{selesaiJalur(t)} dari {t.jumlah} tiang selesai · {jumlahJalur} jalur</span>
-          <i className="vt-bar" role="progressbar" aria-valuenow={persen} aria-valuemin={0} aria-valuemax={100}><i style={{ width: persen + '%' }} /></i>
-          <small>Target 90% sebelum temuan per tiang dimulai. Hanya tiang lengkap dengan foto lapangan yang dihitung.</small>
-        </div>
-      </div>
-      <div className="k-stat vt-stat">
-        <div className="vt-stat--ok"><b>{t.terverifikasi}</b><small>Terverifikasi</small></div>
-        <div className="vt-stat--draf"><b>{t.perluDilengkapi || 0}</b><small>Perlu Dilengkapi</small></div>
-        <div className="vt-stat--tolak"><b>{t.perluPerbaikan}</b><small>Perlu Perbaikan</small></div>
-        <div className="vt-stat--belum"><b>{t.tidakDitemukan}</b><small>Tidak Ditemukan</small></div>
-        <div className="vt-stat--cek"><b>{t.bertanda}</b><small>Bertanda Cek</small></div>
-      </div>
+    <section className="vt-antrean" aria-label="Menunggu verifikasi">
+      <h2>Menunggu verifikasi <span className="vt-chip-n">{antre.length}</span></h2>
+      <ul>
+        {antre.slice(0, 30).map((a) => (
+          <li key={a.tiangId}>
+            <button type="button" onClick={() => onBuka(a)}>
+              <b>{a.nomorUsulan || a.nama || a.tiangId}</b>
+              <span className="vt-sub">{[a.perluReview ? 'Tiang baru' : 'Data awal', a.dataAwalOleh && 'oleh ' + a.dataAwalOleh, a.kode].filter(Boolean).join(' · ')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {antre.length > 30 && <p className="vt-sub">+{antre.length - 30} lagi, kerjakan yang teratas dulu.</p>}
     </section>
   );
 }
@@ -137,7 +169,7 @@ function DaftarJalur({ jalur, pilih, onPilih }) {
   );
 }
 
-function Rincian({ j, isi, onKembali, onUlang }) {
+function Rincian({ j, isi, onKembali, onUlang, onBuka }) {
   const [status, setStatus] = useState('');
   const [cari, setCari] = useState('');
   const el = useRef(null);
@@ -192,7 +224,7 @@ function Rincian({ j, isi, onKembali, onUlang }) {
           {!tampil.length ? <p className="k-kosong">Tidak ada tiang dengan saringan ini.</p> : (
             <div className="k-tabel-bungkus">
               <table className="k-tabel vt-tabel">
-                <thead><tr><th>Status</th><th>Tiang</th><th>Foto</th><th>Koordinat</th><th>Diverifikasi</th><th>Catatan</th></tr></thead>
+                <thead><tr><th>Status</th><th>Tiang</th><th>Peralatan</th><th>Foto</th><th>Koordinat</th><th>Diverifikasi</th><th>Catatan</th><th aria-label="Detail" /></tr></thead>
                 <tbody>
                   {tampil.map((x) => {
                     const s = statusTiang(x);
@@ -200,7 +232,8 @@ function Rincian({ j, isi, onKembali, onUlang }) {
                     return (
                       <tr key={x.tiangId}>
                         <td><span className={'k-status k-status--' + s.kelas}>{s.label}</span></td>
-                        <td><b>{x.nama || x.tiangId}</b><span className="vt-sub">{[x.jenisTiang || x.jenisTiangAset, x.ukuranTiang || x.ukuranTiangAset].filter(Boolean).join(' · ') || '-'}</span></td>
+                        <td><b>{x.nomorTiang || x.nama || x.tiangId}</b>{x.nomorTiang && x.nama && <span className="vt-sub">ITB: {x.nama}</span>}<span className="vt-sub">{[x.jenisTiang || x.jenisTiangAset, x.ukuranTiang || x.ukuranTiangAset].filter(Boolean).join(' · ') || '-'}</span></td>
+                        <td className="vt-peralatan-sel">{(x.peralatanNama || []).length ? (x.peralatanNama || []).join(' · ') : <span className="vt-nol">—</span>}</td>
                         <td className={foto < 2 && s.kunci !== 'BELUM' ? 'vt-merah' : ''}>{foto}/2</td>
                         <td>{x.lat != null ? (x.sumberKoordinat === 'peta' ? 'Dipilih di peta' : 'GPS lapangan') : x.latAset != null ? 'Terdaftar (aset)' : <span className="vt-merah">Tidak ada</span>}</td>
                         <td>{x.verifikasiTerakhir ? new Date(x.verifikasiTerakhir).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-'}</td>
@@ -208,6 +241,7 @@ function Rincian({ j, isi, onKembali, onUlang }) {
                           {(x.kurang || []).length > 0 && <span>Kurang: {x.kurang.join(', ')}</span>}
                           {x.tandaCek && <span className="k-status k-status--draf">Cek: {x.tandaCek}</span>}
                         </div></td>
+                        <td><button type="button" className="k-tombol k-tombol--teks" onClick={() => onBuka(x)}>Detail</button></td>
                       </tr>
                     );
                   })}

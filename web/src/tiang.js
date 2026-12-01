@@ -82,13 +82,14 @@ export function payloadSegmen(i) {
 export function statusTiang(t) {
   const s = t?.statusVerifikasi || 'BELUM';
   if (s === 'TERVERIFIKASI') return (t.kurang || []).length ? { kunci: 'DILENGKAPI', label: 'Perlu Dilengkapi', kelas: 'draf' } : { kunci: 'TERVERIFIKASI', label: 'Terverifikasi', kelas: 'ok' };
+  if (s === 'DATA_AWAL') return { kunci: 'DATA_AWAL', label: 'Menunggu Verifikasi', kelas: 'draf' };
   if (s === 'PERLU_PERBAIKAN') return { kunci: 'PERLU_PERBAIKAN', label: 'Perlu Perbaikan', kelas: 'tolak' };
   if (s === 'TIDAK_DITEMUKAN') return { kunci: 'TIDAK_DITEMUKAN', label: 'Tidak Ditemukan', kelas: 'belum' };
   return { kunci: 'BELUM', label: 'Belum Diverifikasi', kelas: 'belum' };
 }
 
 /** Pilihan saringan rincian jalur ('' = semua, CEK = bertanda cek). */
-export const SARING_TIANG = [['', 'Semua'], ['BELUM', 'Belum'], ['TERVERIFIKASI', 'Terverifikasi'], ['DILENGKAPI', 'Perlu Dilengkapi'],
+export const SARING_TIANG = [['', 'Semua'], ['BELUM', 'Belum'], ['DATA_AWAL', 'Menunggu Verifikasi'], ['TERVERIFIKASI', 'Terverifikasi'], ['DILENGKAPI', 'Perlu Dilengkapi'],
   ['PERLU_PERBAIKAN', 'Perlu Perbaikan'], ['TIDAK_DITEMUKAN', 'Tidak Ditemukan'], ['CEK', 'Bertanda Cek']];
 
 const cocokStatus = (t, status) => !status || (status === 'CEK' ? !!teks(t.tandaCek) : statusTiang(t).kunci === status);
@@ -103,3 +104,234 @@ export const saringTiang = (daftar, { status = '', cari = '' } = {}) => {
 
 /** Jumlah tiang per pilihan saringan (untuk angka di chip). */
 export const hitungStatusTiang = (daftar) => Object.fromEntries(SARING_TIANG.map(([k]) => [k, (daftar || []).filter((t) => cocokStatus(t, k)).length]));
+
+/** Baris KPI zona hijau Verifikasi Tiang (spec 2026-11-21 §6, maks 4 sel): tidak ditemukan & bertanda cek di subbaris. */
+export function kpiTiang(t, jumlahJalur) {
+  const n = (k) => Number(t[k]) || 0;
+  return [
+    { kunci: 'progres', label: 'Progres verifikasi', nilai: persenJalur(t) + '%', sub: selesaiJalur(t) + ' dari ' + n('jumlah') + ' tiang · ' + jumlahJalur + ' jalur', bahaya: false },
+    { kunci: 'terverifikasi', label: 'Terverifikasi', nilai: n('terverifikasi'), sub: '+ ' + n('tidakDitemukan') + ' tidak ditemukan', bahaya: false },
+    { kunci: 'dilengkapi', label: 'Perlu dilengkapi', nilai: n('perluDilengkapi'), sub: 'foto / isian kurang', bahaya: false },
+    { kunci: 'perbaikan', label: 'Perlu perbaikan', nilai: n('perluPerbaikan'), sub: n('bertanda') + ' bertanda cek', bahaya: n('perluPerbaikan') > 0 },
+  ];
+}
+
+/* ===== Alur verifikasi baru (24 Nov 2026): detail baca-saja, Edit, nomor, foto, koordinat ===== */
+
+/** Pola nomor tiang berformat baru (sama dengan server): awalan 3 huruf + 4 angka, lalu .C#### / .B####, akhiran huruf = tiang sisip. */
+export const POLA_NOMOR_TIANG = /^[A-Z]{3}\d{4}(\.[A-Z]\d{4})*[A-Z]{0,2}$/;
+export const nomorTiangSah = (v) => { const n = teks(v).toUpperCase(); return !n || POLA_NOMOR_TIANG.test(n); };
+
+export const KATEGORI_TIANG = { SISIP: 'Tiang Sisip', DOUBLE_GARDU: 'Tiang Double (Gardu)', DOUBLE_KOOI: 'Tiang Double (Kooi)', LAINNYA: 'Lain-lain' };
+export const JENIS_TIANG = [['BETON', 'Beton'], ['BESI', 'Besi'], ['KAYU', 'Kayu']];
+export const SISI_JALAN = [['KIRI', 'Kiri'], ['KANAN', 'Kanan']];
+export const HASIL_VERIFIKASI = [['TERVERIFIKASI', 'Terverifikasi'], ['PERLU_PERBAIKAN', 'Perlu Perbaikan'], ['TIDAK_DITEMUKAN', 'Tidak Ditemukan']];
+export const TOLERANSI_KOORDINAT_M = 10;
+
+/* ===== Penyulang (sirkuit) di web, cermin HP (tiang_model.dart IsianSirkuit) ===== */
+export const POSISI_SIRKUIT = [['ATAS', 'Atas'], ['TENGAH', 'Tengah'], ['BAWAH', 'Bawah']];
+export const PERAN_TITIK = [['biasa', 'Biasa'], ['switching', 'Switching'], ['gardu', 'Gardu'], ['percabangan', 'Percabangan'], ['ujung', 'Ujung']];
+export const JENIS_KABEL = ['AAAC', 'AAACS', 'MVTIC', 'XLPE', 'A3CS'];
+export const UKURAN_KABEL = [35, 50, 70, 95, 120, 150, 240];
+/** Cadangan bila db_Ukuran_Tiang belum diisi admin; daftar utama dari server (getVerifikasiTiang.ukuran). */
+export const UKURAN_TIANG_BAKU = ['9 Meter 100 daN', '9 Meter 200 daN', '11 Meter 200 daN', '11 Meter 350 daN', '12 Meter 200 daN', '12 Meter 350 daN', '13 Meter 350 daN', '14 Meter 350 daN'];
+export const KET_TITIK_AWAL = 'Tiang Awal SKTM';
+export const KET_TANPA_SWITCHING = 'Tidak ada switching';
+/** Web mengubah sampai dua penyulang per tiang (server menerima 1-3; yang ketiga tetap dipertahankan bila sudah ada). */
+export const SIRKUIT_MAKS_WEB = 2;
+
+const KUNCI_ISIAN_SIRKUIT = ['sirkuitId', 'penyulang', 'posisi', 'konstruksiId', 'sectionId', 'segmenId', 'indukTiangId', 'peranTitik', 'switchingId',
+  'switchingDiTiang', 'jenisKabel', 'indukStatus', 'indukKeterangan', 'switchingKeterangan'];
+
+/** Satu penyulang dari bentuk API -> isian form (teks semua; ukuranMm2 angka atau ''). indukAsli = induk usulan (memilih induk lain = Diganti). */
+export function isianSirkuit(s = {}) {
+  const i = Object.fromEntries(KUNCI_ISIAN_SIRKUIT.map((k) => [k, teks(s[k])]));
+  i.ukuranMm2 = s.ukuranMm2 === null || s.ukuranMm2 === undefined || s.ukuranMm2 === '' ? '' : Number(s.ukuranMm2);
+  i.indukAsli = i.indukTiangId;
+  if (!POSISI_SIRKUIT.some(([k]) => k === i.posisi)) i.posisi = '';
+  if (!i.switchingId && !i.switchingKeterangan) i.switchingKeterangan = KET_TANPA_SWITCHING;   // bawaan HP: tanpa switching hulu = keterangan terisi
+  return i;
+}
+
+/** Pilih tiang hulu: sama dengan induk usulan = belum dikonfirmasi (tekan Tiang Hulu Benar), beda = Diganti. */
+export const pilihHulu = (s, id) => ({ ...s, indukTiangId: id, indukKeterangan: '', indukStatus: !id || id === s.indukAsli ? '' : 'DIGANTI' });
+export const huluBenar = (s) => ({ ...s, indukStatus: 'BENAR' });
+/** Tiang awal SKTM: tanpa tiang hulu, keterangan wajib (bawaan terisi, boleh diubah). */
+export const titikAwal = (s) => ({ ...s, indukTiangId: '', indukStatus: 'TITIK_AWAL', indukKeterangan: teks(s.indukKeterangan) || KET_TITIK_AWAL });
+export const pilihSwitching = (s, id) => ({ ...s, switchingId: id, switchingKeterangan: id ? '' : (teks(s.switchingKeterangan) || KET_TANPA_SWITCHING) });
+
+/** Isian wajib penyulang yang masih kosong (kunci kolom), cermin IsianSirkuit.kunciKosong HP. Posisi hanya wajib bila penyulang ganda. */
+export function kunciKosongSirkuit(s, ganda) {
+  const k = new Set(['penyulang', 'sectionId', 'segmenId', 'konstruksiId', 'peranTitik', 'jenisKabel'].filter((x) => !teks(s[x])));
+  if (ganda && !teks(s.posisi)) k.add('posisi');
+  if (!Number(s.ukuranMm2)) k.add('ukuranMm2');
+  if (s.indukStatus === 'TITIK_AWAL') {
+    if (!teks(s.indukKeterangan)) k.add('indukKeterangan');
+  } else if (!['BENAR', 'DIGANTI'].includes(s.indukStatus) || !teks(s.indukTiangId)) k.add('induk');
+  if (!teks(s.switchingId) && !teks(s.switchingKeterangan)) k.add('switching');
+  return k;
+}
+
+/** Nama tampilan tiang untuk pemilih / keterangan: nomor tiang terverifikasi, kalau belum ada nomor ITB / GIS, terakhir id. */
+export const namaTiang = (t) => teks(t?.nomorTiang) || teks(t?.nama) || teks(t?.tiangId);
+
+/** Tiang yang boleh jadi hulu (admin: hanya yang terverifikasi, bukan tiang ini), urut nama. */
+export const kandidatHulu = (daftar, tiangId) => (daftar || [])
+  .filter((x) => x.tiangId !== tiangId && x.statusVerifikasi === 'TERVERIFIKASI')
+  .sort((a, b) => namaTiang(a).localeCompare(namaTiang(b), 'id', { numeric: true }));
+
+/** Pilihan section / segmen / switching menurut penyulang terpilih (cermin PilihanTiang HP). */
+export const penyulangTersedia = (pilihan) => [...new Set((pilihan?.jaringan || []).map((x) => teks(x.penyulang)).filter(Boolean))].sort();
+export const sectionDari = (pilihan, penyulang) => (pilihan?.jaringan || []).filter((x) => x.penyulang === penyulang);
+export const segmenDari = (pilihan, penyulang, sectionId) => (pilihan?.segmen || []).filter((x) => x.penyulang === penyulang && (!sectionId || x.sectionId === sectionId));
+export const switchingDari = (pilihan, penyulang) => (pilihan?.switching || []).filter((x) => !penyulang || x.penyulang === penyulang);
+
+/** Tiang terverifikasi terkunci: dibuka baca-saja. */
+export const terkunciTiang = (t) => t?.terkunci === true || t?.statusVerifikasi === 'TERVERIFIKASI';
+
+/** Hanya akses UBAH (admin) yang melihat tombol Edit / Verifikasi; tiang apa pun dibuka baca-saja dulu. */
+export const bolehEdit = (tiang, aksi) => !!tiang && aksi === 'UBAH';
+
+/** Label tombol pembuka isian: tiang menunggu verifikasi = Verifikasi, selain itu Edit. */
+export const labelBukaIsian = (t) => (t?.statusVerifikasi === 'DATA_AWAL' ? 'Verifikasi' : 'Edit');
+
+/** Jarak meter (haversine), sama dengan server. */
+export function jarakMeter(lat1, lng1, lat2, lng2) {
+  const rad = Math.PI / 180;
+  const x = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+
+/** "lat, lng" (atau dipisah spasi) -> [lat, lng]; salah / di luar rentang = null. */
+export function uraiKoordinat(v) {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(teks(v));
+  if (!m) return null;
+  const [la, ln] = [Number(m[1]), Number(m[2])];
+  return Math.abs(la) <= 90 && Math.abs(ln) <= 180 ? [la, ln] : null;
+}
+
+const koordinatTeks = (t) => (t?.lat != null && t?.lng != null ? t.lat + ', ' + t.lng : '');
+
+/** Selisih (m) koordinat yang diketik dari koordinat terdaftar tiang (GIS / ITB); null bila tidak bisa dibandingkan. */
+export function selisihTerdaftarM(t, koordinat) {
+  const k = uraiKoordinat(koordinat);
+  if (!k || t?.latAset == null || t?.lngAset == null) return null;
+  return jarakMeter(t.latAset, t.lngAset, k[0], k[1]);
+}
+
+/** Isian awal form edit dari satu tiang (bentuk API): nomor terisi nomor sekarang, kalau kosong usulan server. */
+export const isianDariTiang = (t, usulan = '') => ({
+  tiang: t,
+  statusVerifikasi: '',   // hasil verifikasi sengaja kosong: admin memilihnya di langkah terakhir
+  sirkuit: (t.sirkuit || []).map(isianSirkuit),
+  nomorTiang: teks(t.nomorTiang) || teks(usulan),
+  koordinat: koordinatTeks(t),
+  dasarKoordinat: '',
+  jenisTiang: teks(t.jenisTiang) || teks(t.jenisTiangAset),
+  ukuranTiang: teks(t.ukuranTiang) || teks(t.ukuranTiangAset),
+  sisiJalan: teks(t.sisiJalan),
+  // 1 Des 2026: peralatan yang ada di tiang (id db_jenis_peralatan) + keterangan bebas
+  peralatan: [...(t.peralatan || [])],
+  peralatanKeterangan: teks(t.peralatanKeterangan),
+  foto: {},
+});
+
+const SIRKUIT_KUNCI = [...KUNCI_ISIAN_SIRKUIT, 'ukuranMm2'];
+const sirkuitBersih = (s) => Object.fromEntries(SIRKUIT_KUNCI.filter((k) => s?.[k] !== null && s?.[k] !== undefined && s[k] !== '').map((k) => [k, s[k]]));
+
+/**
+ * Isian form -> payload simpanVerifikasiTiang (satu pintu dengan HP). Sirkuit dikirim apa adanya (diedit dari HP). Koordinat yang berubah
+ * dicatat sebagai dipilih manual (PETA, tanpa akurasi); yang tidak berubah mempertahankan sumber dan akurasi lama. Foto web tanpa watermark.
+ */
+export function bentukPayloadVerifikasi(i) {
+  const t = i.tiang || {};
+  const p = { opId: i.opId, tiangId: t.tiangId, revision: t.revision, statusVerifikasi: i.statusVerifikasi };
+  const nomor = teks(i.nomorTiang).toUpperCase();
+  if (nomor) p.nomorTiang = nomor;
+  if (i.statusVerifikasi !== 'TIDAK_DITEMUKAN') {
+    const koordinat = teks(i.koordinat);
+    const berubah = koordinat !== koordinatTeks(t);
+    p.koordinat = koordinat;
+    if (i.dasarKoordinat) p.dasarKoordinat = i.dasarKoordinat;
+    if (berubah || t.sumberKoordinat === 'peta') p.sumberKoordinat = 'PETA';
+    else if (t.akurasiM != null) p.akurasiM = t.akurasiM;
+    if (teks(i.jenisTiang)) p.jenisTiang = i.jenisTiang;
+    if (teks(i.ukuranTiang)) p.ukuranTiang = i.ukuranTiang;
+    if (teks(i.sisiJalan)) p.sisiJalan = i.sisiJalan;
+    // hanya dikirim bila ada, atau bila tiang ini sebelumnya punya peralatan (supaya bisa dikosongkan)
+    const alat = (i.peralatan || []).filter(Boolean);
+    if (alat.length || (t.peralatan || []).length) p.peralatan = alat;
+    if (teks(i.peralatanKeterangan) || (t.peralatanKeterangan || '') !== '') p.peralatanKeterangan = teks(i.peralatanKeterangan);
+    const daftar = i.sirkuit || (t.sirkuit || []).map(isianSirkuit);
+    p.sirkuit = daftar.map((s) => sirkuitBersih(daftar.length === 1 ? { ...s, posisi: 'ATAS' } : s));   // satu penyulang selalu Atas (aturan HP / server)
+  }
+  if (i.foto && Object.keys(i.foto).length) p.foto = i.foto;
+  return p;
+}
+
+/** Galat sebelum kirim (server tetap memeriksa ulang): kunci field -> pesan. */
+export function cekIsianTiang(i) {
+  const g = {};
+  if (!teks(i.statusVerifikasi)) g.statusVerifikasi = 'Pilih hasil verifikasi.';
+  if (!nomorTiangSah(i.nomorTiang)) g.nomorTiang = 'Nomor tiang harus berpola PLS0001.C0215.B0071 (akhiran huruf untuk tiang sisip).';
+  if (i.statusVerifikasi === 'TIDAK_DITEMUKAN') return g;
+  if (!uraiKoordinat(i.koordinat)) g.koordinat = 'Koordinat wajib diisi, contoh: -3.0001, 106.5005.';
+  const selisih = selisihTerdaftarM(i.tiang, i.koordinat);
+  if (selisih !== null && selisih > TOLERANSI_KOORDINAT_M && !i.dasarKoordinat) g.dasarKoordinat = 'Selisih koordinat lebih dari ' + TOLERANSI_KOORDINAT_M + ' m: pilih koordinat yang dipakai.';
+  const daftar = i.sirkuit || [];
+  daftar.forEach((s, n) => {
+    // terverifikasi = semua isian penyulang wajib lengkap (cermin HP / server); hasil lain boleh belum lengkap, server tetap memeriksa
+    if (i.statusVerifikasi === 'TERVERIFIKASI' && kunciKosongSirkuit(s, daftar.length > 1).size) g['sirkuit' + n] = 'Penyulang ' + (n + 1) + ' belum lengkap, isi kolom yang bertanda merah.';
+  });
+  const posisi = daftar.map((s) => teks(s.posisi)).filter(Boolean);
+  if (daftar.length > 1 && posisi.length !== new Set(posisi).size) g.posisi = 'Posisi penyulang tidak boleh sama.';
+  return g;
+}
+
+/**
+ * 1 Des 2026: periksa pilihan peralatan sebelum kirim (cermin server): id harus ada di daftar master form,
+ * maks 10, tanpa ganda, keterangan maks 120. -> { peralatan?, keterangan? } kosong = lolos.
+ */
+export function cekPeralatan(i, master) {
+  const g = {};
+  const daftar = i.peralatan || [];
+  const sah = new Set((master || []).map((x) => x.peralatanId));
+  if (daftar.length > 10) g.peralatan = 'Pilih maksimal 10 peralatan.';
+  else if (new Set(daftar).size !== daftar.length) g.peralatan = 'Peralatan tidak boleh ganda.';
+  else if (daftar.some((id) => !sah.has(id))) g.peralatan = 'Peralatan tidak ada di master';
+  if (teks(i.peralatanKeterangan).length > 120) g.keterangan = 'Keterangan maksimal 120 huruf';
+  return g;
+}
+
+export const FOTO_SISI_MAKS = 1600;
+export const FOTO_BYTE_MAKS = 2 * 1024 * 1024;
+
+/** Ukuran gambar sesudah dikecilkan: sisi terpanjang maksimal [maks], perbandingan tetap, tidak pernah diperbesar. */
+export function ukuranKecil(lebar, tinggi, maks = FOTO_SISI_MAKS) {
+  const skala = Math.min(1, maks / Math.max(lebar, tinggi));
+  return { lebar: Math.max(1, Math.round(lebar * skala)), tinggi: Math.max(1, Math.round(tinggi * skala)) };
+}
+
+/** File gambar -> Blob JPEG, sisi terpanjang maksimal [maksSisi], di bawah batas server (2 MB); mutu diturunkan bertahap. Tanpa watermark. */
+export async function kecilkanFoto(file, maksSisi = FOTO_SISI_MAKS) {
+  const gambar = await createImageBitmap(file);
+  const { lebar, tinggi } = ukuranKecil(gambar.width, gambar.height, maksSisi);
+  const kanvas = document.createElement('canvas');
+  kanvas.width = lebar; kanvas.height = tinggi;
+  kanvas.getContext('2d').drawImage(gambar, 0, 0, lebar, tinggi);
+  gambar.close?.();
+  for (let mutu = 0.88; mutu >= 0.4; mutu -= 0.12) {
+    const blob = await new Promise((ok) => kanvas.toBlob(ok, 'image/jpeg', mutu));
+    if (blob && blob.size <= FOTO_BYTE_MAKS) return blob;
+  }
+  throw new Error('FOTO_TERLALU_BESAR');
+}
+
+/** Blob -> { sha256, ukuranByte, data (base64) } seperti paket foto HP. */
+export async function bungkusFoto(blob) {
+  const byte = new Uint8Array(await blob.arrayBuffer());
+  const sidik = Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', byte)), (b) => b.toString(16).padStart(2, '0')).join('');
+  let biner = '';
+  for (let n = 0; n < byte.length; n += 0x8000) biner += String.fromCharCode(...byte.subarray(n, n + 0x8000));
+  return { sha256: sidik, ukuranByte: byte.length, data: globalThis.btoa(biner) };
+}

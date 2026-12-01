@@ -1,10 +1,5 @@
 /* Verifikasi Tiang: tab jalur (progres) + tab segmen (daftar + form). Prefix vt-. */
 .vt-tab { margin-bottom: 14px; }
-.vt-total { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 14px; border-radius: 14px; background: var(--putih); border: 1px solid var(--neutral-150); }
-.vt-total > b { font-size: 34px; font-weight: 900; color: var(--success-700); font-variant-numeric: tabular-nums; }
-.vt-total > div { display: grid; gap: 6px; flex: 1; min-width: 0; }
-.vt-total span { font-size: 13.5px; font-weight: 700; color: var(--neutral-700); }
-.vt-total small { font-size: 12px; color: var(--neutral-500); }
 .vt-bar { display: block; height: 8px; border-radius: 4px; background: var(--neutral-100); overflow: hidden; font-style: normal; }
 .vt-bar > i { display: block; height: 100%; background: var(--success-600); }
 .vt-progres { display: flex; align-items: center; gap: 10px; min-width: 160px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -23,7 +18,6 @@
 .vt-sub-judul { margin: 8px 0 0; font-size: 13.5px; font-weight: 900; color: var(--brand-950); }
 @media (max-width: 720px) {
   .vt-grid { grid-template-columns: 1fr; }
-  .vt-total { flex-direction: column; align-items: flex-start; }
 }
 
 /* kartu penyulang (tab Jaringan Master Jaringan) */
@@ -32,14 +26,7 @@
 .vt-kartu > header b { font-size: 16px; font-weight: 900; color: var(--brand-950); }
 .vt-kartu > header small { color: var(--neutral-500); }
 
-/* ===== Pola daftar + rincian (desain Hijau Rimba): ringkasan, jalur kiri, tiang kanan ===== */
-.vt-ringkas { display: grid; gap: 12px; margin-bottom: 14px; }
-.vt-ringkas .vt-total { margin-bottom: 0; }
-.vt-stat > div { border-left-color: var(--neutral-300); }
-.vt-stat .vt-stat--ok { border-left-color: var(--success-600); }
-.vt-stat .vt-stat--draf { border-left-color: var(--accent-600); }
-.vt-stat .vt-stat--tolak { border-left-color: var(--red-600); }
-.vt-stat .vt-stat--cek { border-left-color: var(--accent-700); }
+/* ===== Pola daftar + rincian (desain Hijau Rimba): jalur kiri, tiang kanan (ringkasan = KPI zona hijau) ===== */
 
 .vt-split { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .vt-daftar { position: sticky; top: 0; display: grid; gap: 10px; max-height: calc(100dvh - 190px); padding: 12px; border-radius: 14px; background: var(--putih); border: 1px solid var(--neutral-150); }
@@ -53,7 +40,7 @@
 .vt-jalur:focus-visible { outline: 3px solid var(--accent-400); outline-offset: 2px; }
 .vt-jalur--aktif { background: var(--brand-100); border-color: var(--brand-500); box-shadow: inset 4px 0 0 var(--accent-600); }
 .vt-jalur-atas { display: flex; align-items: baseline; gap: 8px; }
-.vt-jalur-atas b { font: 800 15px 'IBM Plex Mono', ui-monospace, Consolas, monospace; letter-spacing: .04em; color: var(--brand-950); }
+.vt-jalur-atas b { font: 600 15px var(--font-kode); letter-spacing: .04em; color: var(--brand-950); }
 .vt-jalur-n { flex: 1; font-size: 12px; color: var(--neutral-500); font-variant-numeric: tabular-nums; }
 .vt-jalur-p { font-size: 13px; font-weight: 900; color: var(--brand-700); font-variant-numeric: tabular-nums; }
 .vt-jalur-tanda { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -97,3 +84,117 @@
 .vt-jalur-n { white-space: nowrap; }
 .vt-cari { min-width: 0; max-width: 100%; }
 .vt-cari input { min-width: 0; width: 100%; }
+
+/* antrean verifikasi + detail / form tiang (24 Nov 2026) */
+.vt-antrean { margin: 0 0 16px; padding: 14px 16px; border: 1.5px solid var(--accent-600, #c58a12); border-radius: 14px; background: var(--surface, #fff); }
+.vt-antrean h2 { margin: 0 0 8px; font-size: 14px; font-weight: 900; }
+.vt-antrean ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.vt-antrean li button { width: 100%; text-align: left; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--neutral-150, #e5e7e3); border-radius: 10px; background: transparent; cursor: pointer; color: inherit; }
+.vt-antrean li button:hover { background: var(--neutral-50, #f6f8f5); }
+/* detail tiang: tiga langkah (Data Tiang, Penyulang, Hasil Verifikasi); foto tetap di kolom kanan sebagai referensi (hanya baca). */
+.vt-detail { display: grid; gap: 14px; }
+.vt-detail-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vt-kunci { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 700; color: var(--neutral-700); }
+.vt-langkah { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vt-langkah button {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
+  border: 1px solid var(--neutral-150); background: var(--neutral-50); font-size: 14px; font-weight: 800; color: var(--neutral-700);
+}
+.vt-langkah button b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--neutral-150); font-size: 12.5px; color: var(--neutral-700); }
+.vt-langkah button.aktif { background: var(--brand-100); border-color: var(--brand-500); color: var(--brand-950); box-shadow: inset 0 -3px 0 var(--accent-600); }
+.vt-langkah button.aktif b { background: var(--brand-700); color: #fff; }
+.vt-langkah button.lewat b { background: var(--success-600); color: #fff; }
+.vt-langkah button:focus-visible { outline: 3px solid var(--accent-400); outline-offset: 2px; }
+.vt-detail-badan { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+.vt-panel { min-width: 0; padding: 18px 20px; border-radius: 12px; border: 1px solid var(--neutral-150); background: var(--putih, #fff); }
+.vt-kolom-foto { position: sticky; top: 0; display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: var(--neutral-50); border: 1px solid var(--neutral-150); }
+.vt-kolom-foto h3 { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .02em; color: var(--brand-950); }
+.vt-isian-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.vt-isian-grid--tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vt-medan { min-width: 0; }
+.vt-medan--lebar { grid-column: 1 / -1; }
+.vt-detail .k-input { width: 100%; font-size: 14px; }
+.vt-detail .k-input:disabled { background: var(--neutral-50); color: var(--neutral-700); opacity: 1; }
+.vt-kode { font-family: var(--font-kode); font-size: 13.5px; letter-spacing: .02em; }
+.vt-bantu { font-size: 11.5px; line-height: 1.4; color: var(--neutral-500); }
+.vt-info-grid { margin: 14px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.vt-info { min-width: 0; }
+.vt-info--lebar { grid-column: 1 / -1; }
+.vt-info dt { font-size: 11.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--neutral-500); }
+.vt-info dd { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--neutral-900, #1b2a22); overflow-wrap: anywhere; }
+.vt-foto { margin: 0; }
+.vt-foto-kotak { aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: 10px; background: var(--neutral-100, #eef1ec); overflow: hidden; font-size: 12px; color: var(--neutral-500); }
+.vt-foto-kotak img { width: 100%; height: 100%; object-fit: cover; }
+.vt-foto figcaption { margin-top: 5px; font-size: 12.5px; font-weight: 800; text-align: center; color: var(--neutral-700); }
+
+/* langkah 2: kartu penyulang lebar */
+.vt-sirkuit-daftar { display: grid; gap: 16px; }
+.vt-kartu-sirkuit { display: grid; gap: 14px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--neutral-150); background: var(--neutral-50); }
+.vt-kartu-sirkuit > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vt-kartu-sirkuit h3 { margin: 0; font-size: 15px; font-weight: 900; color: var(--brand-950); }
+.vt-hulu { display: grid; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--putih, #fff); border: 1px solid var(--neutral-150); }
+.vt-hulu-kepala { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.vt-hulu-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; align-content: end; }
+.vt-hulu-status .k-label { flex: 1 1 100%; }
+.vt-belum { font-size: 13px; font-weight: 800; color: var(--red-700); }
+.vt-pilihan-ganda { display: inline-flex; border-radius: 8px; overflow: hidden; border: 1px solid var(--neutral-200, #d8cdb0); }
+.vt-pilihan-ganda button { all: unset; cursor: pointer; padding: 7px 14px; font-size: 13px; font-weight: 800; color: var(--neutral-700); background: var(--putih, #fff); }
+.vt-pilihan-ganda button + button { border-left: 1px solid var(--neutral-200, #d8cdb0); }
+.vt-pilihan-ganda button.aktif { background: var(--brand-700); color: #fff; }
+.vt-pilihan-ganda button:disabled { cursor: default; opacity: .7; }
+.vt-tambah { justify-self: start; }
+.vt-aksi { position: sticky; bottom: -20px; padding: 10px 0 2px; background: linear-gradient(to top, var(--putih, #fff) 70%, transparent); }
+@media (max-width: 960px) {
+  .vt-detail-badan { grid-template-columns: minmax(0, 1fr); }
+  .vt-kolom-foto { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vt-kolom-foto h3 { grid-column: 1 / -1; }
+  .vt-isian-grid--tiga { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .vt-isian-grid, .vt-isian-grid--tiga, .vt-info-grid { grid-template-columns: minmax(0, 1fr); }
+  .vt-kolom-foto { grid-template-columns: minmax(0, 1fr); }
+  .vt-langkah button span { display: none; }
+  .vt-langkah button.aktif span { display: inline; }
+}
+
+/* langkah 3: ringkasan per bagian + pilihan hasil berpenjelasan */
+.vt-ringkasan { display: grid; gap: 16px; }
+.vt-pengantar { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--neutral-700); }
+.vt-bagian { display: grid; gap: 12px; padding: 14px 18px 16px; border-radius: 12px; border: 1px solid var(--neutral-150); background: var(--neutral-50); }
+.vt-bagian > header { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--neutral-150); }
+.vt-bagian > header h3 { margin: 0; flex: 1; font-size: 15px; font-weight: 900; color: var(--brand-950); }
+.vt-baris { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.vt-baris > div { min-width: 0; display: grid; gap: 2px; }
+.vt-baris dt { font-size: 11.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--neutral-500); }
+.vt-baris dd { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: var(--neutral-900, #1b2a22); }
+.vt-baris dd.vt-kosong { font-style: italic; color: var(--red-700); }
+.vt-tanda { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.vt-tanda--lengkap { background: var(--brand-100); color: var(--brand-950); }
+.vt-tanda--kurang { background: #fdecc8; color: #7a4a00; }
+.vt-bagian--hasil { background: var(--putih, #fff); border-color: var(--brand-500); }
+.vt-hasil { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.vt-hasil-opsi {
+  all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 6px; align-content: start; padding: 12px 14px; border-radius: 10px;
+  border: 2px solid var(--neutral-150); background: var(--putih, #fff);
+}
+.vt-hasil-opsi b { font-size: 14.5px; font-weight: 900; color: var(--brand-950); }
+.vt-hasil-opsi span { font-size: 12.5px; line-height: 1.45; color: var(--neutral-700); }
+.vt-hasil-opsi.aktif { border-color: var(--brand-700); background: var(--brand-100); box-shadow: inset 0 -3px 0 var(--accent-600); }
+.vt-hasil-opsi:focus-visible { outline: 3px solid var(--accent-400); outline-offset: 2px; }
+.vt-hasil-opsi:disabled { cursor: default; opacity: .75; }
+@media (max-width: 960px) { .vt-hasil { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .vt-baris { grid-template-columns: minmax(0, 1fr); } }
+
+/* 1 Des 2026: penanda peralatan di tiang (Verifikasi Tiang) */
+.vt-peralatan { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.vt-chip-baris { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; }
+.vt-chip {
+  border: 1px solid var(--neutral-200); background: var(--putih); color: var(--neutral-700);
+  border-radius: 999px; padding: 6px 14px; font: 700 12.5px var(--font-teks); cursor: pointer;
+}
+.vt-chip:hover:not(:disabled) { border-color: var(--brand-600); color: var(--brand-800); }
+.vt-chip--aktif { background: var(--brand-700); border-color: var(--brand-700); color: #fff; }
+.vt-chip--aktif:hover { background: var(--brand-800); color: #fff; }
+.vt-chip:disabled { opacity: .65; cursor: default; }
+.vt-peralatan-sel { max-width: 220px; color: var(--brand-800); font-size: 12.5px; }
+.vt-nol { color: var(--neutral-400); }
