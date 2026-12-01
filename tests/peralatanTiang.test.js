@@ -80,3 +80,16 @@ test('tiang: daftar peralatan master ikut di getVerifikasiTiang dan jalur', () =
   const t = x.jalur()[0];
   assert.deepStrictEqual(j(t.peralatanNama), [], 'tiang lama tanpa peralatan = daftar kosong');
 });
+
+test('tiang: peralatan yang sudah tercatat tetap boleh disimpan walau master berubah pemakaian', () => {
+  const x = duniaPeralatan();
+  const t = x.jalur()[0];
+  const sg = x.segmen();
+  const dasar = { tiangId: t.tiangId, koordinat: '-3, 106.5', ...x.fisik,
+    sirkuit: [{ sirkuitId: t.sirkuit[0].sirkuitId, ...x.lengkap(sg.segmenId) }] };
+  const a = x.verif({ ...dasar, revision: t.revision, statusVerifikasi: 'PERLU_PERBAIKAN', peralatan: ['pa-4'] });
+  x.sheets.m.db_jenis_peralatan.data[4][3] = 'HARTEK';   // Kubikel (pa-4) pindah ke Hartek sesudah dipakai
+  const b = x.verif({ ...dasar, revision: a.tiang.revision, statusVerifikasi: 'PERLU_PERBAIKAN', peralatan: ['pa-4'] });
+  assert.deepStrictEqual(j(b.tiang.peralatan), ['pa-4'], 'id lama tetap diterima');
+  assert.strictEqual(kodeError(() => x.verif({ ...dasar, revision: b.tiang.revision, statusVerifikasi: 'PERLU_PERBAIKAN', peralatan: ['pa-3'] })), 'DATA_TIDAK_VALID', 'id baru di luar master inspeksi tetap ditolak');
+});

@@ -87,12 +87,15 @@ function namaPeralatanTiang_(ids) {
  * Peralatan kiriman (simpan tiang): undefined = tidak diubah; harus larik id yang ada di master inspeksi,
  * maks 10, tanpa ganda. -> [id] atau null (tidak dikirim).
  */
-function bacaPeralatanKiriman_(v) {
+function bacaPeralatanKiriman_(v, lama) {
   if (v === undefined || v === null) return null;
   if (!Array.isArray(v)) throw new SisiError_('TIPE_SALAH', 'peralatan');
   if (v.length > 10) throw new SisiError_('TERLALU_BANYAK', 'peralatan');
   var sah = {}, lihat = {};
   peralatanAktifTiang_().forEach(function (x) { sah[x.peralatanId] = true; });
+  // id yang sudah tercatat di tiang ini tetap diterima walau master-nya kemudian dinonaktifkan / diubah pemakaiannya,
+  // supaya menyimpan ulang tiang lama tidak gagal karena master berubah (tugas hanya membersihkannya bila perlu).
+  (lama || []).forEach(function (id) { sah[id] = true; });
   return v.map(function (x) {
     var id = teksSwc_(x);
     if (!id) throw new SisiError_('DATA_TIDAK_VALID', 'peralatan kosong');
@@ -317,7 +320,7 @@ function simpanVerifikasiTiang_(sesi, data, platform) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new SisiError_('DATA_TIDAK_VALID');
   var kiriman = data.sirkuit, sisa = {};
   Object.keys(data).forEach(function (k) { if (k !== 'sirkuit' && k !== 'peralatan' && k !== 'peralatanKeterangan') sisa[k] = data[k]; });
-  var peralatanKirim = bacaPeralatanKiriman_(data.peralatan);   // 1 Des 2026: null = tidak diubah
+  // 1 Des 2026: peralatan divalidasi di dalam lock (butuh daftar id yang sudah tercatat di tiang ini)
   if (data.peralatanKeterangan !== undefined && String(data.peralatanKeterangan).length > 120) throw new SisiError_('TERLALU_PANJANG', 'peralatanKeterangan');
   var d = validasi_(sisa, {
     tiangId: { tipe: 'teks', maks: 40, pola: TIANG_POLA_ID_ }, revision: { tipe: 'angka', bulat: true, min: 1 },
@@ -353,6 +356,7 @@ function simpanVerifikasiTiang_(sesi, data, platform) {
     var id = d.tiangId || idBerikutTiang_(tt.rows, 'tiang_id', 'BARU');
     var sekarang = sekarangIso_();
     var u = { status_verifikasi: d.statusVerifikasi, verifikasi_terakhir: sekarang, diverifikasi_oleh: sesi.userId, diubah_pada: sekarang, diubah_oleh: sesi.userId };
+    var peralatanKirim = bacaPeralatanKiriman_(data.peralatan, lama ? bacaPeralatanTiang_(lama.peralatan_tiang) : []);   // null = tidak diubah
     if (peralatanKirim) u.peralatan_tiang = teksPeralatanTiang_(peralatanKirim);
     if (data.peralatanKeterangan !== undefined) u.peralatan_keterangan = teksSwc_(data.peralatanKeterangan);
     var selisih = null, pakaiAset = false;

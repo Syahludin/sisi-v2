@@ -16,6 +16,7 @@ import 'draf_ui.dart';
 import 'tiang_form_screen.dart';
 import 'tiang_model.dart';
 import 'tiang_repository.dart';
+import '../../core/peta_tile.dart';
 
 /// Satu jalur (kode nama aset): tiang diurutkan sepanjang jalur (induk -> anak, cabang menjorok), atau di peta dengan garis ke
 /// induk. Tombol bawah = lanjut ke tiang berikutnya yang belum selesai. Sesudah simpan, tiang berikutnya ditawarkan.
@@ -330,6 +331,13 @@ class _BarisTiang extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: t.bertanda ? AppColors.red700 : AppColors.neutral500)),
+                    if (t.peralatanNama.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(t.peralatanNama.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.brand800)),
+                    ],
                   ],
                 ]),
               ),
@@ -374,7 +382,7 @@ class _PetaJalur extends StatelessWidget {
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
       ),
       children: [
-        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'id.co.pln.toboali.sisi_row', maxNativeZoom: 19),
+        TileLayer(urlTemplate: PetaTile.alamat(PetaTile.diingat), userAgentPackageName: 'id.co.pln.toboali.sisi_row', tileProvider: PetaTile.penyediaApp, maxNativeZoom: 19),
         PolylineLayer(polylines: garis),
         MarkerLayer(markers: [
           for (final b in urut)

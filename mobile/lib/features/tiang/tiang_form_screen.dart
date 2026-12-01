@@ -17,9 +17,65 @@ import '../row/row_model.dart' show Koordinat;
 import 'draf_tiang.dart';
 import 'tiang_api.dart' show GalatIsian;
 import 'induk_peta.dart';
+import 'pilih_tiang.dart';
 import 'pilih_titik_peta.dart';
 import 'tiang_model.dart';
 import 'tiang_repository.dart';
+
+LatLng? _titikTiang(Tiang x) =>
+    x.adaTitik ? LatLng(x.lat!, x.lng!) : (x.latAset == null || x.lngAset == null ? null : LatLng(x.latAset!, x.lngAset!));
+
+/// Pilihan tiang hulu, terdekat dari tiang ini lebih dulu. Admin: hanya tiang terverifikasi (koordinatnya sudah pasti, server menolak hulu
+/// yang belum terverifikasi). [semua] (petugas data awal): semua tiang, karena data awal dikirim sebelum jalurnya terverifikasi.
+List<(Tiang, double?)> kandidatInduk(List<Tiang> daftar, {required String? diri, required LatLng? ini, required bool semua}) {
+  final l = [
+    for (final x in daftar)
+      if (x.id != diri && (semua || x.status == 'TERVERIFIKASI'))
+        (
+          x,
+          ini == null || _titikTiang(x) == null ? null : jarakMeter(ini.latitude, ini.longitude, _titikTiang(x)!.latitude, _titikTiang(x)!.longitude)
+        )
+  ];
+  l.sort((a, b) => a.$2 == null || b.$2 == null ? a.$1.nama.compareTo(b.$1.nama) : a.$2!.compareTo(b.$2!));
+  return l;
+}
+
+/// Teks pilihan tiang hulu per kandidat, disimpan menurut daftar kandidatnya (daftar yang sama sampai posisi / data berubah): dulu dibuat
+/// ulang (ribuan teks + jarak) di setiap rebuild tiap kartu sirkuit.
+String _jarakTeks(double? m) => m == null ? '' : (m >= 1000 ? '${(m / 1000).toStringAsFixed(1)} km' : '${m.round()} m');
+
+final Expando<List<OpsiTiang>> _opsiKandidatSimpan = Expando<List<OpsiTiang>>('opsiKandidat');
+
+List<OpsiTiang> _opsiKandidat(List<(Tiang, double?)> kandidat) => _opsiKandidatSimpan[kandidat] ??= [
+      for (final (t, m) in kandidat) (t.id, t.nama, [t.nama, _jarakTeks(m)].where((x) => x.isNotEmpty).join(' · ')),
+    ];
+
+/// Kunci kelompok tiang di dropdown: 3 huruf pertama nama (huruf besar); nama kosong = LAINNYA.
+String kelompokTiang(String nama) {
+  final n = nama.trim().toUpperCase();
+  return n.isEmpty ? 'LAINNYA' : (n.length <= 3 ? n : n.substring(0, 3));
+}
+
+/// Item dropdown tiang dikelompokkan per [kelompokTiang]: judul kelompok (tidak bisa dipilih, nilai berawalan NUL) lalu tiangnya.
+/// Kelompok urut abjad (LAINNYA terakhir); di dalam kelompok urutan masuk dipertahankan (mis. terdekat dulu).
+/// [isi]: (nilai, nama tiang untuk kelompok, teks tampilan).
+List<DropdownMenuItem<String>> itemTiangBerkelompok(List<(String, String, String)> isi) {
+  final kelompok = <String, List<(String, String)>>{};
+  for (final (nilai, nama, teks) in isi) {
+    kelompok.putIfAbsent(kelompokTiang(nama), () => []).add((nilai, teks));
+  }
+  final kunci = kelompok.keys.toList()..sort((a, b) => a == 'LAINNYA' ? 1 : (b == 'LAINNYA' ? -1 : a.compareTo(b)));
+  return [
+    for (final k in kunci) ...[
+      DropdownMenuItem(
+          value: '\u0000$k',
+          enabled: false,
+          child: Text('$k · ${kelompok[k]!.length} tiang', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.brand950))),
+      for (final (nilai, teks) in kelompok[k]!)
+        DropdownMenuItem(value: nilai, child: Padding(padding: const EdgeInsets.only(left: 12), child: Text(teks, overflow: TextOverflow.ellipsis))),
+    ],
+  ];
+}
 
 /// Form verifikasi satu tiang (atau tiang baru dari lapangan). Urutan = urutan kerja di lokasi: hasil verifikasi, GPS, 2 foto, fisik
 /// tiang, sisi jalan, lalu penyulang (1-3, tiap penyulang: posisi + konstruksi). Sirkuit kosong diusulkan dari tiang sebelumnya. Simpan = langsung berlaku, lalu foto dikirim.
@@ -36,6 +92,7 @@ class TiangFormScreen extends StatefulWidget {
     this.indukBaru = '',
     this.fotoAntre = const {},
     this.galatAwal = const [],
+    this.modePetugas = false,
   });
   final Sesi sesi;
   final TiangRepository repo;
@@ -52,14 +109,28 @@ class TiangFormScreen extends StatefulWidget {
   /// Masalah isian terakhir dari server untuk draf ini (draf perlu diperbaiki dibuka lagi): ditampilkan di isian yang bersangkutan.
   final List<GalatIsian> galatAwal;
 
+  /// Petugas inspeksi jaringan (kirim data awal): tanpa hasil verifikasi, nomor tiang tampil tetapi tidak bisa diisi (admin yang menetapkan);
+  /// tiang baru memakai kategori + tiang sebelum / sesudah. [daftar] = tiang yang bisa dipilih sebagai referensi.
+  final bool modePetugas;
+
   @override
   State<TiangFormScreen> createState() => _TiangFormScreenState();
 }
 
 class _TiangFormScreenState extends State<TiangFormScreen> {
-  late final IsianTiang _i = IsianTiang(widget.tiang, kode: widget.kode, contoh: widget.contoh);
+  late final IsianTiang _i = IsianTiang(widget.tiang, kode: widget.kode, contoh: widget.contoh, petugas: widget.modePetugas);
   late final TextEditingController _koord = TextEditingController(
-      text: widget.tiang?.adaTitik == true && ['lapangan', 'peta'].contains(widget.tiang!.teks('sumberKoordinat')) ? '${widget.tiang!.lat}, ${widget.tiang!.lng}' : '');
+      text: widget.tiang?.adaTitik == true && ['lapangan', 'peta'].contains(widget.tiang!.teks('sumberKoordinat'))
+          ? '${widget.tiang!.lat}, ${widget.tiang!.lng}'
+          : '');
+  late final TextEditingController _nomor = TextEditingController(text: _i.nomorTiang);
+
+  /// Tiang terverifikasi = terkunci: dibuka baca-saja, admin membuka isian lewat tombol Edit.
+  late bool _bacaSaja = widget.tiang?.terkunci == true;
+
+  /// Keterangan dari usulan nomor server (peringatan, mis. awalan belum dipetakan) dan usulannya.
+  String _usulCatatan = '';
+  String _usulNomor = '';
   final Map<String, String> _foto = {};
   final Map<String, Uint8List> _fotoServer = {};
   final Set<String> _muatFoto = {};
@@ -85,6 +156,7 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
       if (File(path).existsSync()) _foto[slot] = path;
     });
     _muatFotoServer();
+    _muatUsul();
     if (_i.baru && widget.indukBaru.isNotEmpty) {
       _i.sirkuit.first.t['indukTiangId'] = widget.indukBaru;
       _i.sirkuit.first.indukAsli = widget.indukBaru;
@@ -92,6 +164,29 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
     // tanpa switching hulu = keterangan bawaan terisi (boleh diubah), supaya tidak terlewat
     for (final s in _i.sirkuit) {
       if (s.t['switchingId']!.isEmpty) s.pilihSwitching('');
+    }
+  }
+
+  bool get _admin => !widget.modePetugas && TiangRepository.bolehUbah(widget.sesi);
+
+  /// Admin memverifikasi tiang yang belum bernomor: usulan nomor dari server mengisi kolom nomor (boleh diubah).
+  Future<void> _muatUsul() async {
+    final t = widget.tiang;
+    if (!_admin || t == null || DrafTiang.sementara(t.id) || t.nomorTiang.isNotEmpty) return;
+    try {
+      final u = await widget.repo.usulNomor(widget.sesi, t.id);
+      if (!mounted) return;
+      final nomor = '${u['nomor'] ?? ''}', catatan = '${u['peringatan'] ?? ''}';
+      setState(() {
+        _usulNomor = nomor;
+        _usulCatatan = catatan;
+        if (nomor.isNotEmpty && _i.nomorTiang.isEmpty) {
+          _i.nomorTiang = nomor;
+          _nomor.text = nomor;
+        }
+      });
+    } catch (_) {
+      // tanpa sinyal: nomor boleh diisi manual
     }
   }
 
@@ -121,10 +216,13 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
     final k = uraiKoordinat(_koord.text);
     if (k != null) return LatLng(k.$1, k.$2);
     final t = widget.tiang;
-    return t == null ? null : (t.adaTitik ? LatLng(t.lat!, t.lng!) : (t.latAset == null || t.lngAset == null ? null : LatLng(t.latAset!, t.lngAset!)));
+    return t == null
+        ? null
+        : (t.adaTitik ? LatLng(t.lat!, t.lng!) : (t.latAset == null || t.lngAset == null ? null : LatLng(t.latAset!, t.lngAset!)));
   }
 
-  static LatLng? _titik(Tiang x) => x.adaTitik ? LatLng(x.lat!, x.lng!) : (x.latAset == null || x.lngAset == null ? null : LatLng(x.latAset!, x.lngAset!));
+  static LatLng? _titik(Tiang x) =>
+      x.adaTitik ? LatLng(x.lat!, x.lng!) : (x.latAset == null || x.lngAset == null ? null : LatLng(x.latAset!, x.lngAset!));
 
   /// Titik tiang dipilih sendiri di peta; sumber dicatat 'PETA' (lebih kasar dari GPS di lokasi, tanpa akurasi).
   Future<void> _pilihDiPeta() async {
@@ -141,22 +239,52 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
     });
   }
 
-  /// Pilihan induk: hanya tiang yang sudah terverifikasi (koordinatnya sudah pasti), terdekat dari tiang ini lebih dulu.
+  /// Pilihan tiang hulu (lihat [kandidatInduk]); petugas data awal boleh memilih tiang yang belum terverifikasi.
+  /// Pilihan tiang sebelum / sesudah (tiang baru): terdekat dulu. Disimpan seperti [_kandidat]; dulu diurutkan ulang di SETIAP rebuild
+  /// (ribuan tiang x dua perhitungan jarak per perbandingan = ratusan milidetik tiap ketukan). Jarak dihitung sekali per tiang.
+  List<(String, String)> _pilihanSekitarSimpan = const [];
+  String _pilihanSekitarKunci = '';
+  List<Tiang>? _pilihanSekitarDaftar;
+
+  List<(String, String)> get _pilihanSekitar {
+    final t = _titikIni;
+    final kunci = '${widget.tiang?.id}|${t == null ? '-' : '${t.latitude.toStringAsFixed(4)},${t.longitude.toStringAsFixed(4)}'}';
+    if (!identical(_pilihanSekitarDaftar, widget.daftar) || kunci != _pilihanSekitarKunci) {
+      _pilihanSekitarDaftar = widget.daftar;
+      _pilihanSekitarKunci = kunci;
+      final l = <(Tiang, double?)>[
+        for (final x in widget.daftar)
+          if (x.id != widget.tiang?.id)
+            (x, t == null || _titik(x) == null ? null : jarakMeter(t.latitude, t.longitude, _titik(x)!.latitude, _titik(x)!.longitude))
+      ];
+      l.sort((a, b) => a.$2 == null || b.$2 == null ? a.$1.nama.compareTo(b.$1.nama) : a.$2!.compareTo(b.$2!));
+      _pilihanSekitarSimpan = [for (final (x, _) in l) (x.id, x.nama.isEmpty ? x.id : x.nama)];
+    }
+    return _pilihanSekitarSimpan;
+  }
+
+  /// Hasil disimpan: dihitung ulang hanya bila daftar / tiang ini / mode / titik (dibulatkan ~11 m) berubah. Dulu dihitung ulang (urut
+  /// ribuan tiang + jarak) di SETIAP rebuild tiap kartu sirkuit, jadi isian terasa patah-patah (GPS memperbarui titik tiap detik).
+  List<(Tiang, double?)> _kandidatSimpan = const [];
+  String _kandidatKunci = '';
+  List<Tiang>? _kandidatDaftar;
+
   List<(Tiang, double?)> get _kandidat {
-    final ini = _titikIni, diri = widget.tiang?.id;
-    final l = [
-      for (final x in widget.daftar)
-        if (x.id != diri && x.status == 'TERVERIFIKASI')
-          (x, ini == null || _titik(x) == null ? null : jarakMeter(ini.latitude, ini.longitude, _titik(x)!.latitude, _titik(x)!.longitude))
-    ];
-    l.sort((a, b) => a.$2 == null || b.$2 == null ? a.$1.nama.compareTo(b.$1.nama) : a.$2!.compareTo(b.$2!));
-    return l;
+    final t = _titikIni;
+    final kunci = '${widget.tiang?.id}|${widget.modePetugas}|${t == null ? '-' : '${t.latitude.toStringAsFixed(4)},${t.longitude.toStringAsFixed(4)}'}';
+    if (!identical(_kandidatDaftar, widget.daftar) || kunci != _kandidatKunci) {
+      _kandidatDaftar = widget.daftar;
+      _kandidatKunci = kunci;
+      _kandidatSimpan = kandidatInduk(widget.daftar, diri: widget.tiang?.id, ini: t, semua: widget.modePetugas);
+    }
+    return _kandidatSimpan;
   }
 
   @override
   void dispose() {
     Gps.hentiHangat();
     _koord.dispose();
+    _nomor.dispose();
     super.dispose();
   }
 
@@ -192,7 +320,23 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
 
   /// Gulir ke isian wajib pertama yang masih kosong.
   void _keGalat(Map<String, String> g) {
-    final urut = ['status', 'nama', 'koordinat', 'dasar', 'foto', 'jenis', 'ukuran', 'sisi', for (var n = 0; n < _i.sirkuit.length; n++) 'sirkuit$n', 'posisi'];
+    final urut = [
+      'status',
+      'nama',
+      'nomor',
+      'kategori',
+      'kategoriLain',
+      'refSebelum',
+      'refSesudah',
+      'koordinat',
+      'dasar',
+      'foto',
+      'jenis',
+      'ukuran',
+      'sisi',
+      for (var n = 0; n < _i.sirkuit.length; n++) 'sirkuit$n',
+      'posisi'
+    ];
     final ctx = _kunci[urut.firstWhere(g.containsKey, orElse: () => '')]?.currentContext;
     if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 320), curve: Curves.easeOut, alignment: 0.04);
   }
@@ -200,8 +344,11 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
   /// Galat satu isian: tampil hanya sesudah Simpan ditekan, dan dihitung ulang tiap isian berubah.
   Map<String, String> get _galatKini => {..._galatServer, if (_coba) ..._i.cek(widget.pilihan.penyulang, _fotoAda)};
 
-  Widget _pesan(String? t) =>
-      t == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(t, style: const TextStyle(color: AppColors.red700, fontWeight: FontWeight.w700)));
+  Widget _pesan(String? t) => t == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: Text(t, style: const TextStyle(color: AppColors.red700, fontWeight: FontWeight.w700)));
 
   /// Validasi lalu simpan: draf ditulis ke HP, lalu SATU paket (data + foto) dikirim. Terkirim / belum terkirim = tutup; ditolak server = tetap di sini.
   Future<void> _simpan() async {
@@ -252,7 +399,12 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
             const Positioned.fill(
               child: Material(
                 color: Color(0x66000000),
-                child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [SisiLoader(ukuran: 64), SizedBox(height: 12), Text('Menyimpan…', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))])),
+                child: Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  SisiLoader(ukuran: 64),
+                  SizedBox(height: 12),
+                  Text('Menyimpan…', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15))
+                ])),
               ),
             ),
         ]),
@@ -265,173 +417,295 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
     final g = _galatKini;
     return PopScope(
       child: Scaffold(
-        appBar: AppBar(title: Text(_i.baru ? 'Tambah Tiang' : _nama)),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.brand700),
-              onPressed: _menyimpan ? null : _simpan,
-              icon: const Icon(Icons.verified_outlined),
-              label: const Text('Simpan Verifikasi'),
-            ),
-          ),
-        ),
+        appBar: AppBar(title: Text(_i.baru ? 'Tambah Tiang' : (_nama.isEmpty ? 'Tiang Baru' : _nama)), actions: [
+          if (_bacaSaja && _admin)
+            TextButton.icon(onPressed: () => setState(() => _bacaSaja = false), icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
+        ]),
+        bottomNavigationBar: _bacaSaja
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.brand700),
+                    onPressed: _menyimpan ? null : _simpan,
+                    icon: Icon(widget.modePetugas ? Icons.send_rounded : Icons.verified_outlined),
+                    label: Text(widget.modePetugas ? 'Kirim Data Awal' : 'Simpan Verifikasi'),
+                  ),
+                ),
+              ),
         body: ColoredBox(
           color: Colors.transparent,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (t != null) _InfoAset(t: t),
-              KeyedSubtree(
-                key: _k('status'),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const _Judul('Hasil Verifikasi *'),
-                  SegmentedButton<String>(
-                    segments: [for (final (kode, label) in statusTiang) ButtonSegment(value: kode, label: Text(label, textAlign: TextAlign.center))],
-                    selected: {if (_i.statusDipilih) _i.status},
-                    emptySelectionAllowed: true,
-                    showSelectedIcon: false,
-                    onSelectionChanged: (v) => setState(() => _i.status = v.isEmpty ? '' : v.first),
+            child: IgnorePointer(
+              ignoring: _bacaSaja,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (_bacaSaja)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: AppColors.neutral50, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.neutral150)),
+                    child: Text(
+                        t?.nomorTiang.isNotEmpty == true
+                            ? 'Tiang terverifikasi · ${t!.nomorTiang}. ${_admin ? 'Tekan Edit untuk mengubah.' : 'Hanya admin yang bisa mengubah.'}'
+                            : 'Tiang terverifikasi. ${_admin ? 'Tekan Edit untuk mengubah.' : 'Hanya admin yang bisa mengubah.'}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.neutral700)),
                   ),
-                  _pesan(g['status']),
-                ]),
-              ),
-              const SizedBox(height: 16),
-              if (_i.baru)
-                KeyedSubtree(
-                  key: _k('nama'),
-                  child: _jarak(TextFormField(
-                    initialValue: _i.nama,
-                    decoration: InputDecoration(
-                        labelText: 'Nama Tiang *', hintText: 'mis. ${widget.kode}0003A', errorText: g['nama'], border: const OutlineInputBorder()),
-                    textCapitalization: TextCapitalization.characters,
-                    onChanged: (v) => setState(() => _i.nama = v),
-                  )),
-                ),
-              if (_i.hilang)
-                const Text('Tiang tidak ditemukan di lokasi. Hanya status yang dicatat, data lama tetap.', style: TextStyle(color: AppColors.neutral700)),
-              if (!_i.hilang) ...[
-                KeyedSubtree(
-                  key: _k('koordinat'),
-                  child: KolomKoordinat(
-                    controller: _koord,
-                    label: 'Koordinat Tiang',
-                    akurasiM: _i.akurasiM,
-                    wajib: true,
-                    onHasil: (h) => setState(() => _i.setKoordinat(h.koordinat, akurasiM: h.akurasiM)),
-                    onChanged: (v) => setState(() => _i.setKoordinat(v)),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _pilihDiPeta,
-                    icon: const Icon(Icons.edit_location_alt_outlined, size: 20),
-                    label: const Text('Pilih di Peta', style: TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ),
-                _pesan(g['koordinat']),
-                if (selisih != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text('Selisih dari koordinat terdaftar: ${selisih.round()} m (batas ${toleransiKoordinatM.round()} m)',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: selisih > toleransiKoordinatM ? AppColors.red700 : AppColors.neutral500)),
-                  ),
-                if (_i.perluDasar)
+                if (t != null) _InfoAset(t: t),
+                if (_admin && t != null) _bagianNomor(g),
+                if (widget.modePetugas) ...[
+                  _NomorTiang(tiang: t),
+                  if (_i.tiangBaru) ..._bagianTiangBaru(g),
+                ],
+                if (!widget.modePetugas)
                   KeyedSubtree(
-                      key: _k('dasar'),
-                      child: _PilihDasar(nilai: _i.dasarKoordinat, galat: g['dasar'], ubah: (v) => setState(() => _i.dasarKoordinat = v))),
-                const SizedBox(height: 16),
-                KeyedSubtree(
-                  key: _k('foto'),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const _Judul('Foto Tiang & Konstruksi *'),
-                    Row(children: [
-                      for (final (slot, label) in slotFotoTiang) ...[
-                        Expanded(child: _kotakFoto(slot, label, galat: g.containsKey('foto') && !_fotoAda.contains(slot))),
-                        if (slot != slotFotoTiang.last.$1) const SizedBox(width: 12),
-                      ],
+                    key: _k('status'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const _Judul('Hasil Verifikasi *'),
+                      SegmentedButton<String>(
+                        segments: [
+                          for (final (kode, label) in statusTiang) ButtonSegment(value: kode, label: Text(label, textAlign: TextAlign.center))
+                        ],
+                        selected: {if (_i.statusDipilih) _i.status},
+                        emptySelectionAllowed: true,
+                        showSelectedIcon: false,
+                        onSelectionChanged: (v) => setState(() => _i.status = v.isEmpty ? '' : v.first),
+                      ),
+                      _pesan(g['status']),
                     ]),
-                    _pesan(g['foto']),
-                  ]),
-                ),
-                const SizedBox(height: 16),
-                const _Judul('Fisik Tiang *'),
-                KeyedSubtree(
-                  key: _k('jenis'),
-                  child: Wrap(spacing: 8, children: [
-                    for (final j in jenisTiang)
-                      ChoiceChip(label: Text(proper(j.toLowerCase())), selected: _i.jenis == j, onSelected: (_) => setState(() => _i.jenis = j)),
-                  ]),
-                ),
-                _pesan(g['jenis']),
-                const SizedBox(height: 12),
-                KeyedSubtree(
-                  key: _k('ukuran'),
-                  child: _pilih(
-                      'Ukuran Tiang *',
-                      _i.ukuran,
-                      [
-                        for (final u in {...widget.pilihan.pilihanUkuran, if (_i.ukuran.isNotEmpty) _i.ukuran}) (u, u)
-                      ],
-                      (v) => _i.ukuran = v,
-                      galat: g['ukuran']),
-                ),
-                KeyedSubtree(
-                  key: _k('sisi'),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const _Judul('Lokasi Sisi Tiang *'),
-                    const Padding(
-                        padding: EdgeInsets.only(bottom: 8),
-                        child: Text('Patokan penentuan Kiri dan Kanan dari sumber utama GI / PLTD',
-                            style: TextStyle(fontSize: 12.5, color: AppColors.neutral500, fontWeight: FontWeight.w600))),
-                    SegmentedButton<String>(
-                      segments: [for (final (k, v) in sisiJalan) ButtonSegment(value: k, label: Text(v))],
-                      selected: {if (_i.sisiJalan.isNotEmpty) _i.sisiJalan},
-                      emptySelectionAllowed: true,
-                      showSelectedIcon: false,
-                      onSelectionChanged: (v) => setState(() => _i.sisiJalan = v.isEmpty ? '' : v.first),
-                    ),
-                    _pesan(g['sisi']),
-                  ]),
-                ),
-                const SizedBox(height: 12),
-                const _Judul('Jumlah Penyulang *'),
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 1, label: Text('1')),
-                    ButtonSegment(value: 2, label: Text('2')),
-                    ButtonSegment(value: 3, label: Text('3'))
-                  ],
-                  selected: {_i.sirkuit.length},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (v) => setState(() => _i.aturJumlahSirkuit(v.first)),
-                ),
-                const SizedBox(height: 12),
-                for (var n = 0; n < _i.sirkuit.length; n++)
-                  KeyedSubtree(
-                    key: _k('sirkuit$n'),
-                    child: _KartuSirkuit(
-                        no: n,
-                        s: _i.sirkuit[n],
-                        pilihan: widget.pilihan,
-                        galat: g['sirkuit$n'],
-                        kosong: _coba ? _i.sirkuit[n].kunciKosong(_i.sirkuit.length > 1) : const {},
-                        ubah: () => setState(() {}),
-                        posisiTerpakai: _i.posisiTerpakai(n),
-                        tunggal: _i.sirkuit.length == 1,
-                        kandidat: _kandidat,
-                        daftar: widget.daftar,
-                        ini: _titikIni),
                   ),
-                KeyedSubtree(key: _k('posisi'), child: _pesan(g['posisi'])),
-              ],
-            ]),
+                const SizedBox(height: 16),
+                if (_i.baru && !widget.modePetugas)
+                  KeyedSubtree(
+                    key: _k('nama'),
+                    child: _jarak(TextFormField(
+                      initialValue: _i.nama,
+                      decoration: InputDecoration(
+                          labelText: 'Nama Tiang *', hintText: 'mis. ${widget.kode}0003A', errorText: g['nama'], border: const OutlineInputBorder()),
+                      textCapitalization: TextCapitalization.characters,
+                      onChanged: (v) => setState(() => _i.nama = v),
+                    )),
+                  ),
+                if (_i.hilang)
+                  const Text('Tiang tidak ditemukan di lokasi. Hanya status yang dicatat, data lama tetap.',
+                      style: TextStyle(color: AppColors.neutral700)),
+                if (!_i.hilang) ...[
+                  KeyedSubtree(
+                    key: _k('koordinat'),
+                    child: KolomKoordinat(
+                      controller: _koord,
+                      label: 'Koordinat Tiang',
+                      akurasiM: _i.akurasiM,
+                      wajib: true,
+                      onHasil: (h) => setState(() => _i.setKoordinat(h.koordinat, akurasiM: h.akurasiM)),
+                      onChanged: (v) => setState(() => _i.setKoordinat(v)),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _pilihDiPeta,
+                      icon: const Icon(Icons.edit_location_alt_outlined, size: 20),
+                      label: const Text('Pilih di Peta', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  _pesan(g['koordinat']),
+                  if (selisih != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('Selisih dari koordinat terdaftar: ${selisih.round()} m (batas ${toleransiKoordinatM.round()} m)',
+                          style:
+                              TextStyle(fontWeight: FontWeight.w700, color: selisih > toleransiKoordinatM ? AppColors.red700 : AppColors.neutral500)),
+                    ),
+                  if (_i.perluDasar)
+                    KeyedSubtree(
+                        key: _k('dasar'),
+                        child: _PilihDasar(nilai: _i.dasarKoordinat, galat: g['dasar'], ubah: (v) => setState(() => _i.dasarKoordinat = v))),
+                  const SizedBox(height: 16),
+                  KeyedSubtree(
+                    key: _k('foto'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const _Judul('Foto Tiang & Konstruksi *'),
+                      Row(children: [
+                        for (final (slot, label) in slotFotoTiang) ...[
+                          Expanded(child: _kotakFoto(slot, label, galat: g.containsKey('foto') && !_fotoAda.contains(slot))),
+                          if (slot != slotFotoTiang.last.$1) const SizedBox(width: 12),
+                        ],
+                      ]),
+                      _pesan(g['foto']),
+                    ]),
+                  ),
+                  const SizedBox(height: 16),
+                  const _Judul('Fisik Tiang *'),
+                  KeyedSubtree(
+                    key: _k('jenis'),
+                    child: Wrap(spacing: 8, children: [
+                      for (final j in jenisTiang)
+                        ChoiceChip(label: Text(proper(j.toLowerCase())), selected: _i.jenis == j, onSelected: (_) => setState(() => _i.jenis = j)),
+                    ]),
+                  ),
+                  _pesan(g['jenis']),
+                  const SizedBox(height: 12),
+                  KeyedSubtree(
+                    key: _k('ukuran'),
+                    child: _pilih(
+                        'Ukuran Tiang *',
+                        _i.ukuran,
+                        [
+                          for (final u in {...widget.pilihan.pilihanUkuran, if (_i.ukuran.isNotEmpty) _i.ukuran}) (u, u)
+                        ],
+                        (v) => _i.ukuran = v,
+                        galat: g['ukuran']),
+                  ),
+                  KeyedSubtree(
+                    key: _k('sisi'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const _Judul('Lokasi Sisi Tiang *'),
+                      const Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: Text('Patokan penentuan Kiri dan Kanan dari sumber utama GI / PLTD',
+                              style: TextStyle(fontSize: 12.5, color: AppColors.neutral500, fontWeight: FontWeight.w600))),
+                      SegmentedButton<String>(
+                        segments: [for (final (k, v) in sisiJalan) ButtonSegment(value: k, label: Text(v))],
+                        selected: {if (_i.sisiJalan.isNotEmpty) _i.sisiJalan},
+                        emptySelectionAllowed: true,
+                        showSelectedIcon: false,
+                        onSelectionChanged: (v) => setState(() => _i.sisiJalan = v.isEmpty ? '' : v.first),
+                      ),
+                      _pesan(g['sisi']),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  // 1 Des 2026: peralatan di tiang (pilih banyak, sumber db_jenis_peralatan INSJAR / KEDUANYA)
+                  KeyedSubtree(
+                    key: _k('peralatan'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const _Judul('Peralatan di Tiang'),
+                      if (widget.pilihan.peralatan.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: Text('Belum ada master peralatan untuk tiang (db_jenis_peralatan).',
+                              style: TextStyle(fontSize: 12, color: AppColors.neutral500, fontWeight: FontWeight.w600)),
+                        ),
+                      Wrap(spacing: 8, runSpacing: 4, children: [
+                        for (final p in widget.pilihan.peralatan)
+                          FilterChip(
+                            label: Text('${p['nama'] ?? ''}'),
+                            selected: _i.peralatan.contains('${p['peralatanId'] ?? ''}'),
+                            onSelected: (on) => setState(() {
+                              final id = '${p['peralatanId'] ?? ''}';
+                              if (on) {
+                                if (_i.peralatan.length < 10) _i.peralatan.add(id);
+                              } else {
+                                _i.peralatan.remove(id);
+                              }
+                            }),
+                          ),
+                      ]),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        initialValue: _i.peralatanKeterangan,
+                        maxLength: 120,
+                        decoration: const InputDecoration(
+                            labelText: 'Keterangan peralatan (opsional)', border: OutlineInputBorder()),
+                        onChanged: (v) => _i.peralatanKeterangan = v,
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  const _Judul('Jumlah Penyulang *'),
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 1, label: Text('1')),
+                      ButtonSegment(value: 2, label: Text('2')),
+                      ButtonSegment(value: 3, label: Text('3'))
+                    ],
+                    selected: {_i.sirkuit.length},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (v) => setState(() => _i.aturJumlahSirkuit(v.first)),
+                  ),
+                  const SizedBox(height: 12),
+                  for (var n = 0; n < _i.sirkuit.length; n++)
+                    KeyedSubtree(
+                      key: _k('sirkuit$n'),
+                      child: _KartuSirkuit(
+                          no: n,
+                          s: _i.sirkuit[n],
+                          pilihan: widget.pilihan,
+                          galat: g['sirkuit$n'],
+                          kosong: _coba ? _i.sirkuit[n].kunciKosong(_i.sirkuit.length > 1) : const {},
+                          ubah: () => setState(() {}),
+                          posisiTerpakai: _i.posisiTerpakai(n),
+                          tunggal: _i.sirkuit.length == 1,
+                          kandidat: _kandidat,
+                          daftar: widget.daftar,
+                          ini: _titikIni),
+                    ),
+                  KeyedSubtree(key: _k('posisi'), child: _pesan(g['posisi'])),
+                ],
+              ]),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Kolom nomor tiang (admin): usulan server terisi, boleh diubah; pola dicek sebelum kirim, bentrok nomor dicek server.
+  Widget _bagianNomor(Map<String, String> g) => KeyedSubtree(
+        key: _k('nomor'),
+        child: _jarak(TextFormField(
+          controller: _nomor,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(
+              labelText: 'Nomor Tiang',
+              hintText: 'mis. PLS0001.C0215.B0071',
+              errorText: g['nomor'],
+              helperText: _usulCatatan.isNotEmpty ? _usulCatatan : (_usulNomor.isNotEmpty ? 'Usulan sistem: $_usulNomor' : null),
+              helperMaxLines: 3,
+              border: const OutlineInputBorder()),
+          onChanged: (v) => setState(() => _i.nomorTiang = v),
+        )),
+      );
+
+  /// Tiang baru dari lapangan (petugas): kategori + tiang sebelum / sesudah (nomor dibuat admin dari referensi ini).
+  List<Widget> _bagianTiangBaru(Map<String, String> g) {
+    final isi = _pilihanSekitar;
+    return [
+      KeyedSubtree(
+        key: _k('kategori'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const _Judul('Kategori Tiang *'),
+          Wrap(spacing: 8, children: [
+            for (final k in KategoriTiang.values)
+              ChoiceChip(label: Text(k.label), selected: _i.kategori == k, onSelected: (_) => setState(() => _i.kategori = k)),
+          ]),
+          _pesan(g['kategori']),
+        ]),
+      ),
+      if (_i.kategori == KategoriTiang.lainnya) ...[
+        const SizedBox(height: 12),
+        KeyedSubtree(
+          key: _k('kategoriLain'),
+          child: _jarak(TextFormField(
+            initialValue: _i.kategoriLain,
+            decoration: InputDecoration(labelText: 'Kategori Lain-lain *', errorText: g['kategoriLain'], border: const OutlineInputBorder()),
+            maxLength: 80,
+            onChanged: (v) => setState(() => _i.kategoriLain = v),
+          )),
+        ),
+      ],
+      const SizedBox(height: 12),
+      KeyedSubtree(
+          key: _k('refSebelum'),
+          child: _pilih('Tiang Sebelum *', _i.refSebelumId, isi, (v) => _i.refSebelumId = v, galat: g['refSebelum'], kelompok: true)),
+      KeyedSubtree(
+          key: _k('refSesudah'),
+          child: _pilih('Tiang Sesudah *', _i.refSesudahId, isi, (v) => _i.refSesudahId = v, galat: g['refSesudah'], kelompok: true)),
+      const SizedBox(height: 4),
+    ];
   }
 
   Widget _kotakFoto(String slot, String label, {bool galat = false}) {
@@ -441,7 +715,8 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
         aspectRatio: 4 / 3,
         child: Material(
           color: AppColors.neutral100,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: galat ? AppColors.red600 : Colors.transparent, width: 2)),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10), side: BorderSide(color: galat ? AppColors.red600 : Colors.transparent, width: 2)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => _ambilFoto(slot, label),
@@ -450,12 +725,17 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
                 : kecil != null
                     ? Stack(fit: StackFit.expand, children: [
                         Image.memory(kecil, fit: BoxFit.cover, gaplessPlayback: true),
-                        const Positioned(right: 6, top: 6, child: Icon(Icons.cloud_done_rounded, color: Colors.white, size: 20, shadows: [Shadow(color: Colors.black54, blurRadius: 4)])),
+                        const Positioned(
+                            right: 6,
+                            top: 6,
+                            child: Icon(Icons.cloud_done_rounded,
+                                color: Colors.white, size: 20, shadows: [Shadow(color: Colors.black54, blurRadius: 4)])),
                       ])
                     : Center(
                         child: _muatFoto.contains(slot)
                             ? const SisiLoader(ukuran: 28)
-                            : Icon(server ? Icons.cloud_done_outlined : Icons.add_a_photo_outlined, color: server ? AppColors.success600 : (galat ? AppColors.red600 : AppColors.neutral400))),
+                            : Icon(server ? Icons.cloud_done_outlined : Icons.add_a_photo_outlined,
+                                color: server ? AppColors.success600 : (galat ? AppColors.red600 : AppColors.neutral400))),
           ),
         ),
       ),
@@ -471,8 +751,18 @@ class _TiangFormScreenState extends State<TiangFormScreen> {
     ]);
   }
 
-  Widget _pilih(String label, String nilai, List<(String, String)> isi, void Function(String) ubah, {String kosong = 'Pilih', String? galat}) =>
-      _jarak(DropdownButtonFormField<String>(
+  Widget _pilih(String label, String nilai, List<(String, String)> isi, void Function(String) ubah,
+          {String kosong = 'Pilih', String? galat, bool kelompok = false}) =>
+      kelompok
+          ? _jarak(PilihTiangField(
+              label: label,
+              nilai: nilai,
+              pilihan: [for (final (k, v) in isi) (k, v, v)],
+              kosong: kosong,
+              galat: galat,
+              onPilih: (v) => setState(() => ubah(v)),
+            ))
+          : _jarak(DropdownButtonFormField<String>(
         key: ValueKey('$label|${isi.length}|$nilai'),
         initialValue: isi.any((x) => x.$1 == nilai) ? nilai : '',
         isExpanded: true,
@@ -495,6 +785,28 @@ class _Judul extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(teks, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: AppColors.brand950)));
+}
+
+/// Nomor tiang berformat baru: tampil, tidak bisa diisi petugas (admin yang menetapkan saat verifikasi). Nomor ITB / GIS (nama) tetap tampil di info aset.
+class _NomorTiang extends StatelessWidget {
+  const _NomorTiang({required this.tiang});
+  final Tiang? tiang;
+
+  @override
+  Widget build(BuildContext context) => _jarak(TextFormField(
+        key: ValueKey('nomor|${tiang?.nomorTiang}'),
+        enabled: false,
+        initialValue: (tiang?.nomorTiang.isNotEmpty ?? false) ? tiang!.nomorTiang : 'Menunggu nomor dari admin',
+        style: const TextStyle(color: AppColors.neutral500, fontWeight: FontWeight.w700),
+        decoration: const InputDecoration(
+          labelText: 'Nomor Tiang',
+          suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.neutral400),
+          filled: true,
+          fillColor: AppColors.neutral100,
+          border: OutlineInputBorder(),
+          disabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppColors.neutral200)),
+        ),
+      ));
 }
 
 /// Ringkasan data aset (hasil migrasi ITB) + tanda cek, sebagai pembanding di lokasi.
@@ -521,7 +833,8 @@ class _InfoAset extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 140, child: Text(k, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.neutral500))),
+                SizedBox(
+                    width: 140, child: Text(k, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.neutral500))),
                 const SizedBox(width: 12),
                 Expanded(child: Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.brand950))),
               ]),
@@ -595,7 +908,10 @@ class _KartuSirkuit extends StatelessWidget {
       decoration: BoxDecoration(color: AppColors.neutral50, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.neutral150)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Penyulang ${no + 1}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.brand900)),
-        if (galat != null) Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Text(galat!, style: const TextStyle(color: AppColors.red700, fontWeight: FontWeight.w700))),
+        if (galat != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: Text(galat!, style: const TextStyle(color: AppColors.red700, fontWeight: FontWeight.w700))),
         const SizedBox(height: 10),
         pilih('Penyulang *', 'penyulang', [for (final p in pilihan.penyulang) (p, p)], sesudah: () {
           s.t['sectionId'] = '';
@@ -610,7 +926,10 @@ class _KartuSirkuit extends StatelessWidget {
           Expanded(
               child: tunggal
                   ? _jarak(const InputDecorator(decoration: InputDecoration(labelText: 'Posisi', border: OutlineInputBorder()), child: Text('Atas')))
-                  : pilih('Posisi *', 'posisi', [for (final p in posisiSirkuit) if (!posisiTerpakai.contains(p.$1)) p])),
+                  : pilih('Posisi *', 'posisi', [
+                      for (final p in posisiSirkuit)
+                        if (!posisiTerpakai.contains(p.$1)) p
+                    ])),
           const SizedBox(width: 14),
           Expanded(child: pilih('Peran Titik *', 'peranTitik', peranTitik)),
         ]),
@@ -624,7 +943,10 @@ class _KartuSirkuit extends StatelessWidget {
           _jarak(TextFormField(
             key: ValueKey('$no|ketswitching'),
             initialValue: s.t['switchingKeterangan'],
-            decoration: InputDecoration(labelText: 'Keterangan Tanpa Switching *', errorText: kosong.contains('switching') ? 'Wajib diisi' : null, border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+                labelText: 'Keterangan Tanpa Switching *',
+                errorText: kosong.contains('switching') ? 'Wajib diisi' : null,
+                border: const OutlineInputBorder()),
             onChanged: (v) => s.t['switchingKeterangan'] = v,
           )),
         pilih('Switching di Tiang Ini', 'switchingDiTiang',
@@ -637,7 +959,8 @@ class _KartuSirkuit extends StatelessWidget {
             child: _jarak(DropdownButtonFormField<num>(
               key: ValueKey('$no|mm2|${s.ukuranMm2}'),
               initialValue: ukuranKabel.contains(s.ukuranMm2) ? s.ukuranMm2 : null,
-              decoration: InputDecoration(labelText: 'Ukuran mm² *', errorText: kosong.contains('ukuranMm2') ? 'Wajib diisi' : null, border: const OutlineInputBorder()),
+              decoration: InputDecoration(
+                  labelText: 'Ukuran mm² *', errorText: kosong.contains('ukuranMm2') ? 'Wajib diisi' : null, border: const OutlineInputBorder()),
               items: [for (final u in ukuranKabel) DropdownMenuItem(value: u, child: Text('$u'))],
               onChanged: (v) {
                 s.ukuranMm2 = v;
@@ -654,7 +977,14 @@ class _KartuSirkuit extends StatelessWidget {
 /// Penentuan induk satu sirkuit: Induk Tiang (pilih dari tiang terverifikasi + peta; Induk Benar / Diganti) atau Tiang Awal SKTM
 /// (tanpa induk, keterangan wajib).
 class _BlokInduk extends StatelessWidget {
-  const _BlokInduk({required this.no, required this.s, required this.kandidat, required this.daftar, required this.ini, required this.ubah, this.kosong = const {}});
+  const _BlokInduk(
+      {required this.no,
+      required this.s,
+      required this.kandidat,
+      required this.daftar,
+      required this.ini,
+      required this.ubah,
+      this.kosong = const {}});
   final Set<String> kosong;
   final int no;
   final IsianSirkuit s;
@@ -663,7 +993,6 @@ class _BlokInduk extends StatelessWidget {
   final LatLng? ini;
   final VoidCallback ubah;
 
-  static String _jarakTeks(double? m) => m == null ? '' : (m >= 1000 ? '${(m / 1000).toStringAsFixed(1)} km' : '${m.round()} m');
 
   @override
   Widget build(BuildContext context) {
@@ -676,7 +1005,7 @@ class _BlokInduk extends StatelessWidget {
             ? LatLng(induk.lat!, induk.lng!)
             : (induk.latAset == null || induk.lngAset == null ? null : LatLng(induk.latAset!, induk.lngAset!));
     final jarak = ini == null || titikInduk == null ? null : jarakMeter(ini!.latitude, ini!.longitude, titikInduk.latitude, titikInduk.longitude);
-    final dikenal = kandidat.any((k) => k.$1.id == id);
+
     final (labelStatus, warna) = switch (status) {
       'BENAR' => ('Tiang Hulu Benar', AppColors.success600),
       'DIGANTI' => ('Tiang Hulu Diganti', AppColors.success600),
@@ -705,24 +1034,23 @@ class _BlokInduk extends StatelessWidget {
         _jarak(TextFormField(
           key: ValueKey('$no|ketawal'),
           initialValue: s.t['indukKeterangan'],
-          decoration: InputDecoration(labelText: 'Keterangan Tiang Awal *', errorText: kosong.contains('indukKeterangan') ? 'Wajib diisi' : null, border: const OutlineInputBorder()),
+          decoration: InputDecoration(
+              labelText: 'Keterangan Tiang Awal *',
+              errorText: kosong.contains('indukKeterangan') ? 'Wajib diisi' : null,
+              border: const OutlineInputBorder()),
           onChanged: (v) => s.t['indukKeterangan'] = v,
         ))
       else ...[
-        _jarak(DropdownButtonFormField<String>(
-          key: ValueKey('$no|induk|${kandidat.length}|$id'),
-          initialValue: id.isEmpty ? '' : id,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: 'Pilih Tiang Hulu', errorText: kosong.contains('induk') && id.isEmpty ? 'Wajib diisi' : null, border: const OutlineInputBorder()),
-          items: [
-            const DropdownMenuItem(value: '', child: Text('Pilih tiang hulu', style: TextStyle(color: AppColors.neutral500))),
-            if (id.isNotEmpty && !dikenal)
-              DropdownMenuItem(value: id, child: Text('${induk?.nama.isNotEmpty == true ? induk!.nama : id} (Belum Terverifikasi)', overflow: TextOverflow.ellipsis)),
-            for (final (t, m) in kandidat)
-              DropdownMenuItem(value: t.id, child: Text([t.nama, _jarakTeks(m)].where((x) => x.isNotEmpty).join(' · '), overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (v) {
-            s.pilihInduk(v ?? '');
+        // pemilih cepat (kotak cari + daftar bertahap): dropdown dengan ribuan tiang membuka 3-5 detik
+        _jarak(PilihTiangField(
+          label: 'Pilih Tiang Hulu',
+          nilai: id,
+          kosong: 'Pilih tiang hulu',
+          galat: kosong.contains('induk') && id.isEmpty ? 'Wajib diisi' : null,
+          labelNilaiAsing: '${induk?.nama.isNotEmpty == true ? induk!.nama : id} (Belum Terverifikasi)',
+          pilihan: _opsiKandidat(kandidat),
+          onPilih: (v) {
+            s.pilihInduk(v);
             ubah();
           },
         )),
@@ -774,7 +1102,10 @@ class _PilihDasar extends StatelessWidget {
             showSelectedIcon: false,
             onSelectionChanged: (v) => ubah(v.isEmpty ? '' : v.first),
           ),
-          if (galat != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(galat!, style: const TextStyle(color: AppColors.red700, fontWeight: FontWeight.w700))),
+          if (galat != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(galat!, style: const TextStyle(color: AppColors.red700, fontWeight: FontWeight.w700))),
         ]),
       );
 }
