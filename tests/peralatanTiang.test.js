@@ -43,3 +43,40 @@ test('master peralatan: ADMIN_tandaiPeralatan menandai baris, idempoten, mode uj
   assert.strictEqual(j(x.g.ADMIN_tandaiPeralatan('INSJAR', ['Arrester', 'GSW'])).diubah, 0, 'dijalankan ulang tidak menulis');
   assert.strictEqual(kodeError(() => x.g.ADMIN_tandaiPeralatan('SALAH', ['Arrester'])), 'DATA_TIDAK_VALID');
 });
+
+test('tiang: peralatan disimpan sebagai id, tampil sebagai nama, ikut terkirim tanpa wajib Terverifikasi', () => {
+  const x = duniaPeralatan();
+  x.sheets.m.db_jenis_peralatan.data.push([6, 'IGSW', true, 'INSJAR', 'pa-6', 1, '', '']);
+  const t = x.jalur()[0];
+  const sg = x.segmen();
+  const h = x.verif({ tiangId: t.tiangId, revision: t.revision, statusVerifikasi: 'PERLU_PERBAIKAN', koordinat: '-3, 106.5', ...x.fisik,
+    peralatan: ['pa-4', 'pa-6'], peralatanKeterangan: 'arrester 2 unit',
+    sirkuit: [{ sirkuitId: t.sirkuit[0].sirkuitId, ...x.lengkap(sg.segmenId) }] });
+  assert.deepStrictEqual(j(h.tiang.peralatan), ['pa-4', 'pa-6']);
+  assert.strictEqual(h.tiang.peralatanKeterangan, 'arrester 2 unit');
+  assert.deepStrictEqual(j(h.tiang.peralatanNama), ['Kubikel', 'IGSW']);
+  const mentah = x.baris('db_Tiang').find((r) => r.tiang_id === t.tiangId);
+  assert.strictEqual(mentah.peralatan_tiang, 'pa-4|pa-6');
+  assert.strictEqual(mentah.peralatan_keterangan, 'arrester 2 unit');
+});
+
+test('tiang: peralatan ganda / di luar master inspeksi / lebih dari 10 ditolak; tidak dikirim = tidak berubah', () => {
+  const x = duniaPeralatan();
+  const t = x.jalur()[0];
+  const sg = x.segmen();
+  const dasar = { tiangId: t.tiangId, revision: t.revision, statusVerifikasi: 'PERLU_PERBAIKAN', koordinat: '-3, 106.5', ...x.fisik,
+    sirkuit: [{ sirkuitId: t.sirkuit[0].sirkuitId, ...x.lengkap(sg.segmenId) }] };
+  assert.strictEqual(kodeError(() => x.verif({ ...dasar, peralatan: ['pa-4', 'pa-4'] })), 'DATA_TIDAK_VALID');
+  assert.strictEqual(kodeError(() => x.verif({ ...dasar, peralatan: ['pa-3'] })), 'DATA_TIDAK_VALID', 'Grounding masih HARTEK');
+  assert.strictEqual(kodeError(() => x.verif({ ...dasar, peralatan: Array.from({ length: 11 }, (_, i) => 'pa-' + i) })), 'TERLALU_BANYAK');
+  assert.strictEqual(kodeError(() => x.verif({ ...dasar, peralatanKeterangan: 'a'.repeat(121) })), 'TERLALU_PANJANG');
+  const tanpa = x.verif(dasar);
+  assert.strictEqual(tanpa.tiang.peralatan.length, 0, 'tidak dikirim = tetap kosong');
+});
+
+test('tiang: daftar peralatan master ikut di getVerifikasiTiang dan jalur', () => {
+  const x = duniaPeralatan();
+  assert.deepStrictEqual(j(x.g.getVerifikasiTiang_(x.admin, {})).peralatan.map((p) => p.nama), ['Kubikel']);
+  const t = x.jalur()[0];
+  assert.deepStrictEqual(j(t.peralatanNama), [], 'tiang lama tanpa peralatan = daftar kosong');
+});

@@ -70,6 +70,39 @@ function kurangLengkapTiang_(t) {
   return k;
 }
 
+/** 1 Des 2026: daftar peralatan tiang (id db_jenis_peralatan dipisah '|') <-> teks kolom peralatan_tiang. */
+function bacaPeralatanTiang_(v) {
+  return String(v === null || v === undefined ? '' : v).split('|').map(function (x) { return String(x).trim(); }).filter(Boolean);
+}
+function teksPeralatanTiang_(daftar) { return (daftar || []).join('|'); }
+
+/** Nama peralatan untuk ditampilkan: urut sesuai id tersimpan; id yang sudah tidak aktif = 'Tidak dikenal'. */
+function namaPeralatanTiang_(ids) {
+  var peta = {};
+  peralatanAktifTiang_().forEach(function (x) { peta[x.peralatanId] = x.nama; });
+  return (ids || []).map(function (id) { return peta[id] || 'Tidak dikenal'; });
+}
+
+/**
+ * Peralatan kiriman (simpan tiang): undefined = tidak diubah; harus larik id yang ada di master inspeksi,
+ * maks 10, tanpa ganda. -> [id] atau null (tidak dikirim).
+ */
+function bacaPeralatanKiriman_(v) {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v)) throw new SisiError_('TIPE_SALAH', 'peralatan');
+  if (v.length > 10) throw new SisiError_('TERLALU_BANYAK', 'peralatan');
+  var sah = {}, lihat = {};
+  peralatanAktifTiang_().forEach(function (x) { sah[x.peralatanId] = true; });
+  return v.map(function (x) {
+    var id = teksSwc_(x);
+    if (!id) throw new SisiError_('DATA_TIDAK_VALID', 'peralatan kosong');
+    if (lihat[id]) throw new SisiError_('DATA_TIDAK_VALID', 'peralatan ganda');
+    if (!sah[id]) throw new SisiError_('DATA_TIDAK_VALID', 'peralatan ' + id + ' tidak ada di master inspeksi');
+    lihat[id] = true;
+    return id;
+  });
+}
+
 function kodeJalurTiang_(r) { return teksSwc_(r.kode_nama_aset) || TIANG_KODE_LAIN_; }
 
 function sirkuitKeApi_(r, tiang) {
@@ -95,6 +128,8 @@ function tiangKeApi_(r, sirkuit) {
     sumberKoordinat: teksSwc_(r.sumber_koordinat), jenisTiangAset: teksSwc_(r.jenis_tiang_aset), ukuranTiangAset: teksSwc_(r.ukuran_tiang_aset),
     jenisTiang: teksSwc_(r.jenis_tiang), ukuranTiang: teksSwc_(r.ukuran_tiang), sisiJalan: teksSwc_(r.sisi_jalan),
     jumlahSirkuit: angkaSwc_(r.jumlah_sirkuit) || 1, tandaCek: teksSwc_(r.tanda_cek), statusVerifikasi: teksSwc_(r.status_verifikasi) || 'BELUM',
+    peralatan: bacaPeralatanTiang_(r.peralatan_tiang), peralatanNama: namaPeralatanTiang_(bacaPeralatanTiang_(r.peralatan_tiang)),
+    peralatanKeterangan: teksSwc_(r.peralatan_keterangan),
     verifikasiTerakhir: teksSwc_(r.verifikasi_terakhir), keteranganSumber: teksSwc_(r.keterangan_sumber),
     foto: { TIANG: !!teksSwc_(r.foto_tiang_id), KEPALA: !!teksSwc_(r.foto_kepala_id) }, revision: Number(r.revision) || 0,
     sirkuit: (sirkuit || []).map(function (c) { return sirkuitKeApi_(c, r); })
@@ -149,6 +184,7 @@ function getVerifikasiTiang_(sesi, data) {
     jalur: Object.keys(jalur).sort().map(function (k) { return jalur[k]; }),
     konstruksi: daftarKonstruksi_(),
     ukuran: daftarUkuranTiang_(),
+    peralatan: peralatanAktifTiang_(),   // 1 Des 2026: pilihan chip peralatan (INSJAR / KEDUANYA)
     jaringan: s.jaringan,
     segmen: s.segmen.filter(function (x) { return x.aktif; }).map(function (x) { return { segmenId: x.segmenId, nama: x.nama, penyulang: x.penyulang, sectionId: x.sectionId }; }),
     switching: s.switching
@@ -280,7 +316,9 @@ function simpanVerifikasiTiang_(sesi, data, platform) {
   wajibAdminTiang_(sesi);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new SisiError_('DATA_TIDAK_VALID');
   var kiriman = data.sirkuit, sisa = {};
-  Object.keys(data).forEach(function (k) { if (k !== 'sirkuit') sisa[k] = data[k]; });
+  Object.keys(data).forEach(function (k) { if (k !== 'sirkuit' && k !== 'peralatan' && k !== 'peralatanKeterangan') sisa[k] = data[k]; });
+  var peralatanKirim = bacaPeralatanKiriman_(data.peralatan);   // 1 Des 2026: null = tidak diubah
+  if (data.peralatanKeterangan !== undefined && String(data.peralatanKeterangan).length > 120) throw new SisiError_('TERLALU_PANJANG', 'peralatanKeterangan');
   var d = validasi_(sisa, {
     tiangId: { tipe: 'teks', maks: 40, pola: TIANG_POLA_ID_ }, revision: { tipe: 'angka', bulat: true, min: 1 },
     statusVerifikasi: { tipe: 'pilihan', wajib: true, pilihan: TIANG_STATUS_ }, koordinat: { tipe: 'koordinat' },
@@ -315,6 +353,8 @@ function simpanVerifikasiTiang_(sesi, data, platform) {
     var id = d.tiangId || idBerikutTiang_(tt.rows, 'tiang_id', 'BARU');
     var sekarang = sekarangIso_();
     var u = { status_verifikasi: d.statusVerifikasi, verifikasi_terakhir: sekarang, diverifikasi_oleh: sesi.userId, diubah_pada: sekarang, diubah_oleh: sesi.userId };
+    if (peralatanKirim) u.peralatan_tiang = teksPeralatanTiang_(peralatanKirim);
+    if (data.peralatanKeterangan !== undefined) u.peralatan_keterangan = teksSwc_(data.peralatanKeterangan);
     var selisih = null, pakaiAset = false;
     if (!hilang) {
       // selisih dari koordinat terdaftar > toleransi: admin wajib memilih koordinat mana yang jadi dasar (TERDAFTAR = koordinat aset dipakai)

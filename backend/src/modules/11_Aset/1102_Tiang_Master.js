@@ -21,7 +21,11 @@ var TIANG_HEADER_ = {
     // sisi jalan tiang (ditambah 10 Nov 2026; di belakang supaya tab lama cukup diperpanjang)
     'sisi_jalan',
     // koordinat dari GIS (ditambah 17 Nov 2026; lebih akurat daripada lat_aset / lng_aset ITB; diisi 1110_Tiang_Gis.js)
-    'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir'],
+    'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir',
+    // alur verifikasi baru (ditambah 24 Nov 2026): nomor berformat baru (nama tetap nomor ITB), kategori tiang baru, data awal petugas
+    'nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id', 'ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada',
+    // 1 Des 2026: peralatan yang ada di tiang (id db_jenis_peralatan dipisah '|') + keterangan bebas
+    'peralatan_tiang', 'peralatan_keterangan'],
   // 1 baris per sirkuit di sebuah tiang (tiang satu sirkuit = satu baris); gawang = dari tiang induk sirkuit ini ke tiang ini
   db_Tiang_Sirkuit: [
     'No', 'sirkuit_id', 'tiang_id', 'penyulang', 'posisi', 'induk_tiang_id', 'gawang_m', 'peran_titik',
@@ -63,7 +67,7 @@ var TIANG_MASTER_HEADER_ = {
 
 /** Kolom berformat teks: ID aset berupa angka panjang + waktu supaya Sheets tidak mengubahnya jadi angka / Date. */
 var TIANG_KOLOM_TEKS_ = {
-  db_Tiang: ['tiang_id', 'assetnum_lain', 'digabung_ke', 'ssot_number', 'nama', 'kode_nama_aset', 'bulan_sumber', 'verifikasi_terakhir', 'diubah_pada'],
+  db_Tiang: ['tiang_id', 'assetnum_lain', 'digabung_ke', 'ssot_number', 'nama', 'kode_nama_aset', 'bulan_sumber', 'verifikasi_terakhir', 'diubah_pada', 'nomor_tiang', 'nomor_usulan'],
   db_Tiang_Sirkuit: ['sirkuit_id', 'tiang_id', 'induk_tiang_id', 'diubah_pada'],
   db_Segmen: ['tiang_awal_id', 'tiang_akhir_id', 'diubah_pada'],
   db_Switching: ['kode_aset', 'nomor_seri', 'tiang_id', 'tiang_sisi_a', 'tiang_sisi_b', 'verifikasi_terakhir', 'diubah_pada'],

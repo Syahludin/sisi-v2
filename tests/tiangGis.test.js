@@ -42,14 +42,13 @@ test('gis: terapkan mengisi hanya lat_gis / lng_gis, tidak mengosongkan, revisio
   assert.strictEqual(lama[4].revision, 2);
 });
 
-test('gis: koordinat terdaftar = GIS bila lat_gis dan lng_gis lengkap, kalau tidak ITB, kalau tidak ada = null', () => {
+test('gis: koordinat terdaftar = ITB saja (kolom GIS / taksiran tersimpan tetapi tidak dipakai, keputusan 25 Nov 2026), kosong = null', () => {
   const k = (o) => j(G0.koordinatTerdaftarTiang_(o));
-  assert.deepStrictEqual(k({ lat_aset: -3, lng_aset: 106.5, lat_gis: -3.1, lng_gis: 106.6 }), { lat: -3.1, lng: 106.6 });
-  assert.deepStrictEqual(k({ lat_aset: '-3,0', lng_aset: '106,5', lat_gis: -3.1, lng_gis: '' }), { lat: -3, lng: 106.5 }, 'GIS separuh = tidak dipakai');
-  assert.deepStrictEqual(k({ lat_aset: '', lng_aset: '', lat_gis: -3.1, lng_gis: 106.6 }), { lat: -3.1, lng: 106.6 });
+  assert.deepStrictEqual(k({ lat_aset: -3, lng_aset: 106.5, lat_gis: -3.1, lng_gis: 106.6 }), { lat: -3, lng: 106.5 }, 'GIS tidak dipakai');
+  assert.deepStrictEqual(k({ lat_aset: '-3,0', lng_aset: '106,5', lat_gis: -3.1, lng_gis: '' }), { lat: -3, lng: 106.5 });
+  assert.strictEqual(k({ lat_aset: '', lng_aset: '', lat_gis: -3.1, lng_gis: 106.6 }), null, 'tanpa ITB = tidak ada, GIS tidak menggantikan');
   assert.strictEqual(k({ lat_aset: '', lng_aset: '' }), null);
-  assert.deepStrictEqual(k({ lat_aset: -3, lng_aset: 106.5, lat_taksir: -3.2, lng_taksir: 106.7 }), { lat: -3.2, lng: 106.7 }, 'taksiran mengalahkan ITB');
-  assert.deepStrictEqual(k({ lat_aset: -3, lng_aset: 106.5, lat_taksir: -3.2, lng_taksir: 106.7, lat_gis: -3.1, lng_gis: 106.6 }), { lat: -3.1, lng: 106.6 }, 'GIS mengalahkan taksiran');
+  assert.deepStrictEqual(k({ lat_aset: -3, lng_aset: 106.5, lat_taksir: -3.2, lng_taksir: 106.7, lat_gis: -3.1, lng_gis: 106.6 }), { lat: -3, lng: 106.5 }, 'taksiran dan GIS tidak dipakai');
 });
 
 test('gis: taksiran = tiang tanpa GIS meminjam selisih dari tetangga; gawang >= 150 m memutus; tetangga terdekat didahulukan', () => {
@@ -64,7 +63,7 @@ test('gis: taksiran = tiang tanpa GIS meminjam selisih dari tetangga; gawang >= 
   assert.deepStrictEqual(j(G0.taksirKoordinatTiang_(tiang, {}, topo)), {}, 'tanpa GIS sama sekali tidak ada taksiran');
 });
 
-test('gis: migrasi ITB menghitung gawang + tanda cek dari koordinat terdaftar; lat / lng berlaku mengikuti GIS hanya bila sumbernya aset', () => {
+test('gis: migrasi ITB menghitung gawang + tanda cek dari koordinat ITB; kolom GIS yang terisi tidak mengubah hasil', () => {
   // koordinat ITB tiang 2 dan 3 bergeser ±795 m (212 m selatan, 765 m timur), koordinat GIS benar: gawang ±50 m
   const gis = [[-3, 106.5], [-3, 106.50045], [-3, 106.5009]];
   const itb = [[-3, 106.5], [-3 - 0.0019, 106.50045 + 0.0069], [-3 - 0.0019, 106.5009 + 0.0069]];
@@ -77,9 +76,9 @@ test('gis: migrasi ITB menghitung gawang + tanda cek dari koordinat terdaftar; l
   assert.deepStrictEqual(tanpa.sirkuit.map((x) => x.tanda_cek_gawang), ['tanpa_induk', 'gawang_panjang', ''], 'tanpa GIS: gawang T1-T2 ±795 m');
   const h = G0.gabungMigrasiTiang_(sumber.map((s) => ({ ...s })), lama(true), [], ctx);
   const r = j(h);
-  assert.deepStrictEqual(r.sirkuit.map((x) => x.tanda_cek_gawang), ['tanpa_induk', '', ''], 'dengan GIS: tidak ada tanda');
-  assert.ok(r.sirkuit[1].gawang_m > 40 && r.sirkuit[1].gawang_m < 60, 'gawang dari koordinat GIS: ' + r.sirkuit[1].gawang_m);
-  assert.deepStrictEqual(r.tiang.map((t) => [t.lat, t.lng]), gis, 'sumber aset: koordinat berlaku = GIS');
+  assert.deepStrictEqual(r.sirkuit.map((x) => x.tanda_cek_gawang), ['tanpa_induk', 'gawang_panjang', ''], 'dengan GIS terisi: tetap dari ITB');
+  assert.ok(r.sirkuit[1].gawang_m > 700, 'gawang dari koordinat ITB: ' + r.sirkuit[1].gawang_m);
+  assert.deepStrictEqual(r.tiang.map((t) => [t.lat, t.lng]), itb, 'sumber aset: koordinat berlaku = ITB');
   assert.deepStrictEqual(r.tiang.map((t) => [t.lat_aset, t.lng_aset]), itb, 'kolom ITB tidak diubah');
   // tiang yang sudah diverifikasi lapangan: koordinat berlaku tidak ditimpa GIS
   const l2 = lama(true); l2[1].sumber_koordinat = 'lapangan'; l2[1].lat = -3.0001; l2[1].lng = 106.5004;
@@ -87,7 +86,7 @@ test('gis: migrasi ITB menghitung gawang + tanda cek dari koordinat terdaftar; l
   assert.deepStrictEqual([r2.tiang[1].lat, r2.tiang[1].lng, r2.tiang[1].sumber_koordinat], [-3.0001, 106.5004, 'lapangan']);
 });
 
-test('gis: migrasi mengisi lat_taksir / lng_taksir untuk tiang tanpa GIS dari tetangga ber-GIS; lat / lng berlaku, gawang ikut; ITB tak berubah', () => {
+test('gis: migrasi tidak lagi mengisi lat_taksir / lng_taksir (GIS tidak dipakai); lat / lng berlaku dan gawang dari ITB; ITB tak berubah', () => {
   const gis = [[-3, 106.5], [-3, 106.50045]];
   const itb = [[-3, 106.5], [-3 - 0.0019, 106.50045 + 0.0069], [-3 - 0.0019, 106.5009 + 0.0069]];
   const sumber = itb.map((c, i) => ({ tiang_id: 'T' + (i + 1), nama: 'PLS000' + (i + 1), kode_nama_aset: 'PLS', segmen_aset: 'SEGMEN A - B', lat_aset: c[0], lng_aset: c[1],
@@ -95,9 +94,9 @@ test('gis: migrasi mengisi lat_taksir / lng_taksir untuk tiang tanpa GIS dari te
   const lama = itb.map((c, i) => ({ No: i + 1, tiang_id: 'T' + (i + 1), nama: 'PLS000' + (i + 1), lat_aset: c[0], lng_aset: c[1], lat: c[0], lng: c[1],
     sumber_koordinat: 'aset', status_verifikasi: 'BELUM', aktif: true, revision: 1, lat_gis: i < 2 ? gis[i][0] : '', lng_gis: i < 2 ? gis[i][1] : '' }));
   const r = j(G0.gabungMigrasiTiang_(sumber, lama, [], { bulan: '2026-11', sekarang: '2026-11-17T00:00:00Z', uuid: G0.uuid_ }));
-  assert.deepStrictEqual(r.tiang.map((t) => [t.lat_taksir || '', t.lng_taksir || '']), [['', ''], ['', ''], [-3, 106.5009]], 'hanya T3 ditaksir; selisih dipinjam dari T2');
-  assert.deepStrictEqual([r.tiang[2].lat, r.tiang[2].lng, r.tiang[2].lat_aset, r.tiang[2].lng_aset], [-3, 106.5009, itb[2][0], itb[2][1]]);
-  assert.deepStrictEqual(r.sirkuit.map((x) => x.tanda_cek_gawang), ['tanpa_induk', '', ''], 'gawang T2-T3 ±50 m, bukan ±795 m');
+  assert.deepStrictEqual(r.tiang.map((t) => [t.lat_taksir || '', t.lng_taksir || '']), [['', ''], ['', ''], ['', '']], 'tidak ada taksiran');
+  assert.deepStrictEqual(r.tiang.map((t) => [t.lat, t.lng]), itb, 'koordinat berlaku = ITB');
+  assert.deepStrictEqual(r.sirkuit.map((x) => x.tanda_cek_gawang), ['tanpa_induk', 'gawang_panjang', ''], 'gawang dari ITB');
 });
 
 // ---------- sheet ----------
@@ -123,7 +122,8 @@ function dunia({ gis, tiang } = {}) {
 test('gis: db_Tiang punya kolom lat_gis / lng_gis / lat_taksir / lng_taksir di belakang (tab lama cukup diperpanjang)', () => {
   const { g } = dunia();
   const h = g.TIANG_HEADER_.db_Tiang;
-  assert.deepStrictEqual(j(h.slice(-5)), ['sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir']);
+  assert.deepStrictEqual(j(h.slice(-16, -6)), ['sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir', 'nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id']);   // 9 kolom alur verifikasi (24 Nov 2026) ditambah di belakang
+  assert.deepStrictEqual(j(h.slice(-6)), ['ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada', 'peralatan_tiang', 'peralatan_keterangan']);   // 1 Des 2026: peralatan tiang ditambah di ujung
 });
 
 test('gis: cek tidak menulis; isi menulis hanya lat_gis / lng_gis; ulang tidak menulis lagi; ringkasan tersimpan', () => {
