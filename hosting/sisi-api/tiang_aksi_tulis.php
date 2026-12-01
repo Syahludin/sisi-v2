@@ -10,6 +10,9 @@ declare(strict_types=1);
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
 const TIANG_STATUS = ['TERVERIFIKASI', 'PERLU_PERBAIKAN', 'TIDAK_DITEMUKAN'];
+const TIANG_STATUS_DATA_AWAL = 'DATA_AWAL';   // data awal petugas, menunggu verifikasi admin (belum tampil di peta)
+const TIANG_KATEGORI = ['SISIP', 'DOUBLE_GARDU', 'DOUBLE_KOOI', 'LAINNYA'];
+const TIANG_DATA_AWAL_MENU = 'OPS_TIANG_DATA_AWAL';
 const TIANG_SISI_JALAN = ['KIRI', 'KANAN'];
 const TIANG_JENIS = ['BETON', 'BESI', 'KAYU'];
 const TIANG_TOLERANSI_M = 10;
@@ -63,6 +66,11 @@ function skemaTiangSimpan(): array
         'sumberKoordinat' => ['t' => 'pilihan', 'pilihan' => ['GPS', 'PETA'], 'label' => 'Sumber Koordinat'],
         'nama' => ['t' => 'teks', 'maks' => 80, 'label' => 'Nama Tiang'],
         'kode' => ['t' => 'teks', 'maks' => 3, 'pola' => '/^[A-Z]{3}$/', 'label' => 'Kode Jalur'],
+        'nomorTiang' => ['t' => 'teks', 'maks' => 40, 'label' => 'Nomor Tiang'],
+        'kategoriTiang' => ['t' => 'pilihan', 'pilihan' => TIANG_KATEGORI, 'label' => 'Kategori Tiang'],
+        'kategoriLain' => ['t' => 'teks', 'maks' => 80, 'label' => 'Kategori Lain-lain'],
+        'refSebelumId' => ['t' => 'teks', 'maks' => 40, 'pola' => POLA_ID_TIANG, 'label' => 'Tiang Sebelum'],
+        'refSesudahId' => ['t' => 'teks', 'maks' => 40, 'pola' => POLA_ID_TIANG, 'label' => 'Tiang Sesudah'],
     ];
 }
 
@@ -174,6 +182,28 @@ function bedaKolom(array $lama, array $u): string
     return implode('; ', $b);
 }
 
+/** 1 Des 2026: validasi peralatan kiriman → teks 'id|id'. Id yang SUDAH tercatat di tiang tetap diterima walau master berubah. */
+function tiangPeralatanSimpan($daftar, array $lamaIds, KumpulGalat $g): string
+{
+    if (!is_array($daftar) || !array_is_list($daftar)) {
+        $g->tambah('peralatan', 'Data peralatan harus berupa daftar.');
+        return implode('|', $lamaIds);
+    }
+    $sah = [];
+    foreach (daftarPeralatanTiang(db()) as $x) $sah[$x['peralatanId']] = true;
+    foreach ($lamaIds as $id) $sah[$id] = true;
+    $hasil = [];
+    foreach ($daftar as $v) {
+        $id = trim((string)$v);
+        if ($id === '') continue;
+        if (isset($hasil[$id])) { $g->tambah('peralatan', 'Peralatan tidak boleh ganda.'); continue; }
+        if (!isset($sah[$id])) { $g->tambah('peralatan', 'Peralatan tidak ada di master inspeksi.'); continue; }
+        $hasil[$id] = true;
+    }
+    if (count($hasil) > 10) $g->tambah('peralatan', 'Peralatan maksimal 10.');
+    return implode('|', array_keys($hasil));
+}
+
 function catatAuditTiang(PDO $pdo, string $user, string $aksi, string $objek, string $detail): void
 {
     $pdo->prepare('INSERT INTO tiang_audit (waktu, user_id, aksi, objek, detail) VALUES (?, ?, ?, ?, ?)')
@@ -187,16 +217,46 @@ function catatAuditTiang(PDO $pdo, string $user, string $aksi, string $objek, st
  */
 function aksiSimpanVerifikasiTiang(array $data, array $tiket): array
 {
+    return simpanVerifikasiTiangInti($data, $tiket, false);
+}
+
+/**
+ * kirimDataAwalTiang (petugas inspeksi jaringan): isian sama dengan verifikasi, tetapi hasilnya selalu status DATA_AWAL (menunggu admin),
+ * nomor tiang tidak bisa diisi, tiang TERVERIFIKASI / data awal petugas lain ditolak. Tanpa tiangId = tiang baru dari lapangan:
+ * kategori + tiang sebelum / sesudah wajib, ditandai perlu_review.
+ */
+function aksiKirimDataAwalTiang(array $data, array $tiket): array
+{
+    return simpanVerifikasiTiangInti($data, $tiket, true);
+}
+
+function simpanVerifikasiTiangInti(array $data, array $tiket, bool $petugas): array
+{
     $pdo = db();
     $user = (string)$tiket['u'];
     $g = new KumpulGalat();
     $kiriman = $data['sirkuit'] ?? null;
+    $alatKirim = array_key_exists('peralatan', $data) ? $data['peralatan'] : null;   // 1 Des 2026: null = tidak diubah
+    $alatKetKirim = array_key_exists('peralatanKeterangan', $data) ? $data['peralatanKeterangan'] : null;
     $sisa = $data;
-    unset($sisa['sirkuit'], $sisa['foto']);
+    unset($sisa['sirkuit'], $sisa['foto'], $sisa['peralatan'], $sisa['peralatanKeterangan']);
+    if ($petugas) { unset($sisa['nomorTiang'], $sisa['nama']); $sisa['statusVerifikasi'] = 'PERLU_PERBAIKAN'; }   // status dipaksa DATA_AWAL di bawah; nama / nomor bukan isian petugas
     $d = validasiTiang($sisa, skemaTiangSimpan(), $g);
+    if ($petugas) $d['statusVerifikasi'] = TIANG_STATUS_DATA_AWAL;
+    if (!empty($d['nomorTiang'])) {
+        $pecah = pecahNomorTiang((string)$d['nomorTiang']);
+        if ($pecah === null) $g->tambah('nomorTiang', 'Nomor Tiang harus berpola PLS0001.C0215.B0071 (akhiran huruf untuk tiang sisip).');
+        else $d['nomorTiang'] = dasarNomorTiang($pecah) . $pecah['sisip'];
+    }
     $hilang = ($d['statusVerifikasi'] ?? '') === 'TIDAK_DITEMUKAN';
     $baru = empty($d['tiangId']);
-    if ($baru && ($hilang || empty($d['nama']))) $g->tambah($hilang ? 'status' : 'nama', $hilang ? 'Tiang tidak ditemukan harus dipilih dari tiang yang ada.' : 'Nama Tiang wajib diisi.');
+    if ($petugas && $baru) {
+        if (empty($d['kategoriTiang'])) $g->tambah('kategoriTiang', 'Kategori Tiang wajib diisi.');
+        if (($d['kategoriTiang'] ?? '') === 'LAINNYA' && trim((string)($d['kategoriLain'] ?? '')) === '') $g->tambah('kategoriLain', 'Kategori Lain-lain wajib diisi.');
+        foreach (['refSebelumId' => 'Tiang Sebelum', 'refSesudahId' => 'Tiang Sesudah'] as $k => $label) if (empty($d[$k])) $g->tambah($k, $label . ' wajib diisi.');
+        if (!empty($d['refSebelumId']) && ($d['refSebelumId'] === ($d['refSesudahId'] ?? ''))) $g->tambah('refSesudahId', 'Tiang Sesudah harus berbeda dari Tiang Sebelum.');
+    }
+    if ($baru && ($hilang || (empty($d['nama']) && !$petugas))) $g->tambah($hilang ? 'status' : 'nama', $hilang ? 'Tiang tidak ditemukan harus dipilih dari tiang yang ada.' : 'Nama Tiang wajib diisi.');
     if (!$hilang && isset($d['statusVerifikasi']) && empty($d['koordinat'])) $g->tambah('koordinat', 'Koordinat Tiang wajib diisi.');
     $sirkuitKirim = $hilang && $kiriman === null ? [] : bacaSirkuitKiriman($kiriman, $g);
     foreach ($sirkuitKirim as &$s) if (empty($s['konstruksiId']) && !empty($d['konstruksiId'])) $s['konstruksiId'] = $d['konstruksiId'];
@@ -207,7 +267,7 @@ function aksiSimpanVerifikasiTiang(array $data, array $tiket): array
     $dibuat = [];
     $hapusNanti = [];
     try {
-    $hasil = denganOperasi($pdo, $d['opId'], function () use ($pdo, $d, $sirkuitKirim, $hilang, $baru, $user, $g, $fotoBaru, &$dibuat, &$hapusNanti) {
+    $hasil = denganOperasi($pdo, $d['opId'], function () use ($pdo, $d, $sirkuitKirim, $hilang, $baru, $petugas, $user, $g, $fotoBaru, &$dibuat, &$hapusNanti) {
         $konstruksi = array_column(daftarKonstruksi($pdo), 'konstruksiId', 'konstruksiId');
         foreach ($sirkuitKirim as $i => $s) if (!empty($s['konstruksiId']) && !isset($konstruksi[$s['konstruksiId']])) $g->tambah('sirkuit' . $i, 'Konstruksi tidak ditemukan.');
         $segmen = [];
@@ -228,11 +288,27 @@ function aksiSimpanVerifikasiTiang(array $data, array $tiket): array
             $lama = $q->fetch() ?: null;
             if (!$lama) throw new TiangGalat(404, 'DATA_TIDAK_DITEMUKAN');
             if (isset($d['revision']) && (int)$lama['revision'] !== (int)$d['revision']) throw new TiangGalat(409, 'KONFLIK_REVISION');
+            if ($petugas) {
+                if (teks($lama['status_verifikasi']) === 'TERVERIFIKASI') throw new TiangGalat(409, 'TIANG_SUDAH_TERVERIFIKASI');
+                if (teks($lama['status_verifikasi']) === TIANG_STATUS_DATA_AWAL && teks($lama['data_awal_oleh']) !== $user) throw new TiangGalat(409, 'DATA_AWAL_MILIK_LAIN');
+            }
+        }
+        $kodeBaru = (string)($d['kode'] ?? '');
+        if ($petugas && $baru) {
+            foreach (['refSebelumId' => 'Tiang Sebelum', 'refSesudahId' => 'Tiang Sesudah'] as $k => $label) {
+                $ref = barisTiang($pdo, 'tiang_tiang', 'aktif = 1 AND tiang_id = ?', [$d[$k]])[0] ?? null;
+                if (!$ref) { $g->tambah($k, $label . ' tidak ditemukan.'); continue; }
+                if ($kodeBaru === '' && kodeJalurTiang($ref) !== TIANG_KODE_LAIN) $kodeBaru = kodeJalurTiang($ref);
+            }
+            lemparBilaAda($g);
         }
         $tiang = [];
         foreach ($pdo->query('SELECT tiang_id, status_verifikasi, lat, lng FROM tiang_tiang')->fetchAll() as $r) $tiang[teks($r['tiang_id'])] = $r;
         $sekarang = sekarangIsoTiang();
         $u = ['status_verifikasi' => $d['statusVerifikasi'], 'verifikasi_terakhir' => $sekarang, 'diverifikasi_oleh' => $user, 'diubah_pada' => $sekarang, 'diubah_oleh' => $user];
+        // 1 Des 2026: peralatan di tiang (dikirim hanya bila ada, atau bila tiang ini sebelumnya punya)
+        if ($alatKirim !== null) $u['peralatan_tiang'] = tiangPeralatanSimpan($alatKirim, $lama ? peralatanBarisTiang($lama) : [], $g);
+        if ($alatKetKirim !== null) $u['peralatan_keterangan'] = mb_substr(trim((string)$alatKetKirim), 0, 120);
         $selisih = null;
         $pakaiAset = false;
         if (!$hilang) {
@@ -254,7 +330,20 @@ function aksiSimpanVerifikasiTiang(array $data, array $tiket): array
             $u['sisi_jalan'] = $d['sisiJalan'] ?? '';
             $u['jumlah_sirkuit'] = count($sirkuitKirim);
         }
-        if ($d['statusVerifikasi'] === 'TERVERIFIKASI') $u['tanda_cek'] = '';
+        if ($d['statusVerifikasi'] === 'TERVERIFIKASI') { $u['tanda_cek'] = ''; $u['perlu_review'] = ''; }
+        if (!empty($d['nomorTiang'])) {
+            $q = $pdo->prepare('SELECT 1 FROM tiang_tiang WHERE tiang_id <> ? AND (nomor_tiang = ? OR nama = ?)');
+            $q->execute([$id, $d['nomorTiang'], $d['nomorTiang']]);
+            if ($q->fetchColumn()) throw new TiangGalat(409, 'NOMOR_TIANG_SUDAH_ADA');
+            $u['nomor_tiang'] = $d['nomorTiang'];
+        }
+        if ($petugas) {
+            unset($u['verifikasi_terakhir'], $u['diverifikasi_oleh']);   // dicatat admin saat verifikasi
+            $u['data_awal_oleh'] = $user;
+            $u['data_awal_pada'] = $sekarang;
+            if ($baru) $u += ['perlu_review' => '1', 'kategori_tiang' => $d['kategoriTiang'], 'kategori_lain' => $d['kategoriTiang'] === 'LAINNYA' ? trim((string)$d['kategoriLain']) : '',
+                'ref_sebelum_id' => $d['refSebelumId'], 'ref_sesudah_id' => $d['refSesudahId']];
+        }
 
         $milik = $id !== '' ? barisTiang($pdo, 'tiang_sirkuit', 'tiang_id = ?', [$id]) : [];
         $petaSirkuit = [];
@@ -315,21 +404,27 @@ function aksiSimpanVerifikasiTiang(array $data, array $tiket): array
             for ($coba = 0;; $coba++) {
                 $id = idTiangBaru($pdo);
                 try {
-                    sisipBarisTiang($pdo, 'tiang_tiang', ['tiang_id' => $id, 'nama' => $d['nama'], 'kode_nama_aset' => $d['kode'] ?? '', 'lat_aset' => '', 'lng_aset' => '', 'status_aset' => 'BARU',
+                    sisipBarisTiang($pdo, 'tiang_tiang', ['tiang_id' => $id, 'nama' => $d['nama'] ?? '', 'kode_nama_aset' => $kodeBaru, 'lat_aset' => '', 'lng_aset' => '', 'status_aset' => 'BARU',
                         'keterangan_sumber' => 'Tiang baru dari lapangan', 'tanda_cek' => '', 'aktif' => true, 'revision' => 1, 'urut' => urutBerikut($pdo, 'tiang_tiang')] + $u);
                     break;
                 } catch (PDOException $e) {
                     if ((string)$e->getCode() !== '23000' || $coba >= 3) throw $e;
                 }
             }
-            catatAuditTiang($pdo, $user, 'TIANG_BARU', $id, $id . ' ' . $d['nama'] . ' (' . ($d['kode'] ?? TIANG_KODE_LAIN) . ')');
+            catatAuditTiang($pdo, $user, $petugas ? 'TIANG_BARU_PETUGAS' : 'TIANG_BARU', $id, $id . ' ' . ($d['nama'] ?? '') . ' (' . ($kodeBaru ?: TIANG_KODE_LAIN) . ')');
         }
         foreach ($ubahS as [$r, $us]) ubahBarisTiang($pdo, 'tiang_sirkuit', 'sirkuit_id', teks($r['sirkuit_id']), $us + ['revision' => (int)$r['revision'] + 1]);
         foreach ($baruS as $us) {
             sisipBarisTiang($pdo, 'tiang_sirkuit', ['sirkuit_id' => uuidV4(), 'tiang_id' => $id, 'segmen_aset' => '', 'revision' => 1, 'urut' => urutBerikut($pdo, 'tiang_sirkuit')] + $us);
         }
 
-        $konfirmasi = $fotoBaru ? simpanFotoPaket($pdo, 'TIANG', $id, $lama ? kodeJalurTiang($lama) : ($d['kode'] ?? TIANG_KODE_LAIN), $fotoBaru, FOTO_SLOT_TIANG, 'tiang_tiang', 'tiang_id', $sekarang, $dibuat, $hapusNanti) : [];
+        if ($petugas) {   // usulan nomor saat data awal masuk (admin menghitung ulang saat verifikasi: getUsulNomorTiang)
+            $q = $pdo->prepare('SELECT * FROM tiang_tiang WHERE tiang_id = ?');
+            $q->execute([$id]);
+            $usul = usulNomorTiang($pdo, $q->fetch());
+            $pdo->prepare('UPDATE tiang_tiang SET nomor_usulan = ? WHERE tiang_id = ?')->execute([$usul['nomor'], $id]);
+        }
+        $konfirmasi = $fotoBaru ? simpanFotoPaket($pdo, 'TIANG', $id, $lama ? kodeJalurTiang($lama) : ($kodeBaru ?: TIANG_KODE_LAIN), $fotoBaru, FOTO_SLOT_TIANG, 'tiang_tiang', 'tiang_id', $sekarang, $dibuat, $hapusNanti) : [];
         $q = $pdo->prepare('SELECT * FROM tiang_tiang WHERE tiang_id = ?');
         $q->execute([$id]);
         $hasil = ['tiang' => tiangKeApi($q->fetch(), barisTiang($pdo, 'tiang_sirkuit', 'tiang_id = ? AND aktif = 1', [$id])), 'selisihM' => $selisih, 'foto' => (object)$konfirmasi];
@@ -696,6 +791,7 @@ function aksiGetFotoTiang(array $data, array $tiket): array
 return [
     'getFotoTiang' => ['menu' => TIANG_MENU, 'ubah' => false, 'fn' => 'aksiGetFotoTiang'],
     'simpanVerifikasiTiang' => ['menu' => TIANG_MENU, 'ubah' => true, 'fn' => 'aksiSimpanVerifikasiTiang'],
+    'kirimDataAwalTiang' => ['menu' => TIANG_DATA_AWAL_MENU, 'ubah' => true, 'petugas' => true, 'fn' => 'aksiKirimDataAwalTiang'],
     'simpanSegmen' => ['menu' => SWITCHING_MENU, 'ubah' => true, 'fn' => 'aksiSimpanSegmen'],
     'simpanSwitching' => ['menu' => SWITCHING_MENU, 'ubah' => true, 'fn' => 'aksiSimpanSwitching'],
     'getFotoSwitching' => ['menu' => SWITCHING_MENU, 'ubah' => false, 'fn' => 'aksiGetFotoSwitching'],

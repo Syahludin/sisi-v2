@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const SKEMA_TIANG_VERSI = '4';
+require_once __DIR__ . '/tiang_nomor.php';
+
+const SKEMA_TIANG_VERSI = '6';   // 1 Des 2026: kolom peralatan_tiang + peralatan_keterangan
 const TIANG_BODY_MAKS = 6 * 1024 * 1024;   // data + 2 foto (batas keras 2 MB per foto sebelum base64)
 const TIANG_LAJU_MENIT = 120;
 
@@ -18,7 +20,9 @@ const TIANG_KOLOM = [
         'lat_aset', 'lng_aset', 'konstruksi_aset', 'jenis_tiang_aset', 'ukuran_tiang_aset', 'kelas_area', 'status_aset', 'bulan_sumber', 'keterangan_sumber',
         'jumlah_sirkuit', 'jenis_tiang', 'ukuran_tiang', 'konstruksi_lapangan', 'lat', 'lng', 'sumber_koordinat', 'akurasi_m', 'gardu_id',
         'foto_tiang_id', 'foto_kepala_id', 'tanda_cek', 'status_verifikasi', 'verifikasi_terakhir', 'diverifikasi_oleh',
-        'aktif', 'revision', 'diubah_pada', 'diubah_oleh', 'sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir'],
+        'aktif', 'revision', 'diubah_pada', 'diubah_oleh', 'sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir',
+        'nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id', 'ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada',
+        'peralatan_tiang', 'peralatan_keterangan'],
     'tiang_sirkuit' => ['sirkuit_id', 'tiang_id', 'penyulang', 'posisi', 'induk_tiang_id', 'gawang_m', 'peran_titik',
         'section_id', 'segmen_id', 'segmen_aset', 'switching_id', 'switching_di_tiang',
         'jenis_kabel', 'ukuran_mm2', 'penghantar_id', 'tanda_cek_gawang', 'status_verifikasi',
@@ -41,11 +45,12 @@ const TIANG_KOLOM = [
     'tiang_konstruksi' => ['konstruksi_id', 'kode', 'nama', 'keterangan', 'susunan', 'gmd_m', 'urutan', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
     'tiang_ukuran' => ['ukuran_id', 'nama', 'keterangan', 'urutan', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
     'tiang_pemetaan' => ['pemetaan_id', 'kolom_logis', 'alias', 'wajib', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
+    'tiang_awalan' => ['awalan', 'penyulang', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
 ];
 
 const TIANG_KUNCI = [
     'tiang_tiang' => ['tiang_id'], 'tiang_sirkuit' => ['sirkuit_id'], 'tiang_segmen' => ['segmen_id'], 'tiang_switching' => ['switching_id'],
-    'tiang_jaringan' => ['section_id'], 'tiang_konstruksi' => ['konstruksi_id'], 'tiang_ukuran' => ['ukuran_id'], 'tiang_pemetaan' => ['pemetaan_id'],
+    'tiang_jaringan' => ['section_id'], 'tiang_konstruksi' => ['konstruksi_id'], 'tiang_ukuran' => ['ukuran_id'], 'tiang_pemetaan' => ['pemetaan_id'], 'tiang_awalan' => ['awalan'],
 ];
 
 const TIANG_INDEKS = [
@@ -133,16 +138,13 @@ function aktif($v): bool
 }
 
 /**
- * Koordinat terdaftar: GIS (lat_gis / lng_gis) bila keduanya ada, kalau tidak taksiran tetangga (lat_taksir / lng_taksir), kalau tidak
- * koordinat aset ITB. [lat, lng] atau null. Sama dengan koordinatTerdaftarTiang_ di Apps Script; koordinat verifikasi lapangan tidak termasuk.
+ * Koordinat terdaftar = koordinat aset ITB (lat_aset / lng_aset), sama dengan data production. Kolom GIS / taksiran tetap tersimpan tetapi
+ * tidak dipakai (keputusan 25 Nov 2026). [lat, lng] atau null. Sama dengan koordinatTerdaftarTiang_ di Apps Script; koordinat lapangan tidak termasuk.
  */
 function koordinatTerdaftar(array $r): ?array
 {
-    foreach (['gis', 'taksir', 'aset'] as $j) {
-        $la = angka($r["lat_$j"] ?? null); $ln = angka($r["lng_$j"] ?? null);
-        if ($la !== null && $ln !== null) return [(float)$la, (float)$ln];
-    }
-    return null;
+    $la = angka($r['lat_aset'] ?? null); $ln = angka($r['lng_aset'] ?? null);
+    return $la !== null && $ln !== null ? [(float)$la, (float)$ln] : null;
 }
 
 /** Bilangan -> teks seperti JavaScript (-3 -> "-3", 106.5 -> "106.5"). */
@@ -243,10 +245,11 @@ function tiangAksi(): array
     return $aksi;
 }
 
-/** null = boleh; selain itu kode galat. Peran ADMIN / SUPER (wajibAdminTiang_); tulis: menu harus ada di `t`; baca: di `m`. */
+/** null = boleh; selain itu kode galat. Peran ADMIN / SUPER (wajibAdminTiang_), atau PETUGAS untuk aksi bertanda 'petugas'; tulis: menu harus ada di `t`; baca: di `m`. */
 function izinkanAksi(array $tiket, array $def): ?string
 {
-    if (!in_array($tiket['role'] ?? '', ['ADMIN', 'SUPER'], true)) return 'AKSES_DITOLAK';
+    $peran = $tiket['role'] ?? '';
+    if (!in_array($peran, ['ADMIN', 'SUPER'], true) && !($peran === 'PETUGAS' && !empty($def['petugas']))) return 'AKSES_DITOLAK';
     $menu = (array)$def['menu'];
     $daftar = !empty($def['ubah']) ? (array)($tiket['t'] ?? []) : (array)($tiket['m'] ?? []);
     return array_intersect($menu, $daftar) ? null : 'AKSES_DITOLAK';

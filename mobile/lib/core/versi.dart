@@ -2,7 +2,7 @@ import 'peta_tile.dart';
 
 /// Versi app yang tampil di Pengaturan (sejak v0.62.4). WAJIB sama dengan `version:` di pubspec.yaml (tanpa +build)
 /// DAN dengan VERSI_BACKEND_ di backend/src/09_Versi.js (v0.81.0); test backend gagal kalau lupa diubah.
-const String versiApp = '1.0.93';
+const String versiApp = '1.0.94';
 
 /// "0.81.0" -> [0, 81, 0]. Tidak valid = null.
 List<int>? pecahVersi(String v) {
