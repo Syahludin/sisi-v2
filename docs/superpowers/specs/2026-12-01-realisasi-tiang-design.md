@@ -95,3 +95,14 @@ Benar:
 - `insjar_tiang_item` = **rincian**, satu baris per item periksa sesuai kriteria master checklist (Baik / Ada Temuan / Tidak Diperiksa), masing-masing dengan 1 foto temuan + keterangan dan (bila ada temuan) `temuan_id` hasil pembuatan otomatis di db_temuan_inspeksi.
 
 Mockup alur pengisian HP yang mengikuti layar sekarang: `docs/superpowers/specs/mockup/inspeksi-tiang-hp-flow.html` (5 layar: Laporan → Pilih Penyulang → Tiang → Checklist → Ringkasan sesudah simpan).
+
+## Kolom jumlah (usulan 1 Des, malam)
+
+Ketua mengusulkan kolom **jumlah** pada item checklist — tidak semua item memakainya.
+
+Rancangan:
+- `db_Checklist_Tiang` + `pakai_jumlah` (YA / TIDAK) dan `satuan` (Titik / Gwg / Btg / M). Hanya item `pakai_jumlah = YA` yang menampilkan isian jumlah di form (mis. Isolator, ROW titik, Konduktor per meter). Item seperti Traves / Top Ties / Andongan umumnya `TIDAK` (cukup Baik / Ada Temuan).
+- `insjar_tiang_item` + `jumlah` (default 1, hanya bermakna bila pakai_jumlah).
+- `db_temuan_inspeksi` **+ kolom `jumlah`** (default 1). Rekap, volume UIW/UP3, dan WO memakai `jumlah` (bukan menghitung baris). Data lama otomatis 1 = angka rekap sekarang tidak berubah.
+- With this, kasus dua temuan pada kriteria sama di satu titik diselesaikan dengan `jumlah = 2` + keterangan menyebut dua titik, sehingga tidak perlu item duplikat maupun tombol "+ Temuan lagi".
+- Aturan validasi: bila status Ada Temuan dan item `pakai_jumlah = YA`, jumlah wajib bilangan bulat >= 1; foto + keterangan tetap wajib.
