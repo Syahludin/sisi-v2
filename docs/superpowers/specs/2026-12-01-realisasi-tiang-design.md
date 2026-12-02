@@ -1066,3 +1066,13 @@ Menjawab tiga pertanyaan setelah membaca v24. Mengoreksi sebagian v23.
    - Angkanya satu, tidak dipisah per Tier, karena tiang yang tidak ada memang tidak bisa diinspeksi.
    - Ikut dihitung di Laporan Tier 1 sesuai v22.
 3. **Laporan Utama hanya untuk Inspeksi Jaringan.** Tidak ditampilkan di Hartek, Inspeksi Gardu, maupun C4A.
+
+## Aturan berlaku v26 (jawaban Master Guswan, 2 Des 2026)
+
+Menjawab tiga hal teknis dari v25.
+
+1. **Tiang awal dan tiang akhir ditentukan menurut jarak, bukan waktu atau urutan jalur.** Alasannya inspeksi bisa memasuki percabangan, sehingga urutan waktu tidak mewakili ujung penyulang.
+   - Tafsiran saya (mohon dikonfirmasi): dari semua tiang yang diinspeksi hari itu pada penyulang tersebut, tiang awal dan tiang akhir adalah **pasangan tiang dengan jarak jalan terjauh**. Panjang realisasi = jarak itu.
+   - Bila dimaksud lain (mis. jarak dari GI / hulu), aturan ini diubah sebelum dikodekan.
+2. **Jarak = jarak jalan**, sama seperti perhitungan C4A (bukan garis lurus). Perhitungan tetap di Apps Script.
+3. **Tiang tanpa koordinat memakai tiang sebelumnya yang terverifikasi.** Tiang yang belum punya koordinat tidak dipakai sebagai tiang awal/akhir. Server mengambil tiang terverifikasi sebelumnya (menurut urutan jalur / `hulu`) sebagai penggantinya, dan `status_panjang` mencatat bahwa pengganti dipakai.
