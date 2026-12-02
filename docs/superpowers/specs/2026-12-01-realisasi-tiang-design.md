@@ -1076,3 +1076,12 @@ Menjawab tiga hal teknis dari v25.
    - Bila dimaksud lain (mis. jarak dari GI / hulu), aturan ini diubah sebelum dikodekan.
 2. **Jarak = jarak jalan**, sama seperti perhitungan C4A (bukan garis lurus). Perhitungan tetap di Apps Script.
 3. **Tiang tanpa koordinat memakai tiang sebelumnya yang terverifikasi.** Tiang yang belum punya koordinat tidak dipakai sebagai tiang awal/akhir. Server mengambil tiang terverifikasi sebelumnya (menurut urutan jalur / `hulu`) sebagai penggantinya, dan `status_panjang` mencatat bahwa pengganti dipakai.
+
+## Aturan berlaku v27 (jawaban Master Guswan, 2 Des 2026)
+
+Mengganti tafsiran "pasangan terjauh" pada v26 nomor 1.
+
+1. **Cakupan tiang:** tiang yang diinspeksi **pada hari itu, dengan tier dan penyulang yang sama**. Satu perhitungan panjang per kombinasi `tanggal + tier + penyulang`.
+2. **Panjang = total jarak dari tiang ke tiang.** Jarak jalan antar tiang-tiang itu dijumlahkan (bukan jarak pasangan terjauh). Jarak jalan tetap seperti C4A, dihitung di Apps Script.
+3. Tetap berlaku dari v26: tiang tanpa koordinat memakai tiang sebelumnya yang terverifikasi; tiang awal dan akhir dicatat di `tiang_awal_id` / `tiang_akhir_id`.
+4. **Asumsi yang perlu dikonfirmasi:** urutan penjumlahan mengikuti urutan jalur (hulu → hilir) agar percabangan tidak menggandakan jarak; bukan urutan waktu inspeksi.
