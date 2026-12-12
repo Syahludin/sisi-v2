@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>harness tiang baru</title></head><body>
+<div id="akar"></div>
+<script>
+window.__err = [];
+window.addEventListener('error', (e) => { window.__err.push(String(e.message)); window.__stack = (e.error && e.error.stack) || ''; });
+window.addEventListener('unhandledrejection', (e) => window.__err.push('promise: ' + String(e.reason && e.reason.message || e.reason)));
+const ce = console.error; console.error = (...a) => { window.__err.push(a.map(String).join(' ')); ce(...a); };
+</script>
+<script type="module" src="/src/harness.jsx"></script>
+</body></html>
