@@ -315,7 +315,7 @@ function pengingatYandalInti_() {
 
 /** Menit admin sesudah shift mulai (Script Property PENGINGAT_ADMIN_MENIT, bawaan 60). */
 function menitAdminPengingat_() {
-  return menitPengingat_(PropertiesService.getScriptProperties().getProperty('PENGINGAT_ADMIN_MENIT'), [PENGINGAT_MENIT_ADMIN_])[0];
+  return menitPengingat_(propApi_('PENGINGAT_ADMIN_MENIT'), [PENGINGAT_MENIT_ADMIN_])[0];
 }
 
 /**

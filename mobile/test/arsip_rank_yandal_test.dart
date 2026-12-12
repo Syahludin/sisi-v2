@@ -29,7 +29,9 @@ void main() {
   });
 
   test('rank di beranda: 5 teratas + crew shift ini yang di luar 5 besar', () {
-    final semua = [for (var i = 1; i <= 8; i++) <String, dynamic>{'petugasId': 'p$i', 'nama': 'P$i', 'rank': i}];
+    final semua = [
+      for (var i = 1; i <= 8; i++) <String, dynamic>{'petugasId': 'p$i', 'nama': 'P$i', 'rank': i}
+    ];
     final t = barisRankTampil(semua, {'p2', 'p7'});
     expect(t.atas.map((p) => p['petugasId']), ['p1', 'p2', 'p3', 'p4', 'p5']);
     expect(t.crew.map((p) => p['petugasId']), ['p7'], reason: 'p2 sudah di 5 besar');

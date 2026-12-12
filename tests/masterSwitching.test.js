@@ -149,3 +149,41 @@ test('switching: foto per slot ke Drive privat, kolom foto diisi, ulang foto sam
   y.g.bytesFotoLapangan_ = () => [1, 2, 3];
   assert.strictEqual(kodeError(() => y.g.uploadFotoSwitching_(y.admin, { switchingId: 'SWC-0001', slot: 'UNIT', ...foto }, 'MOBILE')), 'CONFIG_TIDAK_LENGKAP');
 });
+
+// 9 Des 2026 (Ketua): lapisan aset switching di Peta Temuan — hanya titik berkoordinat, isian ringkas, admin saja.
+test('getSwitchingPeta: titik berkoordinat saja, isian ringkas, admin saja', () => {
+  const x = dunia();
+  x.simpan({ jenis: 'LBS', nama: 'LBS Air Bara', penyulang: 'TOBOALI 1', sectionId: 's2', koordinat: KOORD });
+  x.simpan({ jenis: 'ACR', nama: 'ACR Palas', penyulang: 'Payung', sectionId: 's3', koordinat: '-3.020000, 106.520000' });
+  // baris ketiga tanpa koordinat: dibuat lewat sheet langsung (simpanSwitching mewajibkan koordinat)
+  const H = x.g.skemaHeader_().TIANG_SHEET_ID.db_Switching;
+  const b = H.map(() => '');
+  const isi = { jenis: 'FCO', nama: 'FCO Tanpa Titik', penyulang: 'TOBOALI 1', aktif: true };
+  Object.keys(isi).forEach((k) => { b[H.indexOf(k)] = isi[k]; });
+  x.sheets.t.db_Switching.data.push(b);
+
+  const r = j(x.g.getSwitchingPeta_(x.admin, {}));
+  assert.deepStrictEqual(r.switching.map((s) => s.nama), ['LBS Air Bara', 'ACR Palas'], 'yang tanpa koordinat tidak ikut');
+  assert.deepStrictEqual(Object.keys(r.switching[0]).sort(),
+    ['aktif', 'jenis', 'lat', 'lng', 'nama', 'penyulang', 'section', 'sectionId', 'statusVerifikasi', 'switchingId']);
+  const m = j(x.g.getMasterSwitching_(x.admin, {}));
+  const namaSection = Object.fromEntries(m.jaringan.map((j2) => [j2.sectionId, j2.section]));
+  assert.deepStrictEqual([r.switching[0].section, r.switching[0].penyulang], [namaSection.s2, 'TOBOALI 1']);
+  // peran: sama seperti getPetaTemuan (wajibAdminWo_) — PETUGAS ditolak, ADMIN_ES ikut boleh
+  for (const s of [{ userId: 'p', role: 'PETUGAS' }, null]) {
+    assert.strictEqual(kodeError(() => x.g.getSwitchingPeta_(s, {})), 'AKSES_DITOLAK');
+  }
+  assert.strictEqual(j(x.g.getSwitchingPeta_({ userId: 'e', role: 'ADMIN_ES' }, {})).switching.length, 2);
+  assert.strictEqual(kodeError(() => x.g.getSwitchingPeta_(x.admin, { a: 1 })), 'FIELD_TIDAK_DIKENAL');
+});
+
+test('getSwitchingPeta: lat/lng berupa teks gabungan (hasil impor lama) tetap terbaca', () => {
+  const x = dunia();
+  const H = x.g.skemaHeader_().TIANG_SHEET_ID.db_Switching;
+  const b = H.map(() => '');
+  const isi = { switching_id: 'SWC-9999', jenis: 'LBS', nama: 'LBS Teks Koordinat', penyulang: 'TOBOALI 1', aktif: true, lat: '-3.012345, 106.512345', lng: '' };
+  Object.keys(isi).forEach((k) => { b[H.indexOf(k)] = isi[k]; });
+  x.sheets.t.db_Switching.data.push(b);
+  const r = j(x.g.getSwitchingPeta_(x.admin, {}));
+  assert.deepStrictEqual(r.switching.map((t) => [t.nama, t.lat, t.lng]), [['LBS Teks Koordinat', -3.012345, 106.512345]]);
+});

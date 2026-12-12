@@ -485,7 +485,7 @@ class WoStore extends ChangeNotifier {
         await _kunci(() => _diterima(s, op, const {}));
         return _Hasil.terkirim;
       }
-      await _kunci(() => _gagal(s, op, pesanWo(e.kode)));
+      await _kunci(() => _gagal(s, op, pesanWo(e.kode, kolom: e.kolom)));
       return _Hasil.gagal;
     }
   }

@@ -82,6 +82,12 @@ class DrafTiang extends ChangeNotifier {
 
   static const menu = 'OPS_VERIFIKASI_TIANG';
 
+  /// Data awal tiang (petugas inspeksi jaringan, 24 Nov 2026): drafnya juga disimpan di sini (jenis TIANG_AWAL).
+  static const menuAwal = 'OPS_TIANG_DATA_AWAL';
+
+  /// Akun yang draf tiangnya dikirim di latar dan dihitung sebagai data belum terkirim (menahan logout).
+  static bool bolehKirim(Sesi s) => s.bisaUbah(menu) || s.bisaUbah(menuAwal);
+
   /// Tempat tampilan tiang / segmen di HP (TiangRepository); dipasang sesudah dibuat karena repository juga memakai draf ini.
   void pasangLokal(TiangLokal lokal) => _lokal = lokal;
 
@@ -210,6 +216,20 @@ class DrafTiang extends ChangeNotifier {
 
   static StatusDraf _statusDari(Map<String, dynamic> x) => _t(x['status']) == 'perluDiperbaiki' ? StatusDraf.perluDiperbaiki : StatusDraf.belumTerkirim;
 
+  /// 9 Des 2026 (Ketua): draf yang dulu ditolak VALIDASI server (mis. bug "statusVerifikasi tidak dikenal") dicoba ulang
+  /// SEKALI secara otomatis pada sinkron berikutnya — tanpa petugas membuka draf. Draf yang gagal karena foto hilang /
+  /// induk dihapus / foto belum terkonfirmasi tidak diulang otomatis (memang harus diperbaiki petugas).
+  static bool bolehUlangDraf(Map<String, dynamic> x) {
+    if ((x['coba'] as num?)?.toInt().isNegative ?? false) return false;   // jaga-jaga nilai rusak
+    final pesan = _t(x['pesan']);
+    for (final tolak in ['tidak terbaca', 'Induknya', 'belum terkonfirmasi', 'Ambil ulang']) {
+      if (pesan.contains(tolak)) return false;
+    }
+    final galat = x['galat'];
+    if (galat is! List || galat.isEmpty) return false;   // hanya penolakan validasi server yang punya galat isian
+    return ((x['coba'] as num?)?.toInt() ?? 0) < 1;
+  }
+
   /// Foto di HP milik draf [ref] ({slot: path}).
   Map<String, String> foto(String userId, String ref) => {
         for (final e in ((item(userId, ref)?['foto'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
@@ -233,6 +253,13 @@ class DrafTiang extends ChangeNotifier {
             if (!_segmen(x) && x['tampil'] is Map && _t(x['kode']) == kode) _tampilDraf(x),
       ];
 
+  /// Draf data awal petugas (jenis TIANG_AWAL) yang belum diterima server: tampil di layar Data Awal Tiang (bertanda `draf`).
+  List<Map<String, dynamic>> drafAwal(String userId) => [
+        if (_userItem == userId)
+          for (final x in _item)
+            if (_t(x['jenis']) == 'TIANG_AWAL' && x['tampil'] is Map) _tampilDraf(x),
+      ];
+
   List<Map<String, dynamic>> segmenBelumDiServer(String userId) => [
         if (_userItem == userId)
           for (final x in _item)
@@ -242,6 +269,21 @@ class DrafTiang extends ChangeNotifier {
   static Map<String, dynamic> _tampilDraf(Map<String, dynamic> x) => {...Map<String, dynamic>.from(x['tampil'] as Map), 'draf': _statusDari(x).name};
 
   static bool _segmen(Map<String, dynamic> x) => _t(x['jenis']) == 'SEGMEN';
+
+  /// Aksi server per jenis draf: TIANG_AWAL = data awal petugas (24 Nov 2026), TIANG = verifikasi admin, SEGMEN = master segmen.
+  /// 3 Des 2026: TIANG_USULAN = usulan perubahan tiang terverifikasi dari petugas inspeksi (kirimUsulanTiang, menunggu admin).
+  static String _aksi(Map<String, dynamic> x) => _segmen(x)
+      ? 'simpanSegmen'
+      : switch (_t(x['jenis'])) { 'TIANG_AWAL' => 'kirimDataAwalTiang', 'TIANG_USULAN' => 'kirimUsulanTiang', _ => 'simpanVerifikasiTiang' };
+
+  /// Draf tiang [ref] (data + status + pesan) apa adanya; null bila tidak ada. Dipakai layar inspeksi tiang (data tertahan di HP).
+  Map<String, dynamic>? drafTiang(String userId, String ref) {
+    if (_userItem != userId) return null;
+    for (final x in _item) {
+      if (!_segmen(x) && _t(x['ref']) == ref) return x;
+    }
+    return null;
+  }
 
   // ----- simpan
 
@@ -276,14 +318,17 @@ class DrafTiang extends ChangeNotifier {
             'dataTerkirim': false,
           });
         } else {
-          final f = Map<String, String>.from((ada['foto'] as Map? ?? const {}).map((k, v) => MapEntry('$k', '$v')));
+          // 3 Des 2026: draf data awal yang tertahan bisa diganti usulan (Pilih Data yang Dipakai): foto tidak ikut usulan
+          // (berkasnya tidak dihapus), dan jenis draf ikut berganti supaya dikirim ke aksi yang benar
+          final f = jenis == 'TIANG_USULAN' ? <String, String>{} : Map<String, String>.from((ada['foto'] as Map? ?? const {}).map((k, v) => MapEntry('$k', '$v')));
           foto.forEach((slot, path) {
             if (f[slot] != null && f[slot] != path) hapus.add(f[slot]!);
             f[slot] = path;
           });
-          final sama = jsonEncode(ada['data']) == jsonEncode(data) && jsonEncode(ada['foto']) == jsonEncode(f);
+          final sama = jsonEncode(ada['data']) == jsonEncode(data) && jsonEncode(ada['foto']) == jsonEncode(f) && _t(ada['jenis']) == jenis;
           if (!sama) ada['opId'] = const Uuid().v4();
           ada
+            ..['jenis'] = jenis
             ..['data'] = data
             ..['tampil'] = tampil
             ..['foto'] = f
@@ -404,7 +449,7 @@ class DrafTiang extends ChangeNotifier {
       data['foto'] = paket;
       sidik = h;
     }
-    final r = await _api.panggil(s, seg ? 'simpanSegmen' : 'simpanVerifikasiTiang', data, timeout: const Duration(seconds: 60));
+    final r = await _api.panggil(s, _aksi(x), data, timeout: const Duration(seconds: 60));
     return _selesaiPaket(s, x, r, sidik);
   }
 
@@ -452,7 +497,7 @@ class DrafTiang extends ChangeNotifier {
     var idServer = ref;
     if (x['dataTerkirim'] != true) {
       final data = Map<String, dynamic>.from(x['data'] as Map)..remove('opId');
-      final r = await _api.panggil(s, seg ? 'simpanSegmen' : 'simpanVerifikasiTiang', data, timeout: const Duration(seconds: 90));
+      final r = await _api.panggil(s, _aksi(x), data, timeout: const Duration(seconds: 90));
       hasil = Map<String, dynamic>.from((seg ? r['segmen'] : r['tiang']) as Map);
       idServer = _t(hasil[seg ? 'segmenId' : 'tiangId']);
       await _kunci2(() async {
@@ -526,7 +571,8 @@ class DrafTiang extends ChangeNotifier {
   /// Kirim semua draf yang masih menunggu (belum terkirim), FIFO menurut waktu simpan; induk lebih dulu. Berhenti bila tidak ada sinyal.
   /// Hasil: jumlah draf yang diterima server. Aman dipanggil berkali-kali (satu putaran sekaligus).
   Future<int> kirimSemua(Sesi s) async {
-    if (_semua || !s.bisaUbah(menu)) return 0;
+    // 3 Des 2026: dulu hanya menu admin, sehingga draf data awal / usulan petugas tidak pernah dikirim otomatis di latar
+    if (_semua || !bolehKirim(s)) return 0;
     _semua = true;
     var diterima = 0;
     try {
@@ -535,7 +581,20 @@ class DrafTiang extends ChangeNotifier {
         maju = false;
         final urut = [...await daftar(s.userId)]..sort((a, b) => _t(a['dibuat']).compareTo(_t(b['dibuat'])));
         for (final x in urut) {
-          if (_statusDari(x) != StatusDraf.belumTerkirim) continue;
+          final perlu = _statusDari(x) == StatusDraf.perluDiperbaiki;
+          if (perlu && !bolehUlangDraf(x)) continue;
+          if (!perlu && _statusDari(x) != StatusDraf.belumTerkirim) continue;
+          if (perlu) {
+            // catat percobaan lebih dulu supaya tidak berulang terus bila masih ditolak
+            await _kunci2(() async {
+              final l = [...await _baca(s.userId)];
+              final i = l.indexWhere((y) => _t(y['ref']) == _t(x['ref']));
+              if (i >= 0) {
+                l[i]['coba'] = ((l[i]['coba'] as num?)?.toInt() ?? 0) + 1;
+                await _tulis(s.userId, l);
+              }
+            });
+          }
           final h = await kirim(s, _t(x['ref']));
           if (h is Terkirim) {
             diterima++;

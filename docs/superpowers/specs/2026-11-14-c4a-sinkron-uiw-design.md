@@ -170,7 +170,7 @@ Penulisan berupa upsert berdasarkan kunci 5.3 (`c4a_id` / `uniqueid`): kalau ID 
 | ULP | ulp |
 | Penyulang | penyulang |
 | Section | **bagian awal section saja**: teks sebelum `" - "` (`ACR Palas - LBS Delas` menjadi `ACR Palas`). Tanpa `" - "`: nama utuh |
-| Petugas | `db_Users.nama` milik admin pembuat laporan |
+| Petugas | `db_Users.nama` milik admin pembuat laporan; kosong (mis. laporan migrasi ber-`user_id = MIGRASI`) = nama tim dominan kelompok dari `insjar_realisasi` (tanggal + penyulang + section, total tiang terbanyak), lalu Script Property `UIW_PETUGAS_BAWAAN` (29 Nov 2026) |
 
 **Temuan** (satu baris per temuan)
 | Kolom UIW | Isi |

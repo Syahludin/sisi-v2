@@ -45,9 +45,9 @@ function pekerjaanKalender_(sesi, bulan) {
                      rincian: r.length + ' penyulang · Rabas ' + j('Rabas') + ' · Sedang ' + j('Sedang') + ' · Besar ' + j('Besar') });
       });
   } else if (sesi.jenisTim === 'HARTEK') {
-    var hh = tabelHartek_(HARTEK_SHEET_.HEADER).rows.filter(function (h) { return String(h.tim_id) === tim && h.status === 'AKTIF' && dalamBulanKalender_(tglHartek_(h), bulan); });
+    var hh = barisInspeksi_(HARTEK_SHEET_.HEADER).filter(function (h) { return String(h.tim_id) === tim && h.status === 'AKTIF' && dalamBulanKalender_(tglHartek_(h), bulan); });
     if (hh.length) {
-      var pg = tabelHartek_(HARTEK_SHEET_.PG).rows, pk = tabelHartek_(HARTEK_SHEET_.PEKERJAAN).rows;
+      var pg = barisInspeksi_(HARTEK_SHEET_.PG), pk = barisInspeksi_(HARTEK_SHEET_.PEKERJAAN);
       hh.forEach(function (h) {
         var pkH = pk.filter(function (x) { return String(x.header_id) === String(h.header_id); });
         var nama = {};
@@ -63,11 +63,11 @@ function pekerjaanKalender_(sesi, bulan) {
     var hi = tH.rows.filter(function (h) { return String(h.tim_id) === tim && String(h.status || 'AKTIF') === 'AKTIF' && dalamBulanKalender_(tglInsJar_(h), bulan); });
     if (hi.length) {
       var re = (gardu ? tabelInsDu_(INSDU_SHEET_.REALISASI) : tabelInsJar_(INSJAR_SHEET_.REALISASI)).rows;
-      var te = tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows;
+      var te = barisInspeksi_(INSJAR_SHEET_.TEMUAN);
       hi.forEach(function (h) {
         var nR = re.filter(function (x) { return String(x.header_id) === String(h.header_id); }).length;
         var nT = te.filter(function (x) { return String(x.header_id) === String(h.header_id); }).length;
-        hasil.push({ tanggal: tglInsJar_(h), jenis: 'PEKERJAAN', judul: (gardu ? 'Inspeksi Gardu ' : 'Inspeksi Jaringan ') + String(h.kode_header),
+        hasil.push({ tanggal: tglInsJar_(h), jenis: 'PEKERJAAN', judul: (gardu ? 'Inspeksi Gardu ' : 'Inspeksi Jaringan ') + String(h.kode_header) + (!gardu && h.tier ? ' · ' + String(h.tier) : ''),
                      rincian: nR + (gardu ? ' gardu' : ' penyulang') + ' · ' + nT + ' temuan' });
       });
     }
@@ -94,7 +94,7 @@ function pekerjaanKalender_(sesi, bulan) {
 function woKalender_(sesi, bulan) {
   if (['ROW', 'HARTEK', 'YANDAL'].indexOf(sesi.jenisTim) === -1 || !cfg_().TEMUAN_SHEET_ID) return [];
   var hasil = [];
-  tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.forEach(function (t) {
+  barisInspeksi_(INSJAR_SHEET_.TEMUAN).forEach(function (t) {
     if (String(t.tim_tindak_lanjut_id || '') !== String(sesi.timId)) return;
     var lokasi = [t.penyulang, t.section, t.no_gardu ? 'Gardu ' + t.no_gardu : ''].map(function (v) { return String(v || '').trim(); }).filter(String).join(' · ');
     var tgl = function (iso) { var d = new Date(String(iso || '')); return isNaN(d.getTime()) ? '' : tglJakarta_(d); };

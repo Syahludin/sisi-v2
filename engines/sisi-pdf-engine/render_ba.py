@@ -536,10 +536,10 @@ def _page2_penggantian(pdf, data, foto, ke=2, total=2):
     _lampiran(pdf, [sel for pasangan in rows for sel in pasangan], ke, total)
 
 def build_penggantian_trafo(data, foto):
-    """21 Nov 2026: tabel URAIAN | SEBELUM | SESUDAH (gardu, penyulang / section / OwnerId, trafo, PHB-TR / kubikel),
-    isi lanjut ke halaman 2 bila tidak muat, lalu lampiran foto."""
+    """23 Nov 2026: format Pengoperasian (tanpa tabel): DATA TRAFO SEBELUM | SESUDAH, lalu DATA PHB-TR / KUBIKEL SEBELUM | SESUDAH,
+    isi lanjut ke halaman berikut bila tidak muat, lalu lampiran foto."""
     return _bangun("Berita Acara Penggantian Trafo", data,
-                   _isi_banding("BERITA ACARA PENGGANTIAN TRAFO", "Penggantian Trafo", _rows_penggantian),
+                   _isi_penggantian,
                    lambda pdf, ke, total: _page2_penggantian(pdf, data, foto, ke, total))
 
 
@@ -708,49 +708,109 @@ def _ses(data, kunci, kunci_ses):
     return data.get(kunci_ses) if kunci_ses in data else data.get(kunci)
 
 
-def _baris_kubikel(data, beton_seb, beton_ses):
-    rows = []
-    for arah in ("Incoming", "Outgoing"):
-        rows.append(("DATA KUBIKEL " + arah.upper(),))
-        for f, label in (("Merk", "Merk"), ("Seri", "Nomor Seri"), ("Tahun", "Tahun")):
-            k = "kubikel%s%s" % (arah, f)
-            rows.append((label, data.get(k) if beton_seb else "-", data.get(k + "Sesudah") if beton_ses else "-"))
-    return rows
+def _grup_phb(data, beton_seb, beton_ses):
+    """[(judul, [(label, sebelum, sesudah)])] blok PHB-TR / kubikel. Sisi yang bukan jenisnya = '-'.
+    PHB-TR sesudah yang tidak dikirim = nilai sebelum (PHB-TR tidak diganti)."""
+    grup = []
+    if not (beton_seb and beton_ses):
+        def phb(k):
+            sebelum = "-" if beton_seb else data.get(k)
+            sesudah = "-" if beton_ses else (_safe(data.get(k + "Sesudah")) or data.get(k))
+            return sebelum, sesudah
+        grup.append(("PHB-TR", [(l,) + phb(k) for l, k in (("Merk PHB-TR", "phbMerk"), ("Nomor Seri PHB-TR", "phbSeri"), ("Tahun PHB-TR", "phbTahun"))]))
+    if beton_seb or beton_ses:
+        for arah in ("Incoming", "Outgoing"):
+            item = []
+            for f, label in (("Merk", "Merk"), ("Seri", "Nomor Seri"), ("Tahun", "Tahun")):
+                k = "kubikel%s%s" % (arah, f)
+                item.append((label, data.get(k) if beton_seb else "-", data.get(k + "Sesudah") if beton_ses else "-"))
+            grup.append(("KUBIKEL " + arah.upper(), item))
+    grup.append((None, [("Jumlah Jurusan", data.get("jurusan"), _safe(data.get("jurusanSesudah")) or data.get("jurusan"))]))
+    return grup
 
 
-def _rows_penggantian(data):
+def _hanya_beda(grup):
+    """Buang baris yang nilainya sama di sebelum dan sesudah; grup kosong ikut dibuang."""
+    hasil = []
+    for sub, item in grup:
+        item = [r for r in item if _beda(r[1], r[2])]
+        if item:
+            hasil.append((sub, item))
+    return hasil
+
+
+def _isi_penggantian(pdf, data, total):
+    """Format Pengoperasian Trafo (tanpa tabel): dua blok berdampingan SEBELUM | SESUDAH, label : nilai.
+    Hanya data yang berubah yang dicetak; Nomor Gardu selalu tampil di kedua sisi."""
+    x = MARGIN_LEFT
+    width = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT
+    alur = _Alur("BERITA ACARA PENGGANTIAN TRAFO", data, total)
+    y = _pembuka(pdf, data, alur.judul, "Penggantian Trafo", jarak=26)
+    gap, tab = 18, 20
+    col_w = (width - tab - gap) / 2
+    left_x = x + tab
+    right_x = left_x + col_w + gap
     kons_seb = _safe(data.get("konstruksi"))
     kons_ses = _safe(data.get("konstruksiSesudah")) or kons_seb
     beton_seb, beton_ses = _beton(kons_seb), _beton(kons_ses)
-    rows = [
-        ("DATA GARDU",),
-        ("Nomor Gardu", data.get("nomorTrafo")),
-        ("Penyulang", data.get("penyulang"), _ses(data, "penyulang", "penyulangSesudah")),
-        ("Section", data.get("section"), _ses(data, "section", "sectionSesudah")),
-        ("OwnerID", data.get("ownerId"), _ses(data, "ownerId", "ownerIdSesudah")),
-        ("External Reference", data.get("externalRef"), _ses(data, "externalRef", "externalRefSesudah")),
-        ("Alamat", data.get("alamat"), _safe(data.get("alamatSesudah")) or data.get("alamat")),
-        ("Koordinat", data.get("koordinat"), _safe(data.get("koordinatSesudah")) or data.get("koordinat")),
-        ("Kepemilikan", data.get("kepemilikan")),
-        ("DATA TRAFO",),
+
+    def judul_blok(y_atas, kiri, kanan):
+        pdf.setFillColor(black)
+        pdf.setFont(FONT_BOLD, 10)
+        pdf.drawString(left_x, y_atas, kiri)
+        pdf.drawString(right_x, y_atas, kanan)
+        return y_atas - 14
+
+    def tidak_berubah(y_atas):
+        pdf.setFont(FONT_REG, 8.5)
+        pdf.drawString(left_x, y_atas - 11, "Tidak ada perubahan")
+        pdf.drawString(right_x, y_atas - 11, "Tidak ada perubahan")
+        return y_atas - 14
+
+    # (label, sebelum, sesudah); Nomor Gardu selalu tampil, lainnya hanya bila beda
+    trafo = [
+        ("Nomor Gardu", data.get("nomorTrafo"), data.get("nomorTrafo")),
         ("Kapasitas", _kva(data.get("kapasitas")), _kva(data.get("kapasitasSesudah"))),
         ("Merk", data.get("merk"), data.get("merkSesudah")),
         ("Nomor Seri", data.get("nomorSeri"), data.get("nomorSeriSesudah")),
         ("Tahun", data.get("tahun"), data.get("tahunSesudah")),
         ("Konstruksi", kons_seb, kons_ses),
-        ("Asal Trafo", "-", data.get("asalTrafo")),
+        ("Alamat", data.get("alamat"), _safe(data.get("alamatSesudah")) or data.get("alamat")),
+        ("Penyulang", data.get("penyulang"), _ses(data, "penyulang", "penyulangSesudah")),
+        ("Section", data.get("section"), _ses(data, "section", "sectionSesudah")),
+        ("Koordinat", data.get("koordinat"), _safe(data.get("koordinatSesudah")) or data.get("koordinat")),
+        ("Kepemilikan", data.get("kepemilikan"), data.get("kepemilikan")),
+        ("OwnerID", data.get("ownerId"), _ses(data, "ownerId", "ownerIdSesudah")),
+        ("External Reference", data.get("externalRef"), _ses(data, "externalRef", "externalRefSesudah")),
     ]
-    if not (beton_seb and beton_ses):
-        rows += [
-            ("DATA PHB-TR",),
-            ("Merk PHB-TR", "-" if beton_seb else data.get("phbMerk"), "-" if beton_ses else (_safe(data.get("phbMerkSesudah")) or data.get("phbMerk"))),
-            ("Nomor Seri PHB-TR", "-" if beton_seb else data.get("phbSeri"), "-" if beton_ses else (_safe(data.get("phbSeriSesudah")) or data.get("phbSeri"))),
-            ("Tahun PHB-TR", "-" if beton_seb else data.get("phbTahun"), "-" if beton_ses else (_safe(data.get("phbTahunSesudah")) or data.get("phbTahun"))),
-        ]
-    if beton_seb or beton_ses:
-        rows += _baris_kubikel(data, beton_seb, beton_ses)
-    rows.append(("Jumlah Jurusan", data.get("jurusan"), _safe(data.get("jurusanSesudah")) or data.get("jurusan")))
-    return rows
+    trafo = [r for r in trafo if r[0] == "Nomor Gardu" or _beda(r[1], r[2])]
+    seb = [(r[0], r[1]) for r in trafo]
+    ses = [(r[0], r[2]) for r in trafo]
+    if _safe(data.get("asalTrafo")):
+        ses.append(("Asal Trafo", data.get("asalTrafo")))
+    y = alur.pastikan(pdf, y, 14 + 16 * len(ses) + 8)
+    y0 = judul_blok(y, "DATA TRAFO SEBELUM", "DATA TRAFO SESUDAH")
+    y = min(_draw_defs(pdf, left_x, y0, col_w, seb, line_h=16, max_x=left_x + col_w),
+            _draw_defs(pdf, right_x, y0, col_w, ses, line_h=16)) - 14
+
+    # PHB-TR / kubikel: hanya yang berubah; tiap grup berjudul DATA <PHB-TR | KUBIKEL INCOMING | KUBIKEL OUTGOING> SEBELUM | SESUDAH
+    grup = _hanya_beda(_grup_phb(data, beton_seb, beton_ses))
+    if not grup:
+        y = alur.pastikan(pdf, y, 14 + 16 + 8)
+        y0 = judul_blok(y, "DATA KUBIKEL SEBELUM" if beton_seb else "DATA PHB-TR SEBELUM",
+                        "DATA KUBIKEL SESUDAH" if beton_ses else "DATA PHB-TR SESUDAH")
+        y = tidak_berubah(y0) - 14
+    for judul, item in grup:
+        y = alur.pastikan(pdf, y, 14 + 16 * len(item) + 8)
+        y0 = y
+        if judul:
+            y0 = judul_blok(y, "DATA %s SEBELUM" % judul, "DATA %s SESUDAH" % judul)
+        label = [r[0] for r in item]
+        y = min(_draw_defs(pdf, left_x, y0, col_w, [(r[0], r[1]) for r in item], line_h=16, max_x=left_x + col_w, label_lain=label),
+                _draw_defs(pdf, right_x, y0, col_w, [(r[0], r[2]) for r in item], line_h=16, label_lain=label)) - 18
+    y = _paragraf_alur(pdf, alur, x, y, width, "CATATAN", data.get("catatan"))
+    _penutup(pdf, alur, x, y, width, data)
+    return alur
 
 
 def _rows_relokasi(data):

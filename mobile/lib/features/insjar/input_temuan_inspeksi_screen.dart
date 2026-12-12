@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../c4a/c4a_arsip_tab.dart';
 import '../c4a/c4a_laporan_tab.dart';
+import '../c4a/c4a_bagian.dart';
+import '../c4a/c4a_daftar_temuan.dart';
+import '../c4a/c4a_pilih_tiang.dart';
+import '../c4a/c4a_radius.dart';
+import '../tiang/tiang_model.dart';
+import '../tiang/tiang_repository.dart';
 import '../c4a/c4a_model.dart';
 import '../wo/wo_foto_server.dart';
 import 'package:uuid/uuid.dart';
@@ -33,6 +39,7 @@ import 'insjar_form.dart';
 import 'insjar_header.dart';
 import 'insjar_lokal.dart';
 import 'insjar_store.dart' show pesanInsJar;
+import 'foto_temuan_popup.dart';
 import 'ringkasan_temuan.dart';
 import 'temuan_admin_antre.dart';
 import 'temuan_offline.dart';
@@ -85,6 +92,9 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
   Sesi get _sesi => widget.sesi;
   AntreanTemuanAdmin get _antre => widget.deps.temuanAdmin;
   int _jumlahAntre = 0;
+
+  /// Master jenis temuan tiang (`jenisTemuan` dari getMasterInspeksiTiang): sumber `pakaiJumlah` + `satuan` C4A.
+  List<dynamic> _jenisTiangCache = const [];
   bool get _boleh => _sesi.bisaUbah(InputTemuanInspeksiScreen.menu);
 
   /// v1.0.11: akun yang punya menu Penerusan WO bisa langsung meneruskan temuan dari layar ini.
@@ -216,7 +226,7 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
     _tujuanDibuka = true;
     _tab.animateTo(1);
     unawaited(bukaDaftarTemuan(context, DataRingkasTemuan(temuan: [t], urutan: const {}, kartu: (c, x) => _kartuTemuan(x)),
-        judul: _teks(t['jenisTemuan']).isEmpty ? 'Temuan' : _teks(t['jenisTemuan']), sub: _teks(t['kodeTemuan'])));
+        judul: _teks(t['jenisTemuan']).isEmpty ? 'Temuan' : _teks(t['jenisTemuan']), sub: _teks(t['kodeTemuan']), onKetuk: _popupFoto));
     return true;
   }
 
@@ -249,6 +259,24 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
     await Future.wait([_muatMaster(), _unduh(), _muatLaporan()]);
   }
 
+  /// C4A mockup layar 3: hapus temuan laporan aktif. Hanya yang BELUM terkirim (masih di antrean HP); temuan yang sudah
+  /// masuk server belum punya aksi hapus C4A, jadi ditolak dengan pesan — jangan dihapus diam-diam (server tetap punya).
+  Future<void> _hapusTemuanC4A(Map<String, dynamic> t) async {
+    final id = _teks(t['temuanId']);
+    if (id.isEmpty) return;
+    if (_antre.item(_sesi.userId, id) == null) {
+      _pesan('Temuan ini sudah terkirim ke server. Minta admin menghapus bila salah.');
+      return;
+    }
+    await _antre.buang(_sesi, id);
+    final baru = await _simpanan.baca(_sesi.userId);
+    if (!mounted || baru == null) return;
+    setState(() {
+      _offline = baru;
+      _jumlahAntre = _hitungAntre();
+    });
+  }
+
   /// C4A: ketuk kartu laporan (aktif / riwayat) = SEMUA temuan C4A penyulang + tanggal laporan itu (termasuk laporan lain hari itu).
   void _lihatLaporan(LaporanC4A l) {
     final t = [
@@ -260,7 +288,7 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
       return;
     }
     unawaited(bukaDaftarTemuan(context, DataRingkasTemuan(temuan: t, urutan: const {}, kartu: (c, x) => _kartuTemuan(x)),
-        judul: l.kodeC4a.isEmpty ? 'Laporan C4A' : l.kodeC4a, sub: '${l.penyulang} · ${tanggalHartek(l.tanggal)}'));
+        judul: l.kodeC4a.isEmpty ? 'Laporan C4A' : l.kodeC4a, sub: '${l.penyulang} · ${tanggalHartek(l.tanggal)}', onKetuk: _popupFoto));
   }
 
   /// C4A: ketuk angka ringkasan = temuan C4A hari ini pada kategori UIW itu.
@@ -276,7 +304,7 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
       return;
     }
     unawaited(bukaDaftarTemuan(context, DataRingkasTemuan(temuan: t, urutan: const {}, kartu: (c, x) => _kartuTemuan(x)),
-        judul: 'C4A $kategori', sub: tanggalHartek(hariIni)));
+        judul: 'C4A $kategori', sub: tanggalHartek(hariIni), onKetuk: _popupFoto));
   }
 
   /// Unduh temuan rentang [dari]..[sampai] (bawaan = rentang simpanan / 30 hari terakhir) lalu simpan di HP.
@@ -396,39 +424,186 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
     ]);
   }
 
-  /// Tombol + (tab Input): form temuan. Tanggal temuan = hari ini.
-  /// v1.0.18: penanda sibuk dipasang SEBELUM menunggu apa pun (dulu sesudah memuat master dari server, sehingga ketukan
-  /// berulang selama jeda membuka beberapa form sekaligus). Master dari HP = form langsung terbuka.
-  Future<void> _catat(LaporanC4A l) async {
+  /// Tombol + (tab Input): form temuan C4A. Tanggal temuan = hari ini.
+  /// Mockup v25 langkah 3 (lihat `c4a_daftar_temuan.dart`): pegawai mengisi BEBERAPA temuan dulu (daftar), lalu
+  /// menekan "Simpan Temuan (n)". Tiap temuan = satu bagian checklist, jadi pemilihan bagian diulang per temuan.
+  Future<void> _catat(LaporanC4A l, {TiangDekat? tiang}) async {
     if (_sibuk || !_boleh) return;
     setState(() => _sibuk = true);
     try {
-      await _catatForm(l);
+      final hasil = await Navigator.push<List<ItemDaftarC4A>>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DaftarTemuanC4AScreen(
+            judul: tiang == null ? 'Isi Temuan' : 'Isi Temuan · ${tiang.label}',
+            sub: tiang == null ? 'Tanpa tiang · koordinat temuan wajib' : '${teksJarakC4A(tiang.jarakM)} dari Anda',
+            terkunci: _kunciTemuanC4A(tiang),
+            lokasiLama: _lokasiTemuanC4A(),
+            onTambah: (terkunci) => _isiSatuTemuan(l, tiang, terkunci),
+          ),
+        ),
+      );
+      if (hasil == null || hasil.isEmpty || !mounted) return;
+      for (final e in hasil) {
+        await _simpanTemuanC4A(l, e);
+      }
+      if (!mounted) return;
+      setState(() => _jumlahAntre = _hitungAntre());
+      unawaited(tampilDataTersimpan(context));
+      unawaited(_antre.kirim(_sesi)); // C4A: tetap di tab Laporan C4A (admin lanjut mencatat temuan berikutnya)
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
   }
 
-  /// C4A (15 Nov 2026): temuan selalu di dalam Laporan C4A [l]. Penyulang + section ikut laporan (dibaca saja, tidak dikirim:
-  /// server mengambilnya dari laporan), object Jaringan; c4aId + uniqueid (8 hex) ikut dikirim.
-  Future<void> _catatForm(LaporanC4A l) async {
+  /// Satu temuan di daftar: (tiang) pilih BAGIAN + FASA dulu (mockup langkah 3), lalu form temuan.
+  /// [terkunci] = kunci `itemId|jenisTemuanId` yang sudah tercatat (tiang ini hari ini / daftar yang sedang diisi).
+  Future<ItemDaftarC4A?> _isiSatuTemuan(LaporanC4A l, TiangDekat? tiang, Set<String> terkunci) async {
+    PilihanBagianC4A? bagian;
+    if (tiang != null) {
+      bagian = await pilihBagianC4A(context,
+          muat: _muatChecklist,
+          terkunci: {for (final k in terkunci) k.split('|').first},
+          // mockup: bagian yang peralatannya tidak ada di tiang tidak ditampilkan
+          peralatanTiang: kategoriPeralatan(tiang.peralatan));
+      if (!mounted || bagian == null) return null;
+    }
+    final hasil = await _formC4A(l, tiang, bagian?.itemId ?? '', bagian?.fasa ?? '');
+    if (hasil == null || !mounted) return null;
+    await _tanyaJumlahC4A(hasil);
+    if (!mounted) return null;
+    return ItemDaftarC4A(hasil: hasil, bagian: bagian, peringatan: _peringatanTemuanC4A(hasil));
+  }
+
+  /// Jumlah per temuan (mockup langkah 3): hanya untuk jenis yang di master bertanda `pakai_jumlah`
+  /// (mis. Isolator, sambungan belitan). Disimpan di `data['jumlah']` + `tampil['jumlah']/'satuan'`.
+  Future<void> _tanyaJumlahC4A(Map<String, dynamic> hasil) async {
+    final tampil = hasil['tampil'] is Map ? Map<String, dynamic>.from(hasil['tampil'] as Map) : <String, dynamic>{};
+    final jenis = '${tampil['jenisTemuan'] ?? ''}'.trim();
+    if (jenis.isEmpty) return;
+    if (_jenisTiangCache.isEmpty) {
+      try {
+        await _muatChecklist();
+      } catch (_) {
+        return; // master belum bisa dimuat: jumlah dilewati, temuan tetap bisa disimpan
+      }
+    }
+    if (!mounted) return;
+    final j = _jenisC4A(jenis);
+    if (j == null || j['pakaiJumlah'] != true) return;
+    final satuan = '${j['satuan'] ?? ''}'.trim();
+    final isian = TextEditingController(text: '1');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Jumlah · $jenis'),
+        content: TextField(
+          controller: isian,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: 'Jumlah${satuan.isEmpty ? '' : ' ($satuan)'}'),
+          onSubmitted: (v) => Navigator.pop<int>(c, int.tryParse(v.trim())),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop<int>(c), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop<int>(c, int.tryParse(isian.text.trim())), child: const Text('Pakai')),
+        ],
+      ),
+    );
+    final jumlah = n == null || n < 1 ? 1 : n;
+    final data = hasil['data'] is Map ? Map<String, dynamic>.from(hasil['data'] as Map) : <String, dynamic>{};
+    data['jumlah'] = jumlah;
+    tampil['jumlah'] = jumlah;
+    if (satuan.isNotEmpty) tampil['satuan'] = satuan;
+    hasil['data'] = data;
+    hasil['tampil'] = tampil;
+  }
+
+  /// Baris `jenisTemuan` master checklist tiang (memuat `pakaiJumlah` + `satuan`) menurut nama.
+  Map<String, dynamic>? _jenisC4A(String nama) {
+    final n = nama.trim().toLowerCase();
+    for (final j in _jenisTiangCache) {
+      if (j is Map && '${j['nama'] ?? ''}'.trim().toLowerCase() == n) return Map<String, dynamic>.from(j);
+    }
+    return null;
+  }
+
+  /// Kunci duplikat: bagian + jenis temuan yang sudah tersimpan hari ini pada tiang yang sama.
+  Set<String> _kunciTemuanC4A(TiangDekat? tiang) {
+    if (tiang == null) return const {};
+    return {
+      for (final t in _semua)
+        if (_teks(t['tiangId']) == tiang.tiangId) kunciTemuanC4A(_teks(t['itemId']), _teks(t['jenisTemuanId'])),
+    };
+  }
+
+  /// Temuan C4A hari ini yang berkoordinat — bahan peringatan "mungkin sudah tercatat" 10 m (tanpa tiang).
+  List<LokasiTemuanC4A> _lokasiTemuanC4A() {
+    final h = _iso(_hariIni);
+    final hasil = <LokasiTemuanC4A>[];
+    for (final t in _semua) {
+      if (_teks(t['tanggal']) != h) continue;
+      final k = koordinatTeksC4A(_teks(t['koordinat']));
+      if (k == null) continue;
+      hasil.add(LokasiTemuanC4A(
+          jenisId: _teks(t['jenisTemuanId']), lat: k.lat, lng: k.lng, kode: _teks(t['kodeTemuan']), oleh: _teks(t['sumber']), pada: _teks(t['tanggal'])));
+    }
+    return hasil;
+  }
+
+  /// Peringatan mockup: temuan sejenis < 10 m hanya diberi PERINGATAN (tidak menolak). Hanya untuk temuan tanpa tiang.
+  String _peringatanTemuanC4A(Map<String, dynamic> hasil) {
+    final data = hasil['data'] is Map ? Map<String, dynamic>.from(hasil['data'] as Map) : const <String, dynamic>{};
+    if ('${data['tiangId'] ?? ''}'.trim().isNotEmpty) return '';
+    final k = koordinatTeksC4A('${data['koordinat'] ?? ''}');
+    if (k == null) return '';
+    final x = peringatanDekatC4A(_lokasiTemuanC4A(), jenisId: '${data['jenisTemuanId'] ?? ''}', lat: k.lat, lng: k.lng);
+    if (x == null) return '';
+    final j = teksJarakC4A(jarakMeterC4A(k.lat, k.lng, x.lat, x.lng));
+    final jenis = '${(hasil['tampil'] as Map?)?['jenisTemuan'] ?? 'Temuan'}'.trim();
+    return '$jenis ${x.kode.isEmpty ? '' : '${x.kode} '}masih terbuka $j dari sini. Simpan hanya bila temuan berbeda.'.replaceAll('  ', ' ');
+  }
+
+  /// Checklist master (`db_Checklist_Tiang`) dari server — sumber pilihan bagian + fasa temuan C4A.
+  Future<List<dynamic>> _muatChecklist() async {
+    final r = await widget.deps.tiangApi.panggil(_sesi, 'getMasterInspeksiTiang', const {});
+    _jenisTiangCache = (r['jenisTemuan'] as List?) ?? const [];
+    return (r['checklist'] as List?) ?? const [];
+  }
+
+  /// Form temuan C4A (tanpa menyimpan): hasilnya masuk daftar dulu, disimpan bersama lewat [_simpanTemuanC4A].
+  /// Penyulang + section ikut laporan (dibaca saja, tidak dikirim: server mengambilnya dari laporan), object Jaringan.
+  Future<Map<String, dynamic>?> _formC4A(LaporanC4A l, TiangDekat? tiang, String itemId, String fasa) async {
     if (_master == null) await _muatMaster();
     final m = _master;
-    if (!mounted) return;
+    if (!mounted) return null;
     if (m == null) {
       _pesan('Butuh sinyal sekali untuk memuat pilihan form temuan.');
-      return;
+      return null;
     }
     final tanggal = l.tanggal;
-    final idBaris = _uuid.v4(); // sekali per form: simpan ulang sesudah gangguan sinyal = duplikat, bukan baris kembar
     final uniqueid = buatUniqueIdC4a();
-    final hasil = await bukaFormHartek(
+    final tambahan = <String, dynamic>{
+      'c4aId': l.c4aId,
+      'uniqueid': uniqueid,
+      if (tiang != null) 'tiangId': tiang.tiangId,
+      if (itemId.isNotEmpty) 'itemId': itemId,
+      if (fasa.isNotEmpty) 'fasa': fasa,
+    };
+    return bukaFormHartek(
       context,
       judulApp: 'C4A',
       judul: 'Temuan C4A',
-      keterangan: '${tanggalHartek(tanggal)} · ${l.penyulang} · ${l.section}\nTersimpan di HP, dikirim otomatis ke server.',
-      tombol: 'Simpan temuan',
-      awal: {'objekInspeksi': objekSegmen, 'penyulang': l.penyulang, 'section': l.section},
+      keterangan: '${tanggalHartek(tanggal)} · ${l.penyulang} · ${l.section}\nIsi temuan, lalu tambahkan ke daftar.',
+      tombol: 'Tambahkan ke Daftar',
+      awal: {
+        'objekInspeksi': objekSegmen,
+        'penyulang': l.penyulang,
+        'section': l.section,
+        // mockup C4A langkah 1–2: tiang hasil konfirmasi mengisi nomor tiang + koordinat temuan
+        if (tiang != null) 'nomorTiang': tiang.label,
+        if (tiang != null) 'koordinat': '${tiang.lat}, ${tiang.lng}',
+      },
       daftar: (n) => isianTemuan(_sesi, m,
           objekTetap: objekSegmen,
           penyulangTetap: l.penyulang,
@@ -437,38 +612,35 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
           kode: l.kodeC4a.isEmpty ? 'C4A ${tanggalHartek(tanggal)}' : l.kodeC4a,
           folderFoto: AntreanTemuanAdmin.folderFoto,
           nilai: n),
-      // v1.0.29: simpan = tulis HP + antre, tanpa menunggu server
       simpan: (n) async {
         final p = pisahTemuan(n, m, admin: true);
-        final data = {...p.data, 'c4aId': l.c4aId, 'uniqueid': uniqueid}
-          ..remove('penyulang')
-          ..remove('section');
-        return {'data': data, 'tampil': {...p.tampil, 'c4aId': l.c4aId, 'uniqueid': uniqueid}, 'foto': p.foto};
+        final data = <String, dynamic>{...p.data, ...tambahan}..remove('penyulang')..remove('section');
+        return {'data': data, 'tampil': {...p.tampil, ...tambahan}, 'foto': p.foto};
       },
     );
-    if (!mounted || hasil == null) return;
-    final node = <String, dynamic>{
-      ...Map<String, dynamic>.from(hasil['tampil'] as Map),
-      'temuanId': idBaris,
-      'kodeTemuan': '',
-      'tanggal': tanggal,
-    };
+  }
+
+  /// Simpan satu baris daftar: tulis HP + antrean kirim (tanpa menunggu server). idBaris dibuat di sini, jadi
+  /// kirim ulang = duplikat, bukan baris kembar.
+  Future<void> _simpanTemuanC4A(LaporanC4A l, ItemDaftarC4A e) async {
+    final idBaris = _uuid.v4();
+    final tampil = e.hasil['tampil'] is Map ? Map<String, dynamic>.from(e.hasil['tampil'] as Map) : <String, dynamic>{};
+    final node = <String, dynamic>{...tampil, 'temuanId': idBaris, 'kodeTemuan': '', 'tanggal': l.tanggal};
     await _antre.tambahTemuan(_sesi,
         idBaris: idBaris,
-        data: Map<String, dynamic>.from(hasil['data'] as Map),
+        data: Map<String, dynamic>.from(e.hasil['data'] as Map),
         tampil: node,
-        tanggal: tanggal,
-        foto: Map<String, String>.from(hasil['foto'] as Map));
-    final isi = _offline ?? {'dari': tanggal, 'sampai': tanggal, 'diambil': '', 'temuan': const []};
+        tanggal: l.tanggal,
+        foto: Map<String, String>.from((e.hasil['foto'] as Map?) ?? const {}));
+    final isi = _offline ?? {'dari': l.tanggal, 'sampai': l.tanggal, 'diambil': '', 'temuan': const []};
     final baru = SimpananTemuanOffline.sisipkan(isi, node);
     await _simpanan.tulis(_sesi.userId, baru);
-    if (!mounted) return;
-    setState(() {
-      _offline = baru;
-      _jumlahAntre = _hitungAntre();
-    });
-    unawaited(tampilDataTersimpan(context));
-    unawaited(_antre.kirim(_sesi)); // C4A: tetap di tab Laporan C4A (admin lanjut mencatat temuan berikutnya)
+    if (mounted) {
+      setState(() {
+        _offline = baru;
+        _jumlahAntre = _hitungAntre();
+      });
+    }
   }
 
   /// v1.0.29: foto yang masih di antrean kirim (jam = menunggu, merah = ditolak server).
@@ -645,6 +817,78 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
 
   // ---------- tampilan ----------
 
+  /// C4A mockup langkah 1–2: pilih tiang TERVERIFIKASI dalam radius 70 m (dari simpanan HP, jalan tanpa sinyal) lalu
+  /// konfirmasi lewat foto/data verifikasi. Server tetap memeriksa temuan; ini hanya penautan nomor tiang + koordinat.
+  Future<PilihanTiangC4A?> _pilihTiang(BuildContext context, LaporanC4A l, TitikC4A titik) async {
+    final repo = TiangRepository(widget.deps.tiangApi, draf: widget.deps.drafTiang);
+    List<Tiang>? lokal;
+    try {
+      lokal = await repo.tiangInspeksiSemuaLokal(_sesi);
+    } catch (_) {
+      lokal = null;
+    }
+    if (lokal == null || lokal.isEmpty) {
+      try {
+        lokal = await repo.tiangInspeksiSemua(_sesi);
+      } catch (_) {
+        lokal = null;
+      }
+    }
+    if (lokal == null) {
+      _pesan('Daftar tiang belum ada di HP. Butuh sinyal sekali untuk mengunduhnya.');
+      return null;
+    }
+    double? angkaT(Object? v) => v == null || '$v'.trim().isEmpty ? null : (v is num ? v.toDouble() : double.tryParse('$v'));
+    // mockup v25 langkah 1–2: fakta tiang (jenis/ukuran/sisi/peralatan/segmen) ikut supaya layar Cek Tiang
+    // menampilkan data verifikasi, bukan hanya nomor + jarak.
+    final calon = <CalonTiangC4A>[
+      for (final t in lokal)
+        CalonTiangC4A(
+          tiangId: t.id,
+          nomor: t.nomorTampil,
+          penyulang: t.daftarPenyulang.isEmpty ? '' : t.daftarPenyulang.first,
+          status: t.status,
+          lat: angkaT(t.d['lat']),
+          lng: angkaT(t.d['lng']),
+          penyulangSemua: t.daftarPenyulang,
+          jenisTiang: t.teks('jenisTiang'),
+          ukuranTiang: t.teks('ukuranTiang'),
+          sisiJalan: t.teks('sisiJalan'),
+          peralatan: t.peralatanNama,
+          segmen: t.sirkuit.isEmpty ? '' : t.sirkuit.first.teks('segmenId'),
+        ),
+    ];
+    if (!context.mounted) return null;
+    return Navigator.push<PilihanTiangC4A>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PilihTiangC4AScreen(
+          titik: titik,
+          calon: calon,
+          penyulangLaporan: l.penyulang,
+          cekTiang: (c, t) async {
+            final ok = await Navigator.push<bool>(
+              c,
+              MaterialPageRoute(
+                builder: (_) => CekTiangC4AScreen(
+                  tiang: t,
+                  muatFoto: (id, slot) async {
+                    try {
+                      return await repo.foto(_sesi, id, slot);
+                    } catch (_) {
+                      return null;
+                    }
+                  },
+                ),
+              ),
+            );
+            return ok == true;
+          },
+        ),
+      ),
+    );
+  }
+
   /// C4A (15 Nov 2026): tab Laporan C4A (ringkasan hari ini + laporan aktif). Temuan hari ini = temuan C4A di daftar HP.
   Widget _tabInput() {
     final hariIni = _iso(_hariIni);
@@ -655,9 +899,11 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
       hariIni: hariIni,
       temuanHariIni: [for (final t in _semua) if (_teks(t['tanggal']) == hariIni && _teks(t['c4aId']).isNotEmpty) t],
       onTambahTemuan: _catat,
+      pilihTiang: _pilihTiang,
       onLihatLaporan: _lihatLaporan,
       onLihatKategori: _lihatKategori,
       onRefresh: _segarkanLaporan,
+      onHapusTemuan: _hapusTemuanC4A,
     );
   }
 
@@ -729,6 +975,7 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
                 KartuRingkasTemuan(
                   // v1.0.19: daftar temuan tidak lagi di halaman ini; ketuk ringkasan = halaman daftar temuan terpisah
                   data: DataRingkasTemuan(temuan: tampil, urutan: urutanSectionTemuan(o?['urutanSection']), kartu: (c, t) => _kartuTemuan(t)),
+                  onKetuk: _popupFoto,
                   dariSemua: semua.length,
                   mode: _modeRingkas,
                   onMode: (m) => setState(() => _modeRingkas = m),
@@ -804,9 +1051,11 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
   /// v1.0.19: kartu satu temuan (foto server, status WO), dipakai halaman daftar temuan terpisah.
   /// v1.0.29: desain baru (KartuDaftarTemuan).
   /// 16 Nov 2026 (permintaan Master Guswan): temuan C4A yang sudah diterima server bisa diubah admin (online) selama WO belum dimulai.
+  /// Review 22 Nov 2026: hanya temuan buatan akun ini (atau SUPER), sama dengan guard server; data lama tanpa dibuatOleh = server memutuskan.
   bool _bisaUbah(Map<String, dynamic> t) =>
       _boleh &&
       _teks(t['sumber']) == 'ADMIN' &&
+      (_teks(t['dibuatOleh']).isEmpty || _teks(t['dibuatOleh']) == _sesi.userId || _sesi.role == 'SUPER') &&
       _teks(t['c4aId']).isNotEmpty &&
       _teks(t['kodeTemuan']).isNotEmpty &&
       !{'DIKERJAKAN', 'SELESAI'}.contains(_teks((t['wo'] is Map ? (t['wo'] as Map)['status'] : '')));
@@ -857,9 +1106,12 @@ class _InputTemuanInspeksiScreenState extends State<InputTemuanInspeksiScreen> w
   Widget _kartuTemuan(Map<String, dynamic> t) {
     final wo = _statusWo(t);
     final galat = _galatKirim(t);
-    final kartu = _kartuDasar(t, wo, galat);
-    return _bisaUbah(t) ? InkWell(borderRadius: BorderRadius.circular(18), onTap: () => unawaited(_ubahTemuan(t)), child: kartu) : kartu;
+    return _kartuDasar(t, wo, galat);
   }
+
+  /// 8 Des 2026 (Ketua): popup foto temuan + tombol unduh; "Ubah temuan" di dalam popup bila petugas berhak mengubah.
+  Future<void> _popupFoto(BuildContext c, Map<String, dynamic> t) =>
+      bukaFotoTemuan(c, muat: _muatFotoTemuan, temuan: t, onUbah: _bisaUbah(t) ? () => _ubahTemuan(t) : null);
 
   Widget _kartuDasar(Map<String, dynamic> t, Widget? wo, Widget? galat) {
     return KartuDaftarTemuan(

@@ -37,3 +37,7 @@ web/public/config.js
 
 # Mockup brainstorming lokal
 .superpowers/
+# izin push/deploy production sekali pakai (berisi password) — 9 Des 2026
+.izin-production
+.izin-production.terpakai
+.izin-production.txt

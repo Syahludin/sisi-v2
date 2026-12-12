@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  aksiP0, bolehUbahP0, cocokP0, dataPutuskan, dataUbahJenis, hitungJumlah, LABEL_STATUS_P0, pekerjaanLain, pilihBerikutnya, STATUS_P0,
+  aksiP0, bolehUbahP0, cocokP0, dataPutuskan, dataUbahJenis, hitungJumlah, kpiP0, LABEL_STATUS_P0, pekerjaanLain, pilihBerikutnya, STATUS_P0,
 } from '../approvalP0.js';
+import BarisKpi from '../components/BarisKpi.jsx';
 import Ikon from '../components/Ikon.jsx';
 import NavTanggal from '../components/NavTanggal.jsx';
 import PopupBerhasil from '../components/PopupBerhasil.jsx';
@@ -149,6 +150,7 @@ export default function ApprovalP0({ sesi, api, rute, keRute }) {
     <div className="hlm ap">
       <header className="hlm-header">
         <div className="hlm-judul">
+          <span className="hlm-label">Temuan &amp; Penerusan</span>
           <h1>Approval P0</h1>
           <p>Setujui / tolak P0 Yandal per tanggal, cek foto, koreksi jenis pekerjaan</p>
         </div>
@@ -158,6 +160,7 @@ export default function ApprovalP0({ sesi, api, rute, keRute }) {
             {memuat && list ? <SisiLoader ukuran={16} label="Memuat" /> : <Ikon nama="ulang" ukuran={16} />}Muat ulang
           </button>
         </div>
+        {list && <BarisKpi sel={kpiP0(jumlah)} />}
       </header>
 
       {!list && memuat && <div className="k-tengah"><SisiLoader ukuran={56} label="Memuat P0" /><p>Memuat P0...</p></div>}

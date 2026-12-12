@@ -108,9 +108,7 @@ void main() {
       if (aksi != 'sinkronTiang') return {};
       final ops = data['ops'] as List;
       return {
-        'hasil': [
-          for (final o in ops) hasilOk((o as Map)['refId'] == 'LOKAL-induk' ? 'BARU-0001' : 'BARU-0002')..['opId'] = o['opId']
-        ],
+        'hasil': [for (final o in ops) hasilOk((o as Map)['refId'] == 'LOKAL-induk' ? 'BARU-0001' : 'BARU-0002')..['opId'] = o['opId']],
         'idBaru': {'LOKAL-induk': 'BARU-0001', 'LOKAL-anak': 'BARU-0002'}
       };
     };
@@ -132,8 +130,16 @@ void main() {
         'hasil': [
           for (final o in ops)
             (o as Map)['opId'] == (await a.daftar('u1')).firstWhere((x) => x['ref'] == '1002')['opId']
-                ? {'opId': o['opId'], 'ok': false, 'galat': {'kode': 'KONFLIK_REVISION', 'info': '1002'}}
-                : {'opId': o['opId'], 'ok': false, 'galat': {'kode': 'DATA_TIDAK_VALID', 'info': 'induk tiang belum terverifikasi'}}
+                ? {
+                    'opId': o['opId'],
+                    'ok': false,
+                    'galat': {'kode': 'KONFLIK_REVISION', 'info': '1002'}
+                  }
+                : {
+                    'opId': o['opId'],
+                    'ok': false,
+                    'galat': {'kode': 'DATA_TIDAK_VALID', 'info': 'induk tiang belum terverifikasi'}
+                  }
         ],
         'idBaru': {}
       };
@@ -155,11 +161,16 @@ void main() {
     await a.kirim(_sesi());
     expect((await a.daftar('u1')).single['galat'], '');
     balas = (aksi, data) async => {
-      'hasil': [
-        for (final o in data['ops'] as List) {'opId': (o as Map)['opId'], 'ok': false, 'galat': {'kode': 'DITUNDA', 'info': ''}}
-      ],
-      'idBaru': {}
-    };
+          'hasil': [
+            for (final o in data['ops'] as List)
+              {
+                'opId': (o as Map)['opId'],
+                'ok': false,
+                'galat': {'kode': 'DITUNDA', 'info': ''}
+              }
+          ],
+          'idBaru': {}
+        };
     await a.kirim(_sesi());
     expect((await a.daftar('u1')).single['galat'], '');
   });
@@ -208,8 +219,16 @@ void main() {
         'hasil': [
           for (final o in ops)
             (o as Map)['jenis'] == 'SEGMEN'
-                ? {'opId': o['opId'], 'ok': false, 'galat': {'kode': 'NAMA_GANDA', 'info': 'PMT - SKTM'}}
-                : {'opId': o['opId'], 'ok': false, 'galat': {'kode': 'DATA_TIDAK_DITEMUKAN', 'info': 'segmenId belum diterima server'}}
+                ? {
+                    'opId': o['opId'],
+                    'ok': false,
+                    'galat': {'kode': 'NAMA_GANDA', 'info': 'PMT - SKTM'}
+                  }
+                : {
+                    'opId': o['opId'],
+                    'ok': false,
+                    'galat': {'kode': 'DATA_TIDAK_DITEMUKAN', 'info': 'segmenId belum diterima server'}
+                  }
         ],
         'idBaru': {}
       };
@@ -226,15 +245,21 @@ void main() {
         'hasil': [
           for (final o in ops)
             (o as Map)['jenis'] == 'SEGMEN'
-                ? {'opId': o['opId'], 'ok': true, 'segmen': {'segmenId': 'SGM-0009', 'revision': 1}}
-                : hasilOk('1002', revision: 2)..['opId'] = o['opId']
+                ? {
+                    'opId': o['opId'],
+                    'ok': true,
+                    'segmen': {'segmenId': 'SGM-0009', 'revision': 1}
+                  }
+                : hasilOk('1002', revision: 2)
+              ..['opId'] = o['opId']
         ],
         'idBaru': {'LOKAL-seg': 'SGM-0009'}
       };
     };
     await a.kirim(_sesi());
     expect(panggilan.last.$2['ops'].map((o) => (o as Map)['jenis']), ['SEGMEN', 'TIANG']);
-    expect(((panggilan.last.$2['ops'] as List).last as Map)['data']['sirkuit'][0]['segmenId'], 'LOKAL-seg', reason: 'server yang mengganti id sementara');
+    expect(((panggilan.last.$2['ops'] as List).last as Map)['data']['sirkuit'][0]['segmenId'], 'LOKAL-seg',
+        reason: 'server yang mengganti id sementara');
     expect(lokal.segmenDiterima.single.$2, 'SGM-0009');
     expect(await a.daftar('u1'), isEmpty);
   });

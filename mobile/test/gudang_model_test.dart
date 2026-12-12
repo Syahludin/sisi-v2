@@ -47,13 +47,32 @@ void main() {
   });
 
   test('merkMcb: daftar dari master dibaca bersih; tanpa kunci / salah bentuk = kosong', () {
-    final dasar = {'shift': {'tanggal': '2026-11-03', 'no': 1}, 'pemeriksaan': null, 'saldo': [], 'bolehPakai': false};
-    expect(StokYandal.dariJson({...dasar, 'merkMcb': ['Hager', ' ABB ', '', 3]}).merkMcb, ['Hager', 'ABB']);
+    final dasar = {
+      'shift': {'tanggal': '2026-11-03', 'no': 1},
+      'pemeriksaan': null,
+      'saldo': [],
+      'bolehPakai': false
+    };
+    expect(
+        StokYandal.dariJson({
+          ...dasar,
+          'merkMcb': ['Hager', ' ABB ', '', 3]
+        }).merkMcb,
+        ['Hager', 'ABB']);
     expect(StokYandal.dariJson(dasar).merkMcb, isEmpty);
     expect(StokYandal.dariJson({...dasar, 'merkMcb': 'Hager'}).merkMcb, isEmpty);
-    expect(daftarMerk({'merkMcb': ['Schneider']}), ['Schneider']);
+    expect(
+        daftarMerk({
+          'merkMcb': ['Schneider']
+        }),
+        ['Schneider']);
     expect(daftarMerk({}), isEmpty);
-    expect(StokYandal.dariJson({...dasar, 'keperluanMcb': ['Pasang Baru', ' ', 5]}).keperluanMcb, ['Pasang Baru']);
+    expect(
+        StokYandal.dariJson({
+          ...dasar,
+          'keperluanMcb': ['Pasang Baru', ' ', 5]
+        }).keperluanMcb,
+        ['Pasang Baru']);
     expect(StokYandal.dariJson(dasar).keperluanMcb, isEmpty);
     expect(daftarKeperluan({'keperluanMcb': 'x'}), isEmpty);
   });
@@ -75,8 +94,30 @@ void main() {
         'pemeriksaanId': 'p1',
         'status': 'MENUNGGU_ADMIN',
         'selisih': [
-          {'selisihId': 's1', 'daya': '2A', 'merk': 'S', 'statusMcb': 'Baru', 'jumlahPerkiraan': 2, 'jumlahInput': 1, 'selisih': -1, 'arah': 'KURANG', 'status': 'MENUNGGU', 'caraPenyelesaian': ''},
-          {'selisihId': 's2', 'daya': '6A', 'merk': 'H', 'statusMcb': 'Baru', 'jumlahPerkiraan': 0, 'jumlahInput': 1, 'selisih': 1, 'arah': 'LEBIH', 'status': 'MENUNGGU', 'caraPenyelesaian': ''},
+          {
+            'selisihId': 's1',
+            'daya': '2A',
+            'merk': 'S',
+            'statusMcb': 'Baru',
+            'jumlahPerkiraan': 2,
+            'jumlahInput': 1,
+            'selisih': -1,
+            'arah': 'KURANG',
+            'status': 'MENUNGGU',
+            'caraPenyelesaian': ''
+          },
+          {
+            'selisihId': 's2',
+            'daya': '6A',
+            'merk': 'H',
+            'statusMcb': 'Baru',
+            'jumlahPerkiraan': 0,
+            'jumlahInput': 1,
+            'selisih': 1,
+            'arah': 'LEBIH',
+            'status': 'MENUNGGU',
+            'caraPenyelesaian': ''
+          },
         ],
       },
       'saldo': [],
@@ -87,7 +128,12 @@ void main() {
     expect(menunggu.selisih.first.teks, 'Kurang 1: 2A S Baru (perkiraan 2, dihitung 1)');
     expect(menunggu.selisih.last.teks, 'Lebih 1: 6A H Baru (perkiraan 0, dihitung 1)');
 
-    final kembali = StokYandal.dariJson({'shift': {'tanggal': '2026-11-03', 'no': 2}, 'pemeriksaan': {'pemeriksaanId': 'p1', 'status': 'DIKEMBALIKAN', 'selisih': []}, 'saldo': [], 'bolehPakai': false});
+    final kembali = StokYandal.dariJson({
+      'shift': {'tanggal': '2026-11-03', 'no': 2},
+      'pemeriksaan': {'pemeriksaanId': 'p1', 'status': 'DIKEMBALIKAN', 'selisih': []},
+      'saldo': [],
+      'bolehPakai': false
+    });
     expect(kembali.perluPeriksa, true);
   });
 
@@ -149,7 +195,16 @@ void ujiSusunStok() {
     final t = susunStok('tarik', f({'timId': 't1', 'alasan': 'tim bubar'}), 'ID1');
     expect(t.data!['alasan'], 'tim bubar');
     final k = susunStok('koreksi', f({'jumlahBaru': '0', 'lokasi': 'GUDANG', 'alasan': 'hitung ulang'}), 'ID1');
-    expect(k.data, {'idOperasi': 'ID1', 'lokasi': 'GUDANG', 'materialId': 'm1', 'daya': '2', 'merk': 'Schneider', 'statusMcb': 'Baru', 'jumlahBaru': 0, 'alasan': 'hitung ulang'});
+    expect(k.data, {
+      'idOperasi': 'ID1',
+      'lokasi': 'GUDANG',
+      'materialId': 'm1',
+      'daya': '2',
+      'merk': 'Schneider',
+      'statusMcb': 'Baru',
+      'jumlahBaru': 0,
+      'alasan': 'hitung ulang'
+    });
     expect(susunStok('koreksi', f({'jumlahBaru': '-1', 'lokasi': 'GUDANG', 'alasan': 'x'}), 'ID1').galat, 'Jumlah harus bilangan bulat.');
     expect(susunStok('koreksi', f({'jumlahBaru': '2', 'alasan': 'x'}), 'ID1').galat, 'Pilih lokasi stok.');
   });

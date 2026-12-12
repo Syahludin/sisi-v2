@@ -7,7 +7,9 @@ import 'package:sisi_row/features/wo/wo_bantu.dart';
 Sesi _sesi(String jenis, List<String> menu) => Sesi.dariLogin({
       'token': 'a' * 64,
       'profil': {'userId': 'u1', 'username': 'x', 'role': 'PETUGAS', 'jenisTim': jenis, 'timId': 't1'},
-      'menu': [for (final m in menu) {'kode': m, 'aksi': 'UBAH'}],
+      'menu': [
+        for (final m in menu) {'kode': m, 'aksi': 'UBAH'}
+      ],
       'offlineSampai': '2026-10-21T23:59:59+07:00',
     });
 
@@ -34,7 +36,11 @@ void main() {
         {'garduId': 'b', 'noGardu': 'TB02'},
       ],
     });
-    expect(garduBelumDipakai(m, [{'garduId': 'a'}]).map((g) => g.noGardu), ['TB02']);
+    expect(
+        garduBelumDipakai(m, [
+          {'garduId': 'a'}
+        ]).map((g) => g.noGardu),
+        ['TB02']);
   });
 
   test('v1.0.11: WO diameter ROW, jenis lokasi Hartek, syarat Selesai', () {
@@ -49,7 +55,10 @@ void main() {
     final t = {
       'wo': {'status': 'DIKERJAKAN'},
       'pekerjaanWo': [
-        {'status': 'DRAFT', 'foto': {'SEBELUM': 'x'}},
+        {
+          'status': 'DRAFT',
+          'foto': {'SEBELUM': 'x'}
+        },
       ],
     };
     expect(alasanBelumSelesai(t, ['SEBELUM', 'SESUDAH']), isNotNull);
@@ -80,7 +89,8 @@ void main() {
         {'garduId': 'gd-a', 'noGardu': 'TB0101', 'penyulang': 'PNY-A', 'section': 'SEC-1'},
       ],
     });
-    final p = pisahTemuan({'objekInspeksi': 'Gardu', 'garduId': 'gd-a', 'penyulang': 'PNY-A', 'section': 'SEC-1', 'jenisTemuan': 'Trafo bocor'}, m, admin: true);
+    final p = pisahTemuan({'objekInspeksi': 'Gardu', 'garduId': 'gd-a', 'penyulang': 'PNY-A', 'section': 'SEC-1', 'jenisTemuan': 'Trafo bocor'}, m,
+        admin: true);
     expect(p.data['garduId'], 'gd-a');
     expect(p.data.containsKey('penyulang'), isFalse);
     expect(p.tampil['noGardu'], 'TB0101');

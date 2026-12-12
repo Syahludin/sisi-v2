@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { bacaMysql, bacaTiang, bolehBacaMysql, bolehBacaTiang, kanon, lupakanTiket, simpanTiket, tiangDiHostinger, tiketBaca, urlBaca } from '../src/apiBaca.js';
+import { bacaInspeksi, bolehInspeksi, bolehWoTulis, bolehWoBaca, inspeksiDiHostinger, bacaMysql, bacaTiang, bolehBacaMysql, bolehBacaTiang, kanon, lupakanTiket, simpanTiket, tiangDiHostinger, tiketBaca, urlBaca, bolehTulisTiang } from '../src/apiBaca.js';
 import { bacaConfig } from '../src/config.js';
 
 const res = (status, isi) => ({ ok: status === 200, status, json: async () => isi });
@@ -89,4 +89,53 @@ test('tiang Hostinger: hanya aksi baca tiang; tiket bertanda tiang menentukan; b
   await assert.rejects(bacaTiang('/x', 'getTiangJalur', {}, 'abc', {}, async () => res(403, { ok: false, kode: 'AKSES_DITOLAK' })), { kode: 'AKSES_DITOLAK' });
   await assert.rejects(bacaTiang('/x', 'getTiangJalur', {}, 'abc', {}, async () => { throw new Error('putus'); }), { kode: 'JARINGAN' });
   lupakanTiket();
+});
+
+test('tiang tulis: hanya simpanVerifikasiTiang lewat Hostinger; 422 membawa semua galat isian (field + pesan)', async () => {
+  assert.equal(bolehTulisTiang('simpanVerifikasiTiang'), true);
+  assert.equal(bolehTulisTiang('getTiangJalur'), false);
+  assert.equal(bolehBacaTiang('getAntrianTiang') && bolehBacaTiang('getUsulNomorTiang') && bolehBacaTiang('getFotoTiang'), true);
+  const galat = [{ field: 'nomorTiang', pesan: 'Nomor salah' }, { field: 'koordinat', pesan: 'Koordinat wajib' }];
+  const fetchFn = async () => ({ ok: false, json: async () => ({ ok: false, kode: 'DATA_TIDAK_VALID', galat }) });
+  await assert.rejects(bacaTiang('https://x', 'simpanVerifikasiTiang', {}, 't', {}, fetchFn), (e) => e.kode === 'DATA_TIDAK_VALID' && e.kolom === 'nomorTiang' && e.galat.length === 2);
+});
+
+test('inspeksi Hostinger (Koreksi Data): hanya empat aksi koreksi; tiket bertanda inspeksi menentukan; bacaInspeksi POST inspeksi.php dengan tiket + { action, data }; 422 membawa daftar galat', async () => {
+  assert.deepEqual(['getKoreksiTabel', 'cariKoreksi', 'getRiwayatKoreksi', 'simpanKoreksi'].map(bolehInspeksi), [true, true, true, true]);
+  assert.equal(bolehInspeksi('getWoAdmin'), false);
+  lupakanTiket();
+  assert.equal(inspeksiDiHostinger('tok'), false);
+  simpanTiket('tok', { tiket: 'x.y', sampai: new Date(Date.now() + 900000).toISOString(), inspeksi: true });
+  assert.equal(inspeksiDiHostinger('tok'), true);
+  assert.equal(inspeksiDiHostinger('lain'), false);
+  simpanTiket('tok', { tiket: 'x.y', sampai: new Date(Date.now() + 900000).toISOString() });
+  assert.equal(inspeksiDiHostinger('tok'), false, 'tanpa tanda = bukan inspeksi');
+  const res = (status, j) => ({ ok: status < 400, status, json: async () => j });
+  let diminta;
+  const f = async (url, o) => { diminta = { url, o }; return res(200, { ok: true, data: { baris: [] } }); };
+  const j = await bacaInspeksi('/sisi-api-staging', 'cariKoreksi', { tabel: 'ins_temuan' }, 'abc', {}, f);
+  assert.deepEqual(j.data, { baris: [] });
+  assert.equal(diminta.url, '/sisi-api-staging/inspeksi.php');
+  assert.equal(diminta.o.method, 'POST');
+  assert.equal(diminta.o.headers['X-SiSi-Tiket'], 'abc');
+  assert.deepEqual(JSON.parse(diminta.o.body), { action: 'cariKoreksi', data: { tabel: 'ins_temuan' } });
+  const e = await bacaInspeksi('/x', 'simpanKoreksi', {}, 'abc', {}, async () => res(422, { ok: false, kode: 'DATA_TIDAK_VALID', galat: [{ field: 'alasan', pesan: 'pendek' }] })).catch((x) => x);
+  assert.deepEqual([e.kode, e.galat[0].field], ['DATA_TIDAK_VALID', 'alasan']);
+  await assert.rejects(bacaInspeksi('/x', 'cariKoreksi', {}, 'abc', {}, async () => res(403, { ok: false, kode: 'AKSES_DITOLAK' })), { kode: 'AKSES_DITOLAK' });
+});
+
+
+test('11 Des 2026: aksi tulis WO admin hanya lewat Hostinger (satu aturan dengan HP), aksi baca daftar WO hanya untuk ADMIN / SUPER', () => {
+  const tulis = ['teruskanWo', 'pindahWo', 'tarikWo', 'hapusWo', 'hapusPekerjaanWoAdmin', 'putuskanWoGanda'];
+  assert.deepEqual(tulis.map(bolehWoTulis), tulis.map(() => true));
+  // ubah temuan / pekerjaan WO belum punya padanan di Hostinger: tetap Apps Script
+  assert.equal(bolehWoTulis('ubahTemuanWoAdmin'), false);
+  assert.equal(bolehWoTulis('ubahPekerjaanWoAdmin'), false);
+  assert.equal(bolehWoTulis('getWoAdmin'), false);
+  const baca = ['getWoAdmin', 'getWoPindah', 'getWoGanda', 'getPetaTemuan'];
+  assert.deepEqual(baca.map((a) => bolehWoBaca(a, 'ADMIN')), [true, true, true, true]);
+  assert.deepEqual(baca.map((a) => bolehWoBaca(a, 'SUPER')), [true, true, true, true]);
+  assert.deepEqual(baca.map((a) => bolehWoBaca(a, 'ADMIN_ES')), [false, false, false, false], 'Hostinger menolak ADMIN_ES: tetap Apps Script');
+  assert.equal(bolehWoBaca('teruskanWo', 'ADMIN'), false);
+  assert.equal(bolehInspeksi('teruskanWo'), false, 'jalur WO terpisah dari Koreksi Data (tulis tanpa jalur mundur, baca dengan jalur mundur)');
 });

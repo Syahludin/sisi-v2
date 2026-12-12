@@ -11,12 +11,25 @@ void main() {
 
   test('v1.0.17 arsip tim: unduh ulang rentang mengganti laporan lama rentang itu, urut terbaru', () {
     final lama = [
-      {'tanggal': '2026-10-02', 'header': {'headerId': 'a'}},
-      {'tanggal': '2026-09-30', 'header': {'headerId': 'b'}},
+      {
+        'tanggal': '2026-10-02',
+        'header': {'headerId': 'a'}
+      },
+      {
+        'tanggal': '2026-09-30',
+        'header': {'headerId': 'b'}
+      },
     ];
-    final g = SimpananArsipTim.gabung(lama, [
-      {'tanggal': '2026-10-03', 'header': {'headerId': 'c'}},
-    ], '2026-10-01', '2026-10-31');
+    final g = SimpananArsipTim.gabung(
+        lama,
+        [
+          {
+            'tanggal': '2026-10-03',
+            'header': {'headerId': 'c'}
+          },
+        ],
+        '2026-10-01',
+        '2026-10-31');
     expect(g.map((x) => x['tanggal']), ['2026-10-03', '2026-09-30']);
   });
 
@@ -29,9 +42,14 @@ void main() {
           'jenisPekerjaan': 'Gardu',
           'noGardu': 'TB0001',
           'pekerjaan': [
-            {'pekerjaan': 'Ganti Arrester', 'jumlahPekerjaan': 3, 'satuanPekerjaan': 'buah', 'material': [
-              {'material': 'Arrester', 'jumlah': 3, 'satuan': 'bh', 'kepemilikan': 'PLN'},
-            ]},
+            {
+              'pekerjaan': 'Ganti Arrester',
+              'jumlahPekerjaan': 3,
+              'satuanPekerjaan': 'buah',
+              'material': [
+                {'material': 'Arrester', 'jumlah': 3, 'satuan': 'bh', 'kepemilikan': 'PLN'},
+              ]
+            },
           ],
         },
       ],
@@ -44,10 +62,31 @@ void main() {
       'tanggal': '2026-10-20',
       'header': {'headerId': 'h'},
       'realisasi': [
-        {'penyulang': 'TB-01', 'tier': 'Tier 1', 'section': 'A', 'totalTiang': 12, 'temuan': [{'jenisTemuan': 'Pohon', 'nomorTiang': 'T1'}]},
+        {
+          'penyulang': 'TB-01',
+          'tier': 'Tier 1',
+          'section': 'A',
+          'totalTiang': 12,
+          'temuan': [
+            {'jenisTemuan': 'Pohon', 'nomorTiang': 'T1'}
+          ]
+        },
       ],
     };
     expect(ModulArsipTim.insjar.ringkas(insjar), [('Penyulang', 1), ('Temuan', 1), ('Total Tiang', 12)]);
     expect(ModulArsipTim.dariKode('INSDU'), same(ModulArsipTim.insdu));
+  });
+
+  test('H9 arsip InsJar: dua Tier satu tanggal tampil terbedakan; header lama tanpa Tier tanpa tambahan', () {
+    final d = {
+      'tanggal': '2026-12-04',
+      'header': {'headerId': 'h1'},
+      'realisasi': [
+        {'penyulang': 'PNY-A', 'tier': 'Tier 1', 'section': '', 'totalTiang': 3, 'temuan': []},
+        {'penyulang': 'PNY-B', 'tier': 'Tier 2', 'section': '', 'totalTiang': 5, 'temuan': []},
+        {'penyulang': 'PNY-C', 'tier': '', 'section': '', 'totalTiang': 1, 'temuan': []},
+      ],
+    };
+    expect([for (final r in ModulArsipTim.insjar.rincian(d)) r.judul], ['PNY-A · Tier 1', 'PNY-B · Tier 2', 'PNY-C']);
   });
 }

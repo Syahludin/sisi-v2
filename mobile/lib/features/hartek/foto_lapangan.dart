@@ -24,14 +24,36 @@ class FotoLapangan {
 
   /// Ketuk kotak foto. Hasil = path JPEG ber-watermark di HP; null = batal / hanya melihat foto.
   /// Galat = [RowError] (pesan siap tampil).
-  /// v1.0.5: [bolehGaleri] (Inspeksi Jaringan) = pilih kamera atau galeri. Kamera = ber-watermark; galeri = tanpa watermark.
+  /// v1.0.5: [bolehGaleri] (Inspeksi Jaringan) = pilih kamera atau galeri. Kamera = ber-watermark; galeri = tanpa watermark,
+  /// kecuali [watermarkGaleri] (10 Des 2026).
+  /// 10 Des 2026 (Ketua): [watermarkGaleri] = foto galeri juga diberi watermark (foto temuan Inspeksi Jaringan). Watermark
+  /// galeri memakai jam berkas foto (bukan jam sekarang) dan koordinat input form bertanda "(input)" (bukan GPS), jadi
+  /// tampak berbeda dari foto kamera. Stempel galeri tetap tanpa baris "Sumber" (keputusan lama, ada tesnya).
   static Future<String?> ambil(BuildContext context,
-      {required String label, required DataWatermark pratinjau, required String folder, String? pathAda, bool bolehGaleri = false}) async {
+      {required String label, required DataWatermark pratinjau, required String folder, String? pathAda, bool bolehGaleri = false,
+      bool watermarkGaleri = false}) async {
     final ada = pathAda != null && pathAda.isNotEmpty && File(pathAda).existsSync() ? pathAda : null;
     final f = await ambilFotoRow(context, slot: label, pratinjau: pratinjau, pathAda: ada, bolehGaleri: bolehGaleri);
     if (f == null) return null;
-    if (f.sumber == 'GALERI') return simpanGaleri(f, folder);
+    if (f.sumber == 'GALERI') return watermarkGaleri ? simpanGaleriBerWatermark(f, pratinjau, folder) : simpanGaleri(f, folder);
     return simpan(f, pratinjau, folder);
+  }
+
+  /// 10 Des 2026: foto galeri + watermark. Beda dengan [simpan]: tanpa syarat landscape (foto galeri boleh potret), jam = jam
+  /// berkas (bukan sekarang), tanpa GPS foto (koordinat watermark = koordinat input form), dan sumber ditandai GALERI.
+  /// Berkas tetap berawalan `galeri_` ([dariGaleri]) dan tanpa .meta.json (tidak ada GPS / jam jepret kamera untuk dikirim).
+  static Future<String> simpanGaleriBerWatermark(FotoBaru f, DataWatermark pratinjau, String folder) async {
+    final bytes = await f.file.readAsBytes();
+    if (!jpeg(bytes)) throw RowError('Foto harus JPEG. Pilih foto lain.');
+    final d = pratinjau.copyWith(waktu: f.diambil ?? DateTime.now(), hapusAkurasi: true, sumber: 'GALERI');
+    final Uint8List akhir;
+    try {
+      akhir = await Watermark.pasang(await Watermark.perkecil(bytes), d);
+    } catch (_) {
+      throw RowError('Foto dari galeri gagal diproses. Pilih foto lain.');
+    }
+    if (akhir.length > FotoRepository.maksByte) throw RowError('Foto + watermark lebih dari 2 MB. Pilih foto lain.');
+    return _tulis(akhir, folder, awalan: _awalanGaleri);
   }
 
   /// v1.0.5: foto galeri disimpan apa adanya (tanpa watermark), hanya diperkecil dan dicek JPEG + ukuran.

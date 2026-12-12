@@ -15,7 +15,8 @@ import 'package:sisi_row/features/tiang/tiket_tiang.dart';
 class _Gudang implements GudangHartek {
   final Map<String, String> isi = {};
   @override
-  Future<({String json, DateTime diambil})?> bacaMaster(String kunci) async => isi[kunci] == null ? null : (json: isi[kunci]!, diambil: DateTime.now());
+  Future<({String json, DateTime diambil})?> bacaMaster(String kunci) async =>
+      isi[kunci] == null ? null : (json: isi[kunci]!, diambil: DateTime.now());
   @override
   Future<void> tulisMaster(String kunci, String json) async => isi[kunci] = json;
   @override
@@ -32,9 +33,11 @@ class _Lokal implements TiangLokal {
   }
 
   @override
-  Future<void> pulihkan(Sesi s, String ref, Map<String, dynamic>? asal, String kode) async => peristiwa.add('pulihkan $ref ${asal == null ? 'hapus' : 'asal'}');
+  Future<void> pulihkan(Sesi s, String ref, Map<String, dynamic>? asal, String kode) async =>
+      peristiwa.add('pulihkan $ref ${asal == null ? 'hapus' : 'asal'}');
   @override
-  Future<void> terimaSegmen(Sesi s, String refLama, Map<String, dynamic> segmen) async => peristiwa.add('terimaSegmen $refLama -> ${segmen['segmenId']}');
+  Future<void> terimaSegmen(Sesi s, String refLama, Map<String, dynamic> segmen) async =>
+      peristiwa.add('terimaSegmen $refLama -> ${segmen['segmenId']}');
   @override
   Future<void> pulihkanSegmen(Sesi s, String ref, Map<String, dynamic>? asal) async => peristiwa.add('pulihkanSegmen $ref');
 }
@@ -42,7 +45,9 @@ class _Lokal implements TiangLokal {
 Sesi _sesi() => Sesi(
       token: 'a' * 64,
       profil: {'userId': 'u-1', 'role': 'ADMIN', 'jenisTim': ''},
-      menu: const [{'kode': 'OPS_VERIFIKASI_TIANG', 'aksi': 'UBAH'}],
+      menu: const [
+        {'kode': 'OPS_VERIFIKASI_TIANG', 'aksi': 'UBAH'}
+      ],
       offlineSampai: DateTime.utc(2030),
     );
 
@@ -66,9 +71,12 @@ class _Dunia {
         return balas(b);
       }),
     );
-    draf = DrafTiang(gudang, api, lokal: lokal, bacaFoto: (path) async => berkas[path], hapusFoto: (path) async {
-      if (path != null) dihapus.add(path);
-    });
+    draf = DrafTiang(gudang, api,
+        lokal: lokal,
+        bacaFoto: (path) async => berkas[path],
+        hapusFoto: (path) async {
+          if (path != null) dihapus.add(path);
+        });
   }
 
   final gudang = _Gudang();
@@ -77,7 +85,10 @@ class _Dunia {
   late final DrafTiang draf;
   final kirim = <Map<String, dynamic>>[];
   final lama = <Map<String, dynamic>>[];
-  final berkas = <String, List<int>>{'/foto/a.jpg': [0xff, 0xd8, 1, 2, 3], '/foto/b.jpg': [0xff, 0xd8, 9, 9]};
+  final berkas = <String, List<int>>{
+    '/foto/a.jpg': [0xff, 0xd8, 1, 2, 3],
+    '/foto/b.jpg': [0xff, 0xd8, 9, 9]
+  };
   final dihapus = <String>[];
   bool putus = false;
 
@@ -88,7 +99,8 @@ class _Dunia {
   static http.Response ok(Map<String, dynamic> data) => http.Response(jsonEncode({'ok': true, 'data': data}), 200);
 }
 
-Map<String, dynamic> _tiang(String id, {String nama = 'PLS0001', String kode = 'PLS'}) => {'tiangId': id, 'nama': nama, 'kode': kode, 'statusVerifikasi': 'TERVERIFIKASI', 'revision': 2, 'kurang': <String>[]};
+Map<String, dynamic> _tiang(String id, {String nama = 'PLS0001', String kode = 'PLS'}) =>
+    {'tiangId': id, 'nama': nama, 'kode': kode, 'statusVerifikasi': 'TERVERIFIKASI', 'revision': 2, 'kurang': <String>[]};
 
 Map<String, dynamic> _data({String? induk, int revision = 3}) => {
       'tiangId': 'T1',
@@ -100,11 +112,13 @@ Map<String, dynamic> _data({String? induk, int revision = 3}) => {
       ],
     };
 
-Future<void> _simpan(_Dunia d, {String ref = 'T1', Map<String, dynamic>? data, Map<String, String> foto = const {}, Map<String, dynamic>? asal, String kode = 'PLS'}) =>
+Future<void> _simpan(_Dunia d,
+        {String ref = 'T1', Map<String, dynamic>? data, Map<String, String> foto = const {}, Map<String, dynamic>? asal, String kode = 'PLS'}) =>
     d.draf.simpan(_sesi(), jenis: 'TIANG', ref: ref, kode: kode, data: data ?? _data(), tampil: _tiang(ref, kode: kode), asal: asal, foto: foto);
 
 void main() {
-  test('simpan: draf lengkap tertulis dan tampil di daftar bertanda draf; opId sama bila identik, baru bila isi berubah; foto yang diganti dihapus', () async {
+  test('simpan: draf lengkap tertulis dan tampil di daftar bertanda draf; opId sama bila identik, baru bila isi berubah; foto yang diganti dihapus',
+      () async {
     final d = _Dunia();
     await _simpan(d, foto: {'TIANG': '/foto/a.jpg'});
     expect(d.lokal.peristiwa, ['terima T1 -> T1 (draf belumTerkirim)']);
@@ -164,15 +178,24 @@ void main() {
     await _simpan(d, foto: {'TIANG': '/foto/a.jpg', 'KEPALA': '/foto/b.jpg'});
     d.balas = (b) => _Dunia.ok({
           'tiang': _tiang('T1'),
-          'foto': {'TIANG': {'sha256': b['data']['foto']['TIANG']['sha256'], 'bytes': 5}, 'KEPALA': {'sha256': 'beda', 'bytes': 4}},
+          'foto': {
+            'TIANG': {'sha256': b['data']['foto']['TIANG']['sha256'], 'bytes': 5},
+            'KEPALA': {'sha256': 'beda', 'bytes': 4}
+          },
         });
     expect(await d.draf.kirim(_sesi(), 'T1'), isA<Terkirim>());
     expect(d.dihapus, ['/foto/a.jpg'], reason: 'hanya yang sidiknya cocok');
     final sisa = (await d.draf.daftar('u-1')).single;
-    expect([sisa['status'], sisa['foto']], ['perluDiperbaiki', {'KEPALA': '/foto/b.jpg'}]);
+    expect([
+      sisa['status'],
+      sisa['foto']
+    ], [
+      'perluDiperbaiki',
+      {'KEPALA': '/foto/b.jpg'}
+    ]);
   });
 
-  test('422: Ditolak membawa SEMUA masalah isian; draf tetap, bertanda perlu diperbaiki, alasan tersimpan; tidak ikut kirim otomatis', () async {
+  test('422: Ditolak membawa SEMUA masalah isian; draf tetap, bertanda perlu diperbaiki, alasan tersimpan; dicoba ulang SEKALI otomatis', () async {
     final d = _Dunia();
     await _simpan(d);
     d.balas = (b) => http.Response(
@@ -195,7 +218,10 @@ void main() {
     expect(await d.draf.jumlahTertunda('u-1'), 0, reason: 'menunggu petugas, tidak menahan logout');
     d.kirim.clear();
     expect(await d.draf.kirimSemua(_sesi()), 0);
-    expect(d.kirim, isEmpty, reason: 'draf perlu diperbaiki tidak dikirim otomatis');
+    expect(d.kirim.length, 1, reason: '9 Des 2026: draf perlu diperbaiki dicoba ulang SEKALI otomatis');
+    d.kirim.clear();
+    expect(await d.draf.kirimSemua(_sesi()), 0);
+    expect(d.kirim, isEmpty, reason: 'sesudah sekali dicoba (coba=1) tidak diulang lagi');
   });
 
   test('tanpa sinyal / waktu habis / 5xx: BelumTerkirim, draf lengkap tetap (belum terkirim), foto utuh di HP', () async {
@@ -231,7 +257,14 @@ void main() {
     // anak disimpan LEBIH DULU daripada induknya
     await _simpan(d, ref: 'T2', data: {..._data(induk: induk), 'tiangId': 'T2'});
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    await _simpan(d, ref: induk, data: {'nama': 'Tiang Baru', 'statusVerifikasi': 'PERLU_PERBAIKAN', 'koordinat': '-3, 106.5', 'sirkuit': [{'penyulang': 'TOBOALI 1'}]});
+    await _simpan(d, ref: induk, data: {
+      'nama': 'Tiang Baru',
+      'statusVerifikasi': 'PERLU_PERBAIKAN',
+      'koordinat': '-3, 106.5',
+      'sirkuit': [
+        {'penyulang': 'TOBOALI 1'}
+      ]
+    });
     d.balas = (b) {
       final data = b['data'] as Map<String, dynamic>;
       return _Dunia.ok({'tiang': _tiang(data.containsKey('nama') ? 'ID-SERVER-1' : 'T2', nama: data.containsKey('nama') ? 'Tiang Baru' : 'PLS0002')});
@@ -275,8 +308,16 @@ void main() {
 
   test('segmen: dikirim sebagai satu paket tanpa revision; jawaban server menggantikan draf', () async {
     final d = _Dunia();
-    await d.draf.simpan(_sesi(), jenis: 'SEGMEN', ref: 'LOKAL-sgm', kode: '', data: {'nama': 'Segmen A', 'revision': 2, 'penyulang': 'TOBOALI 1'}, tampil: {'segmenId': 'LOKAL-sgm', 'nama': 'Segmen A'}, asal: null);
-    d.balas = (b) => _Dunia.ok({'segmen': {'segmenId': 'SGM-0007', 'nama': 'Segmen A', 'revision': 1}});
+    await d.draf.simpan(_sesi(),
+        jenis: 'SEGMEN',
+        ref: 'LOKAL-sgm',
+        kode: '',
+        data: {'nama': 'Segmen A', 'revision': 2, 'penyulang': 'TOBOALI 1'},
+        tampil: {'segmenId': 'LOKAL-sgm', 'nama': 'Segmen A'},
+        asal: null);
+    d.balas = (b) => _Dunia.ok({
+          'segmen': {'segmenId': 'SGM-0007', 'nama': 'Segmen A', 'revision': 1}
+        });
     final h = await d.draf.kirim(_sesi(), 'LOKAL-sgm');
     expect(h, isA<Terkirim>());
     expect(d.kirim.single['action'], 'simpanSegmen');
@@ -285,7 +326,8 @@ void main() {
     expect(await d.draf.daftar('u-1'), isEmpty);
   });
 
-  test('galat domain dari server (bukan sinyal) = perlu diperbaiki dengan pesan; PINDAH_HOSTINGER / tiket dicabut = tetap draf (data aman)', () async {
+  test('galat domain dari server (bukan sinyal) = perlu diperbaiki dengan pesan; PINDAH_HOSTINGER / tiket dicabut = tetap draf (data aman)',
+      () async {
     final d = _Dunia();
     await _simpan(d);
     d.balas = (b) => http.Response(jsonEncode({'ok': false, 'kode': 'KONFLIK_REVISION'}), 409);
@@ -314,7 +356,13 @@ void main() {
     expect((d.lama.first['data'] as Map).containsKey('opId'), isFalse);
     expect(d.lama.first['data']['revision'], 3, reason: 'jalur lama memeriksa revision');
     final sisa = (await d.draf.daftar('u-1')).single;
-    expect([sisa['dataTerkirim'], sisa['foto']], [true, {'KEPALA': '/foto/b.jpg'}], reason: 'foto TIANG sudah naik dan dibuang; KEPALA tertinggal');
+    expect([
+      sisa['dataTerkirim'],
+      sisa['foto']
+    ], [
+      true,
+      {'KEPALA': '/foto/b.jpg'}
+    ], reason: 'foto TIANG sudah naik dan dibuang; KEPALA tertinggal');
     d.lama.clear();
     uploadGagal = false;
     final h2 = await d.draf.kirim(_sesi(), 'T1');
@@ -324,12 +372,43 @@ void main() {
     expect(d.dihapus.toSet(), {'/foto/a.jpg', '/foto/b.jpg'});
   });
 
-  test('migrasi antrean lama (v1.0.71–75): entri bermuatan jadi draf; entri "hanya foto tersisa" jadi perlu diperbaiki (data tidak hilang)', () async {
+  test('migrasi antrean lama (v1.0.71–75): entri bermuatan jadi draf; entri "hanya foto tersisa" jadi perlu diperbaiki (data tidak hilang)',
+      () async {
     final g = _Gudang();
     g.isi['antre_tiang_u-1'] = jsonEncode([
-      {'opId': 'x', 'jenis': 'TIANG', 'ref': 'T1', 'kode': 'PLS', 'data': _data(), 'asal': null, 'tampil': _tiang('T1'), 'foto': {'TIANG': '/foto/a.jpg'}, 'galat': ''},
-      {'opId': 'y', 'jenis': 'TIANG', 'ref': 'T2', 'kode': 'PLS', 'data': null, 'asal': null, 'tampil': null, 'foto': {'KEPALA': '/foto/b.jpg'}, 'galat': ''},
-      {'opId': 'z', 'jenis': 'SEGMEN', 'ref': 'SGM-0001', 'kode': '', 'data': {'nama': 'S'}, 'asal': null, 'tampil': {'segmenId': 'SGM-0001'}, 'foto': {}, 'galat': 'Ditolak'},
+      {
+        'opId': 'x',
+        'jenis': 'TIANG',
+        'ref': 'T1',
+        'kode': 'PLS',
+        'data': _data(),
+        'asal': null,
+        'tampil': _tiang('T1'),
+        'foto': {'TIANG': '/foto/a.jpg'},
+        'galat': ''
+      },
+      {
+        'opId': 'y',
+        'jenis': 'TIANG',
+        'ref': 'T2',
+        'kode': 'PLS',
+        'data': null,
+        'asal': null,
+        'tampil': null,
+        'foto': {'KEPALA': '/foto/b.jpg'},
+        'galat': ''
+      },
+      {
+        'opId': 'z',
+        'jenis': 'SEGMEN',
+        'ref': 'SGM-0001',
+        'kode': '',
+        'data': {'nama': 'S'},
+        'asal': null,
+        'tampil': {'segmenId': 'SGM-0001'},
+        'foto': {},
+        'galat': 'Ditolak'
+      },
     ]);
     final d = _Dunia();
     final baru = DrafTiang(g, d.api, lokal: d.lokal);

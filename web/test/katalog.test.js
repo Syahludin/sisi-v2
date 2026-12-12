@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bukaRel, feederMenu, GRUP_MENU, KATALOG_MENU, MAKS_REL, menuBelumSiap, relEfektif, saringMenu, sembunyiRel, tutupRel } from '../src/katalog.js';
+import { bukaRel, feederMenu, GRUP_MENU, KATALOG_MENU, MAKS_REL, menuBelumSiap, relEfektif, motifBilahMuat, saringMenu, sembunyiRel, tutupRel } from '../src/katalog.js';
 
 const sesiSemua = { menu: KATALOG_MENU.map((m) => ({ kode: m.kode, aksi: 'UBAH' })) };
 
@@ -69,4 +69,15 @@ test('sembunyiRel: yang terlama dilepas dulu, menu aktif dan minimal satu menu t
   assert.deepEqual(sembunyiRel(['a', 'b'], 'a', lebar, 0), ['b']);
   assert.deepEqual(sembunyiRel(['a'], 'a', lebar, 0), []);
   assert.deepEqual(sembunyiRel(['a', 'b'], '', {}, 500), []);   // belum diukur = tampil dulu
+});
+
+test('motifBilahMuat: motif SUTM di ujung bus hanya bila bilah >= 1280 px, rel <= 4 menu, tanpa "N lagi", dan sisa rel cukup', () => {
+  const l3 = { A: 150, B: 150, C: 150 };
+  assert.equal(motifBilahMuat(['A', 'B', 'C'], l3, 900, 1440), true);    // sisa 900 - (450 + 76) = 374 >= 180
+  assert.equal(motifBilahMuat(['A', 'B'], { A: 126, B: 264 }, 673, 1440), true);   // 2 menu nyata di 1440 px: sisa 207 >= 180
+  assert.equal(motifBilahMuat(['A', 'B', 'C'], l3, 900, 1279), false);
+  assert.equal(motifBilahMuat(['A', 'B', 'C', 'D', 'E'], { A: 60, B: 60, C: 60, D: 60, E: 60 }, 900, 1440), false);
+  assert.equal(motifBilahMuat(['A', 'B', 'C'], l3, 700, 1440), false);   // sisa 174 < 180
+  assert.equal(motifBilahMuat(['A'], { A: 150 }, 900, 1440, { adaLagi: true }), false);
+  assert.equal(motifBilahMuat([], {}, 400, 1440), true);
 });

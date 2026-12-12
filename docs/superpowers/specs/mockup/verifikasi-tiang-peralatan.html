@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Peralatan di Tiang (Verifikasi Tiang)</title>
+<style>
+  :root {
+    --brand-950:#0d2a1d; --brand-900:#153f2c; --brand-800:#1a5238; --brand-700:#1f6b45; --brand-600:#28804f;
+    --brand-100:#d6e9da; --brand-50:#eef5ef;
+    --neutral-950:#121c17; --neutral-700:#3d4f46; --neutral-500:#5c6f65; --neutral-400:#8a9a91;
+    --neutral-300:#b3c1b9; --neutral-200:#d8cdb0; --neutral-150:#e6dcc2; --neutral-100:#efe7d2; --neutral-50:#f6f1e4;
+    --putih:#fffdf7; --gading:#f6f1e4; --accent-600:#ffd21e; --accent-100:#f3e8c6;
+    --red-700:#a63a3a; --success-100:#e3efe5; --success-700:#1f6b45;
+    --font-teks: "Segoe UI", system-ui, sans-serif;
+    --font-judul: "Fraunces", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--gading); color:var(--neutral-900, #1b2822); font:14px/1.5 var(--font-teks); }
+  .bar { background:var(--brand-900); color:#fff; padding:10px 18px; display:flex; align-items:center; gap:14px; }
+  .bar b { font:900 17px var(--font-judul); letter-spacing:.02em; }
+  .bar small { color:#b8d9c4; font-size:12px; }
+  .wrap { max-width:1180px; margin:0 auto; padding:18px; }
+  h1 { font:900 22px var(--font-judul); color:var(--brand-950); margin:6px 0 4px; }
+  .intro { color:var(--neutral-500); margin:0 0 18px; font-size:13px; }
+  .panel { background:var(--putih); border:1px solid var(--neutral-150); border-radius:16px; padding:16px 18px; margin-bottom:18px; }
+  .panel h2 { font:900 14px var(--font-teks); color:var(--brand-950); margin:0 0 4px; }
+  .panel .ket { margin:0 0 14px; color:var(--neutral-500); font-size:12.5px; }
+  .dialog { border:1px solid var(--neutral-200); border-radius:14px; overflow:hidden; background:var(--putih); }
+  .dialog-kepala { background:var(--brand-900); color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; }
+  .dialog-kepala b { font:800 15px var(--font-teks); }
+  .dialog-kepala small { color:#b8d9c4; font-size:11.5px; display:block; font-weight:400; }
+  .tutup { border:0; background:rgba(255,255,255,.12); color:#fff; width:26px; height:26px; border-radius:6px; cursor:pointer; font-size:15px; }
+  .langkah { display:flex; gap:8px; padding:12px 14px 0; flex-wrap:wrap; }
+  .langkah span { font-size:12px; font-weight:800; padding:5px 10px; border-radius:999px; background:var(--neutral-100); color:var(--neutral-500); }
+  .langkah span.aktif { background:var(--brand-700); color:#fff; }
+  .dialog-isi { padding:14px; }
+  .grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
+  .medan label { display:block; font-size:12px; font-weight:800; color:var(--neutral-700); margin-bottom:4px; }
+  .medan .bantu { display:block; font-size:11px; color:var(--neutral-500); margin-top:4px; }
+  .inp { width:100%; height:34px; border:1px solid var(--neutral-200); border-radius:8px; padding:0 10px; font:13.5px var(--font-teks); background:#fff; color:var(--neutral-900,#1b2822); }
+  .inp[disabled] { background:var(--neutral-100); color:var(--neutral-500); }
+  .blok-baru { margin-top:16px; padding:14px; border:2px dashed var(--brand-600); border-radius:12px; background:var(--brand-50); }
+  .blok-baru > h3 { margin:0 0 2px; font:900 13.5px var(--font-teks); color:var(--brand-900); }
+  .blok-baru > p.sub { margin:0 0 12px; font-size:12px; color:var(--neutral-500); }
+  .chipbar { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--neutral-300); background:#fff; color:var(--neutral-700); border-radius:999px;
+          padding:7px 14px; font:800 12.5px var(--font-teks); cursor:pointer; display:flex; align-items:center; gap:7px; }
+  .chip .kotak { width:14px; height:14px; border:2px solid var(--neutral-400); border-radius:4px; display:inline-block; }
+  .chip[aria-pressed="true"] { background:var(--brand-700); border-color:var(--brand-700); color:#fff; }
+  .chip[aria-pressed="true"] .kotak { background:#fff; border-color:#fff; box-shadow:inset 0 0 0 3px var(--brand-700); }
+  .chip.otomatis::after { content:"otomatis"; font-size:10px; font-weight:700; background:var(--accent-100); color:#6b520a;
+          border-radius:999px; padding:1px 7px; }
+  .catatan-kuning { margin:14px 0 0; padding:10px 12px; border-left:4px solid var(--accent-600); background:#fffbe8;
+          border-radius:8px; font-size:12.5px; color:#5c4a08; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th { text-align:left; font:800 11px var(--font-teks); letter-spacing:.04em; text-transform:uppercase; color:var(--neutral-500);
+       border-bottom:1px solid var(--neutral-200); padding:8px 8px; white-space:nowrap; }
+  td { border-bottom:1px solid var(--neutral-100); padding:9px 8px; vertical-align:top; }
+  .status { display:inline-block; font:800 11px var(--font-teks); padding:2px 8px; border-radius:999px; }
+  .ok { background:var(--success-100); color:var(--success-700); }
+  .draf { background:var(--neutral-100); color:var(--neutral-500); }
+  .kurang { background:#fae4e4; color:var(--red-700); }
+  .tag { display:inline-block; font:700 11px var(--font-teks); padding:2px 7px; margin:0 4px 4px 0;
+         border-radius:6px; background:var(--brand-50); color:var(--brand-800); border:1px solid var(--brand-100); }
+  .tag--lain { background:var(--neutral-100); color:var(--neutral-700); border-color:var(--neutral-200); }
+  .dua { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .pilihganda { border:1px solid var(--neutral-200); border-radius:10px; background:#fff; max-width:340px; }
+  .pilihganda-kepala { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-bottom:1px solid var(--neutral-150); font:700 12.5px var(--font-teks); }
+  .pilihganda-isi { padding:6px; }
+  .pilihganda-isi label { display:flex; gap:8px; align-items:center; padding:6px 8px; border-radius:6px; font-size:13px; cursor:pointer; }
+  .pilihganda-isi label:hover { background:var(--neutral-50); }
+  .verdict { font-size:12.5px; color:var(--neutral-700); }
+  .verdict b { color:var(--brand-800); }
+  @media (max-width: 820px) { .grid { grid-template-columns:1fr; } .dua { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="bar"><b>SiSi</b><small>Mockup · Verifikasi Tiang — penanda peralatan di tiang (belum diimplementasikan)</small></div>
+
+<div class="wrap">
+  <h1>Peralatan di tiang ini</h1>
+  <p class="intro">Tiga tampilan untuk diperiksa: form detail tiang (varian A: chip), alternatif input (varian B: daftar centang), dan kolom baru di daftar tiang. Chip bisa diklik.</p>
+
+  <!-- ============ VARIAN A ============ -->
+  <section class="panel">
+    <h2>Varian A — chip centang di langkah 1 (rekomendasi saya)</h2>
+    <p class="ket">Satu baris chip di bagian Data Tiang, di bawah Sisi jalan. Switching dan Gardu otomatis tercentang dari data sirkuit, tapi tetap bisa diubah.</p>
+
+    <div class="dialog">
+      <div class="dialog-kepala">
+        <div><b>PLS0001.C0215.B0071</b><small>Detail tiang · Jalur PLS</small></div>
+        <button class="tutup" title="Tutup">×</button>
+      </div>
+      <div class="langkah">
+        <span class="aktif">1 Data Tiang</span><span>2 Penyulang</span><span>3 Hasil Verifikasi</span>
+      </div>
+      <div class="dialog-isi">
+        <div class="grid">
+          <div class="medan"><label>Nomor tiang *</label><input class="inp" value="PLS0001.C0215.B0071" /></div>
+          <div class="medan"><label>Jenis tiang</label><input class="inp" value="BETON" /></div>
+          <div class="medan"><label>Ukuran tiang</label><input class="inp" value="11 m" /></div>
+          <div class="medan"><label>Sisi jalan</label><input class="inp" value="KIRI" /></div>
+          <div class="medan"><label>Koordinat</label><input class="inp" value="-3.01123, 106.51234" /></div>
+          <div class="medan"><label>Status verifikasi</label><input class="inp" value="TERVERIFIKASI" /></div>
+        </div>
+
+        <div class="blok-baru">
+          <h3>Peralatan di tiang ini</h3>
+          <p class="sub">Centang semua yang ada di tiang ini (boleh lebih dari satu). Tidak wajib untuk status Terverifikasi.</p>
+          <div class="chipbar" role="group" aria-label="Peralatan di tiang ini">
+            <button class="chip otomatis" aria-pressed="true"><i class="kotak"></i>Switching</button>
+            <button class="chip" aria-pressed="true"><i class="kotak"></i>Arrester</button>
+            <button class="chip" aria-pressed="true"><i class="kotak"></i>GSW</button>
+            <button class="chip" aria-pressed="false"><i class="kotak"></i>IGSW</button>
+            <button class="chip otomatis" aria-pressed="true"><i class="kotak"></i>Gardu</button>
+            <button class="chip" aria-pressed="false"><i class="kotak"></i>Lainnya</button>
+          </div>
+          <div class="medan" style="margin-top:12px">
+            <label>Keterangan peralatan <span style="font-weight:600;color:var(--neutral-500)">(opsional)</span></label>
+            <input class="inp" placeholder="mis. arrester 2 unit sisi kanan, GSW 1 unit" />
+            <span class="bantu">Diisi bila ada yang perlu dijelaskan: jumlah, posisi, atau peralatan lain.</span>
+          </div>
+          <p class="catatan-kuning">
+            Switching tercentang otomatis karena kolom <i>Switching di tiang ini</i> pada kartu penyulang sudah terisi;
+            Gardu otomatis karena tiang ini punya <i>gardu_id</i>. Kalau ternyata bukan, admin cukup melepas centangnya —
+            nilai sirkuit tidak ikut diubah, hanya penandanya.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VARIAN B ============ -->
+  <section class="panel">
+    <h2>Varian B — daftar centang dalam dropdown (pilihan kalau ruang form harus hemat)</h2>
+    <p class="ket">Sama isinya, tetapi daftar dibuka seperti filter pilihan ganda yang sudah dipakai di Rekap Temuan.</p>
+    <div class="dua">
+      <div>
+        <div class="medan" style="max-width:340px">
+          <label>Peralatan di tiang ini</label>
+          <div class="pilihganda">
+            <div class="pilihganda-kepala"><span>Peralatan</span><span style="color:var(--brand-700)">3 dipilih ▾</span></div>
+            <div class="pilihganda-isi">
+              <label><input type="checkbox" checked /> Switching</label>
+              <label><input type="checkbox" checked /> Arrester</label>
+              <label><input type="checkbox" checked /> GSW</label>
+              <label><input type="checkbox" /> IGSW</label>
+              <label><input type="checkbox" checked /> Gardu</label>
+              <label><input type="checkbox" /> Lainnya</label>
+            </div>
+          </div>
+        </div>
+        <div class="medan" style="margin-top:10px"><label>Keterangan peralatan</label><input class="inp" placeholder="opsional" /></div>
+      </div>
+      <div class="verdict">
+        <p><b>Beda yang perlu Ketua timbang:</b></p>
+        <p>Varian A: semua pilihan terlihat sekaligus — cepat dipakai di lapangan, tetapi memakan satu baris penuh form.</p>
+        <p>Varian B: form tetap ringkas, tetapi pilihan tersembunyi di balik klik; lebih lambat kalau admin memverifikasi banyak tiang.</p>
+        <p>Isi data dan aturannya sama pada keduanya; hanya bentuk input yang berbeda.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ KOLOM DI DAFTAR ============ -->
+  <section class="panel">
+    <h2>Kolom baru di daftar tiang (jalur PLS)</h2>
+    <p class="ket">Kolom “Peralatan” ditaruh setelah kolom Tiang. Bisa disaring (chip filter) bila Ketua mau; sekarang belum ada filternya.</p>
+    <table>
+      <thead>
+        <tr><th>Status</th><th>Tiang</th><th>Peralatan</th><th>Foto</th><th>Koordinat</th><th>Diverifikasi</th><th>Catatan</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="status ok">Terverifikasi</span></td>
+          <td><b>PLS0001.C0215.B0071</b><span style="display:block;color:var(--neutral-500);font-size:11.5px">ITB: PLS.215.71 · BETON · 11 m</span></td>
+          <td><span class="tag">Switching</span><span class="tag">Arrester</span><span class="tag">GSW</span><span class="tag">Gardu</span></td>
+          <td>2/2</td><td>GPS lapangan</td><td>1 Des 2026 06.12</td><td>—</td>
+          <td><button class="chip" style="padding:4px 10px">Detail</button></td>
+        </tr>
+        <tr>
+          <td><span class="status ok">Terverifikasi</span></td>
+          <td><b>PLS0001.C0215.B0072</b><span style="display:block;color:var(--neutral-500);font-size:11.5px">ITB: PLS.215.72 · BETON · 11 m</span></td>
+          <td><span class="tag">Arrester</span><span class="tag">IGSW</span></td>
+          <td>2/2</td><td>GPS lapangan</td><td>1 Des 2026 06.20</td><td>—</td>
+          <td><button class="chip" style="padding:4px 10px">Detail</button></td>
+        </tr>
+        <tr>
+          <td><span class="status ok">Terverifikasi</span></td>
+          <td><b>PLS0001.C0215.B0073</b><span style="display:block;color:var(--neutral-500);font-size:11.5px">ITB: PLS.215.73 · BETON · 11 m</span></td>
+          <td><span class="tag--lain tag">Tidak ada</span></td>
+          <td>2/2</td><td>Terdaftar (aset)</td><td>1 Des 2026 06.31</td><td>—</td>
+          <td><button class="chip" style="padding:4px 10px">Detail</button></td>
+        </tr>
+        <tr>
+          <td><span class="status kurang">Perlu Dilengkapi</span></td>
+          <td><b>PLS0001.C0215.B0074</b><span style="display:block;color:var(--neutral-500);font-size:11.5px">ITB: PLS.215.74 · BESI · 9 m</span></td>
+          <td><span class="tag">GSW</span><span class="tag--lain tag">Lainnya: penangkal petir</span></td>
+          <td>1/2</td><td>GPS lapangan</td><td>1 Des 2026 06.40</td>
+          <td>Kurang: Foto Konstruksi SUTM</td>
+          <td><button class="chip" style="padding:4px 10px">Detail</button></td>
+        </tr>
+        <tr>
+          <td><span class="status draf">Belum</span></td>
+          <td><b>PLS0001.C0215.B0075</b><span style="display:block;color:var(--neutral-500);font-size:11.5px">ITB: PLS.215.75 · BETON · 11 m</span></td>
+          <td><span style="color:var(--neutral-400)">—</span></td>
+          <td>0/2</td><td>Terdaftar (aset)</td><td>—</td><td>—</td>
+          <td><button class="chip" style="padding:4px 10px">Detail</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="catatan-kuning" style="margin-top:14px">
+      Kalau ada yang dicentang “Lainnya”, isi keterangannya ditampilkan sebagai tag abu-abu (contoh baris ke-4).
+      Tiang yang belum diverifikasi tetap kosong (—), jadi kolom ini tidak membuat data lama tampak “kurang”.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Yang belum ada di mockup ini (perlu keputusan Ketua)</h2>
+    <p class="ket" style="margin:0">
+      1) Daftar resmi peralatan — sekarang 5 + Lainnya; perlu tambahan FCO, LA, PT/kubikel, rekoset, lampu?
+      2) Perlu rincian tiap peralatan (jumlah, nomor aset) atau cukup centang + satu keterangan?
+      3) Peralatan wajib diisi sebelum status Terverifikasi, atau opsional seperti mockup ini?
+    </p>
+  </section>
+</div>
+
+<script>
+  document.querySelectorAll('.chip[role], .blok-baru .chip').forEach(function (b) {
+    b.addEventListener('click', function () {
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+  });
+</script>
+</body>
+</html>

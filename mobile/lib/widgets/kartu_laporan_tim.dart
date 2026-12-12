@@ -85,9 +85,17 @@ class KartuLaporanTim extends StatelessWidget {
     this.onKirimWa,
     this.tampilWa = false,
     this.waSiap = true,
+    this.sembunyikanKoordinatKosong = false,
+    this.aksiBawah,
   });
 
   final String judul;
+
+  /// Inspeksi Jaringan: baris koordinat tidak tampil selama kosong.
+  final bool sembunyikanKoordinatKosong;
+
+  /// Baris tombol di bawah kartu (mis. Isi KM akhir / Daftar Tiang), di dalam kartu. null = tidak ada.
+  final Widget? aksiBawah;
   final String sub;
   final IconData ikon;
   final num? kmAwal, kmAkhir;
@@ -233,15 +241,19 @@ class KartuLaporanTim extends StatelessWidget {
                     _mini('Jarak', jarak == null ? '–' : '${_angka(jarak)} km', warna: AppColors.accent400, kanan: true),
                   ]),
                 ),
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Row(children: [
-                    Expanded(child: _mini('Berangkat', koordinatSingkat(koordinatAwal), kunci: 'koordinatAwal', akurasi: akurasiAwal)),
-                    const SizedBox(width: 6),
-                    Expanded(child: _mini('Kembali', koordinatSingkat(koordinatAkhir), kunci: 'koordinatAkhir', akurasi: akurasiAkhir)),
-                  ]),
-                ),
+                // 4 Des 2026: Inspeksi Jaringan menyembunyikan baris koordinat yang kosong (diisi server dari tiang, bukan isian petugas);
+                // Hartek / Inspeksi Gardu tetap menampilkannya (petugas mengisinya dengan mengetuk nilai)
+                if (!sembunyikanKoordinatKosong || (koordinatAwal ?? '').trim().isNotEmpty || (koordinatAkhir ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Row(children: [
+                      Expanded(child: _mini('Berangkat', koordinatSingkat(koordinatAwal), kunci: 'koordinatAwal', akurasi: akurasiAwal)),
+                      const SizedBox(width: 6),
+                      Expanded(child: _mini('Kembali', koordinatSingkat(koordinatAkhir), kunci: 'koordinatAkhir', akurasi: akurasiAkhir)),
+                    ]),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Container(
                   margin: const EdgeInsets.only(right: 4),
@@ -301,6 +313,7 @@ class KartuLaporanTim extends StatelessWidget {
                     ]),
                   ),
                 ],
+                if (aksiBawah != null) ...[const SizedBox(height: 10), Padding(padding: const EdgeInsets.only(right: 4), child: aksiBawah!)],
                 const SizedBox(height: 10),
                 Row(children: [
                   Expanded(child: bawahKiri ?? const SizedBox.shrink()),

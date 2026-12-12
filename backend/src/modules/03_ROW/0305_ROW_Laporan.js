@@ -187,16 +187,16 @@ function laporanHartekRingkasAdmin_(tanggal, timFilter) {
   var c = cfg_();
   if (!c.HARTEK_SHEET_ID || typeof tabelHartek_ !== 'function') return [];
   try {
-    var hdr = tabelHartek_(HARTEK_SHEET_.HEADER).rows.filter(function (h) {
+    var hdr = barisInspeksi_(HARTEK_SHEET_.HEADER).filter(function (h) {
       return h.header_id && h.status === 'AKTIF' && tglHartek_(h) === tanggal &&
         (!timFilter || String(h.tim_id) === String(timFilter));
     });
     if (!hdr.length) return [];
-    var pg = tabelHartek_(HARTEK_SHEET_.PG).rows;
-    var pk = tabelHartek_(HARTEK_SHEET_.PEKERJAAN).rows;
-    var mt = tabelHartek_(HARTEK_SHEET_.MATERIAL).rows;
-    var gr = tabelHartek_(HARTEK_SHEET_.GROUNDING).rows;
-    var pm = tabelHartek_(HARTEK_SHEET_.PEMERATAAN).rows;
+    var pg = barisInspeksi_(HARTEK_SHEET_.PG);
+    var pk = barisInspeksi_(HARTEK_SHEET_.PEKERJAAN);
+    var mt = barisInspeksi_(HARTEK_SHEET_.MATERIAL);
+    var gr = barisInspeksi_(HARTEK_SHEET_.GROUNDING);
+    var pm = barisInspeksi_(HARTEK_SHEET_.PEMERATAAN);
     var tSegel = typeof tabelSegel_ === 'function' ? tabelSegel_() : null;   // v1.0.17
     var rowsSegel = tSegel ? tSegel.rows : null;
     return hdr.map(function (h) {

@@ -9,7 +9,10 @@ import '../../core/sesi.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/sisi_loader.dart';
 import '../../widgets/sisi_widgets.dart';
+import 'draf_tiang.dart' show HasilKirim;
 import 'jalur_tiang_screen.dart';
+import 'tiang_api.dart' show GalatValidasi;
+import 'tiang_form_screen.dart';
 import 'tiang_model.dart';
 import 'tiang_repository.dart';
 
@@ -28,6 +31,7 @@ class VerifikasiTiangScreen extends StatefulWidget {
 class _VerifikasiTiangScreenState extends State<VerifikasiTiangScreen> {
   late final TiangRepository _repo = widget.repo ?? TiangRepository(widget.deps!.tiangApi, draf: widget.deps!.drafTiang);
   PilihanTiang? _data;
+  List<ItemAntrean> _antre = const [];
   bool _muat = true;
   String? _galat;
   String _cari = '';
@@ -52,6 +56,12 @@ class _VerifikasiTiangScreenState extends State<VerifikasiTiangScreen> {
     try {
       final d = await _repo.pilihan(widget.sesi);
       if (mounted) setState(() => _data = d);
+      try {
+        final a = await _repo.antrean(widget.sesi);
+        if (mounted) setState(() => _antre = a);
+      } catch (_) {
+        // antrean hanya tambahan: daftar jalur tetap tampil
+      }
     } catch (e) {
       if (mounted) {
         final pesan = e is ApiException ? KodeError.pesan(e.kode) : 'Tidak bisa terhubung ke server.';
@@ -60,6 +70,37 @@ class _VerifikasiTiangScreenState extends State<VerifikasiTiangScreen> {
       }
     }
     if (mounted) setState(() => _muat = false);
+  }
+
+  /// Buka tiang dari antrean: data jalurnya diunduh (form butuh sirkuit + tiang pilihan induk), lalu form verifikasi biasa dengan usulan nomor.
+  Future<void> _bukaAntrean(ItemAntrean a) async {
+    final u = a.usulan;
+    if (u != null) {
+      // 3 Des 2026: usulan perubahan petugas: tampilkan beda + alasan, admin memutuskan (data lama berlaku sampai disetujui)
+      final keputusan = await showModalBottomSheet<(bool, String)>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => _LembarUsulan(a: a, u: u));
+      if (keputusan == null || !mounted) return;
+      try {
+        await _repo.putuskanUsulan(widget.sesi, a.id, setuju: keputusan.$1, catatan: keputusan.$2);
+        if (mounted) tampilPesan(context, keputusan.$1 ? 'Usulan disetujui dan diterapkan.' : 'Usulan ditolak. Data tiang tetap.');
+      } catch (e) {
+        if (mounted) tampilPesan(context, e is GalatValidasi && e.galat.isNotEmpty ? e.galat.first.pesan : e is ApiException ? KodeError.pesan(e.kode) : 'Gagal menyimpan keputusan.');
+      }
+      if (mounted) unawaited(_segarkan());
+      return;
+    }
+    try {
+      final jalur = await _repo.jalur(widget.sesi, a.kode);
+      final t = jalur.where((x) => x.id == a.id).firstOrNull;
+      if (!mounted) return;
+      if (t == null) return tampilPesan(context, 'Tiang tidak ditemukan di jalur ${a.kode}.');
+      await Navigator.push<HasilKirim>(
+        context,
+        MaterialPageRoute(builder: (_) => TiangFormScreen(sesi: widget.sesi, repo: _repo, pilihan: _data!, kode: a.kode, tiang: t, daftar: jalur)),
+      );
+    } catch (e) {
+      if (mounted) tampilPesan(context, e is ApiException ? KodeError.pesan(e.kode) : 'Tidak bisa memuat tiang. Periksa sinyal lalu coba lagi.');
+    }
+    if (mounted) unawaited(_segarkan());
   }
 
   Future<void> _buka(Jalur j) async {
@@ -94,6 +135,10 @@ class _VerifikasiTiangScreenState extends State<VerifikasiTiangScreen> {
         if (_muat) const Padding(padding: EdgeInsets.only(bottom: 10), child: Center(child: SisiLoader(ukuran: 30))),
         _KartuTotal(jalur: d.jalur),
         const SizedBox(height: 14),
+        if (_antre.isNotEmpty) ...[
+          _KartuAntrean(antre: _antre, onTap: _bukaAntrean),
+          const SizedBox(height: 14),
+        ],
         TextField(
           onChanged: (v) => setState(() => _cari = v),
           textCapitalization: TextCapitalization.characters,
@@ -216,4 +261,84 @@ class _BarisJalur extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lembar keputusan usulan perubahan: daftar kolom lama -> baru, alasan petugas, catatan admin, Setujui / Tolak.
+class _LembarUsulan extends StatefulWidget {
+  const _LembarUsulan({required this.a, required this.u});
+  final ItemAntrean a;
+  final UsulanTiang u;
+
+  @override
+  State<_LembarUsulan> createState() => _LembarUsulanState();
+}
+
+class _LembarUsulanState extends State<_LembarUsulan> {
+  String _catatan = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final u = widget.u;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Usulan perubahan · ${widget.a.judul}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.brand950)),
+          const SizedBox(height: 4),
+          Text('oleh ${u.oleh} · ${u.pada}', style: const TextStyle(fontSize: 12, color: AppColors.neutral500, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          Text('Alasan: ${u.alasan}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          for (final b in u.beda)
+            Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $b', style: const TextStyle(fontSize: 12.5, color: AppColors.neutral700))),
+          const SizedBox(height: 10),
+          TextField(maxLines: 2, maxLength: 300, decoration: const InputDecoration(labelText: 'Catatan admin (opsional)', border: OutlineInputBorder()), onChanged: (v) => _catatan = v),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context, (false, _catatan)), child: const Text('Tolak'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.brand700),
+                onPressed: () => Navigator.pop(context, (true, _catatan)),
+                child: const Text('Setujui'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Tiang yang menunggu verifikasi admin (data awal petugas, tiang baru dari lapangan), terlama dulu.
+class _KartuAntrean extends StatelessWidget {
+  const _KartuAntrean({required this.antre, required this.onTap});
+  final List<ItemAntrean> antre;
+  final void Function(ItemAntrean) onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.accent600, width: 1.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text('Menunggu verifikasi (${antre.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.brand950))),
+          for (final a in antre.take(20))
+            ListTile(
+              dense: true,
+              onTap: () => onTap(a),
+              title: Text(a.judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text([
+                if (a.usulan != null) 'Usulan perubahan oleh ${a.usulan!.oleh}',
+                if (a.perluCekLapangan) 'Tidak ditemukan · cek admin',
+                if (a.baru) 'Tiang baru${a.kategori == null ? '' : ' · ${a.kategori!.label}'}',
+                if ((a.teks('dataAwalNama').isNotEmpty || a.teks('dataAwalOleh').isNotEmpty) && a.usulan == null)
+                    'oleh ${a.teks('dataAwalNama').isNotEmpty ? a.teks('dataAwalNama') : a.teks('dataAwalOleh')}',
+              ].join(' · ')),
+              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.neutral400),
+            ),
+          if (antre.length > 20)
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('+${antre.length - 20} lagi, kerjakan yang teratas dulu.', style: const TextStyle(color: AppColors.neutral500))),
+        ]),
+      );
 }

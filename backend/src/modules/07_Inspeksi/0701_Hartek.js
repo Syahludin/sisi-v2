@@ -62,8 +62,21 @@ var HARTEK_MASTER_HEADER_ = {
   // v0.98.11: master jenis peralatan hasil grounding di SiSi_Master
   // 1 Des 2026: kolom 'dipakai' (HARTEK / INSJAR / KEDUANYA) disisipkan antara aktif dan peralatan_id supaya master
   // jenis peralatan dipakai bersama tim Hartek dan tim inspeksi jaringan tanpa saling mengganggu. Kosong dibaca HARTEK.
-  db_jenis_peralatan: ['nomor', 'jenis_peralatan', 'aktif', 'dipakai', 'peralatan_id', 'revision', 'timestamp_update', 'diubah_oleh']
+  // 3 Des 2026 (aturan v21-J): kolom 'tingkat' di ujung: TIANG (GSW, IGSW: peralatan_tiang) / PENYULANG (Arrester, Gardu, Switching,
+  // Lainnya: peralatan_sirkuit per penyulang). Kosong dibaca menurut nama (tingkatPeralatan_).
+  db_jenis_peralatan: ['nomor', 'jenis_peralatan', 'aktif', 'dipakai', 'peralatan_id', 'revision', 'timestamp_update', 'diubah_oleh', 'tingkat']
 };
+
+/**
+ * 3 Des 2026: tingkat peralatan tiang (aturan v21-J). Isi kolom `tingkat` dipakai bila TIANG / PENYULANG; kosong = menurut nama:
+ * GSW / IGSW (kawat tanah) = TIANG, selain itu PENYULANG. Cermin PHP: tingkatPeralatan() di tiang_aksi_baca.php.
+ * -> 'TIANG' | 'PENYULANG'
+ */
+function tingkatPeralatan_(tingkat, nama) {
+  var t = String(tingkat === null || tingkat === undefined ? '' : tingkat).trim().toUpperCase();
+  if (t === 'TIANG' || t === 'PENYULANG') return t;
+  return /^(I?GSW)\b/i.test(String(nama || '').trim()) ? 'TIANG' : 'PENYULANG';
+}
 
 var HARTEK_HARI_ = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 // v0.94.1 (Master Guswan 14 Okt 2026): nama master diganti Trafo -> Gardu
@@ -310,7 +323,8 @@ function peralatanAktifTiang_() {
         return dipakaiPeralatan_(r.dipakai) !== 'HARTEK';
       })
       .map(function (r) {
-        return { peralatanId: String(r.peralatan_id).trim(), nama: String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim() };
+        var nm = String(r.jenis_peralatan || r.nama_peralatan || r.nama || '').trim();
+        return { peralatanId: String(r.peralatan_id).trim(), nama: nm, tingkat: tingkatPeralatan_(r.tingkat, nm) };
       })
       .sort(function (a, b) { return a.nama.localeCompare(b.nama, 'id', { numeric: true }); });
   } catch (e) {

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:gal/gal.dart';
 
 import '../../core/api_client.dart';
 import '../../theme/app_colors.dart';
@@ -72,15 +73,71 @@ class FotoServerWo {
     }
   }
 
+  /// Byte gambar yang bisa ditampilkan Flutter (JPEG / PNG / WebP / GIF). HEIC atau isi kosong = tidak.
+  static bool gambarSah(List<int> b) {
+    if (b.length < 12) return false;
+    if (b[0] == 0xFF && b[1] == 0xD8) return true; // JPEG
+    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return true; // PNG
+    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return true; // GIF
+    return b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50; // WebP
+  }
+
   /// Foto penuh disimpan di folder sementara. Hasil: path file.
+  /// 10 Des 2026 (laporan Ketua: foto temuan WO tidak terbuka di HP petugas): berkas tersimpan yang rusak / kosong
+  /// dibuang lalu diunduh ulang; foto asli yang tidak bisa ditampilkan HP (mis. HEIC dari galeri) diganti versi
+  /// pratinjau Drive (JPEG) supaya tetap terlihat.
   static Future<String> penuh(MuatFotoWo muat, Map<String, dynamic> data) async {
     final dir = Directory(p.join((await getTemporaryDirectory()).path, 'wo_foto'));
     await dir.create(recursive: true);
     final file = File(p.join(dir.path, '${_kunci(data).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.jpg'));
-    if (await file.exists() && await file.length() > 0) return file.path;
+    if (await file.exists()) {
+      if (gambarSah(await file.openRead(0, 12).fold<List<int>>([], (a, x) => a..addAll(x)))) return file.path;
+      await file.delete();
+    }
     final d = await muat({...data, 'ukuran': 'PENUH'}, timeout: const Duration(seconds: 90));
-    await file.writeAsBytes(base64Decode('${d['data'] ?? ''}'), flush: true);
+    var b = base64Decode('${d['data'] ?? ''}');
+    if (!gambarSah(b)) {
+      final k = await muat({...data, 'ukuran': 'KECIL'});
+      b = base64Decode('${k['data'] ?? ''}');
+      if (b.isEmpty && '${d['data'] ?? ''}'.isEmpty) throw const FormatException('FOTO_KOSONG');   // tidak ada data sama sekali (setelah jalur Drive pun)
+      if (!gambarSah(b)) throw const FormatException('FOTO_TIDAK_VALID');
+    }
+    await file.writeAsBytes(b, flush: true);
     return file.path;
+  }
+
+  /// Album Galeri HP tempat foto WO disimpan.
+  static const albumGaleriWo = 'SiSi WO';
+
+  /// Unduh foto WO ukuran PENUH lalu simpan ke GALERI HP (album [albumGaleriWo]) dengan nama [nama] (tanpa .jpg).
+  /// Dipakai HP tim dan HP admin (mockup 9 Des 2026: tombol unduh per foto pekerjaan).
+  static Future<bool> unduhGaleri(BuildContext context, MuatFotoWo muat, Map<String, dynamic> data, {required String nama}) async {
+    void pesan(String t) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 3)));
+    }
+    try {
+      final d = await muat({...data, 'ukuran': 'PENUH'}, timeout: const Duration(seconds: 90));
+      final b = base64Decode('${d['data'] ?? ''}');
+      if (b.isEmpty) throw const FormatException('kosong');
+      if (!await Gal.hasAccess(toAlbum: true)) await Gal.requestAccess(toAlbum: true);
+      await Gal.putImageBytes(Uint8List.fromList(b), album: albumGaleriWo, name: nama);
+      pesan('Foto tersimpan di Galeri · album $albumGaleriWo ($nama)');
+      return true;
+    } on GalException catch (e) {
+      pesan(e.type == GalExceptionType.accessDenied
+          ? 'Izin Galeri ditolak. Aktifkan izin Foto/Galeri untuk SiSi di Pengaturan HP.'
+          : 'Foto gagal disimpan ke Galeri.');
+      return false;
+    } on ApiException catch (e) {
+      pesan(pesanWo(e.kode, kolom: e.kolom));
+      return false;
+    } on FormatException {
+      pesan('Foto tidak ada di server.');
+      return false;
+    } catch (_) {
+      pesan('Foto gagal diunduh. Periksa sinyal lalu coba lagi.');
+      return false;
+    }
   }
 
   /// v1.0.28: penampil foto sedang dibuka / foto penuh sedang diunduh; ketukan berulang diabaikan.
@@ -96,7 +153,10 @@ class FotoServerWo {
       if (!context.mounted) return;
       await lihatFoto(context, path: path, slot: label);
     } on ApiException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesanWo(e.kode))));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesanWo(e.kode, kolom: e.kolom))));
+    } on FormatException catch (e) {
+      // 'FOTO_KOSONG' = server (dan Apps Script) tidak memberi data foto; selain itu berkas ada tetapi bukan gambar yang bisa dibuka HP
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message == 'FOTO_KOSONG' ? 'Foto belum tersedia di server.' : 'Format foto di server tidak bisa ditampilkan HP.')));
     } catch (_) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Foto gagal dimuat. Periksa sinyal.')));
     } finally {
@@ -139,9 +199,56 @@ class _GambarServerWoState extends State<GambarServerWo> {
       );
 }
 
+/// Thumbnail foto PEKERJAAN dari server + tombol unduh ke Galeri (mockup 9 Des 2026).
+/// Dipakai kartu pekerjaan WO tim dan WO admin; [nama] = nama berkas Galeri (`<kode>_P<n>_<SLOT>`).
+class GambarServerWoUnduh extends StatefulWidget {
+  const GambarServerWoUnduh({super.key, required this.data, required this.muat, required this.nama});
+  final Map<String, dynamic> data;
+  final MuatFotoWo muat;
+  final String nama;
+
+  @override
+  State<GambarServerWoUnduh> createState() => _GambarServerWoUnduhState();
+}
+
+class _GambarServerWoUnduhState extends State<GambarServerWoUnduh> {
+  bool _unduh = false;
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        GambarServerWo(muat: widget.muat, data: widget.data),
+        Positioned(
+          left: 3,
+          top: 3,
+          child: Material(
+            color: Colors.white.withValues(alpha: .92),
+            shape: const CircleBorder(),
+            child: InkWell(
+              key: ValueKey('unduh-kerja-${widget.data['tlId'] ?? ''}-${widget.data['slot'] ?? ''}'),
+              customBorder: const CircleBorder(),
+              onTap: _unduh
+                  ? null
+                  : () async {
+                      setState(() => _unduh = true);
+                      await FotoServerWo.unduhGaleri(context, widget.muat, widget.data, nama: widget.nama);
+                      if (mounted) setState(() => _unduh = false);
+                    },
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: _unduh
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.download_rounded, size: 16, color: AppColors.brand700),
+              ),
+            ),
+          ),
+        ),
+      ]);
+}
+
 /// Foto temuan + foto tiang / gardu satu temuan: dua kotak 4:3, ketuk = foto penuh.
 class FotoTemuanWo extends StatelessWidget {
   const FotoTemuanWo({super.key, required this.t, required this.muat});
+
   final Map<String, dynamic> t;
   final MuatFotoWo muat;
 
@@ -164,6 +271,7 @@ class FotoTemuanWo extends StatelessWidget {
               label: label[slot[i]]!,
               ada: teksWo(foto[slot[i]]).isNotEmpty,
               muat: muat,
+              namaUnduh: namaUnduhFotoWo(teksWo(t['kodeTemuan']), slot: slot[i]),
             ),
           ),
         ],
@@ -173,18 +281,30 @@ class FotoTemuanWo extends StatelessWidget {
 }
 
 class _KotakFotoWo extends StatefulWidget {
-  const _KotakFotoWo({super.key, required this.data, required this.label, required this.ada, required this.muat});
+  const _KotakFotoWo({super.key, required this.data, required this.label, required this.ada, required this.muat, this.namaUnduh = ''});
   final Map<String, dynamic> data;
   final String label;
   final bool ada;
   final MuatFotoWo muat;
+
+  /// Nama berkas di Galeri (kosong = turunan dari slot).
+  final String namaUnduh;
 
   @override
   State<_KotakFotoWo> createState() => _KotakFotoWoState();
 }
 
 class _KotakFotoWoState extends State<_KotakFotoWo> {
-  bool _buka = false;
+  bool _buka = false, _unduh = false;
+
+  String get _nama => widget.namaUnduh.isEmpty ? 'WO_${widget.label}' : widget.namaUnduh;
+
+  Future<void> _simpanGaleri() async {
+    if (!widget.ada || _unduh) return;
+    setState(() => _unduh = true);
+    await FotoServerWo.unduhGaleri(context, widget.muat, widget.data, nama: _nama);
+    if (mounted) setState(() => _unduh = false);
+  }
 
   Future<void> _lihat() async {
     if (!widget.ada || _buka) return;
@@ -219,6 +339,26 @@ class _KotakFotoWoState extends State<_KotakFotoWo> {
               child: Stack(fit: StackFit.expand, children: [
                 isi,
                 if (widget.ada) const Positioned(right: 6, bottom: 6, child: Icon(Icons.zoom_in_rounded, size: 18, color: Colors.white)),
+                if (widget.ada)
+                  Positioned(
+                    left: 4,
+                    top: 4,
+                    child: Material(
+                      color: Colors.white.withValues(alpha: .92),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        key: ValueKey('unduh-foto-${widget.data['temuanId']}-${widget.data['slot'] ?? ''}'),
+                        customBorder: const CircleBorder(),
+                        onTap: _unduh ? null : () => unawaited(_simpanGaleri()),
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: _unduh
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.download_rounded, size: 18, color: AppColors.brand700),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_buka) const ColoredBox(color: Color(0x66000000), child: Center(child: SisiLoader(warna: Colors.white))),
               ]),
             ),

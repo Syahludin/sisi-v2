@@ -6,11 +6,12 @@
  * (LOGIN_GAGAL, SESI_KEDALUWARSA, ...) atau kode lokal JARINGAN / WAKTU_HABIS / JAWABAN_TIDAK_VALID / CONFIG_KOSONG.
  */
 export class GalatApi extends Error {
-  constructor(kode, kolom) {
+  constructor(kode, kolom, galat) {
     super(kode);
     this.name = 'GalatApi';
     this.kode = kode;
     this.kolom = kolom || '';
+    this.galat = Array.isArray(galat) ? galat : [];   // rincian server (mis. pesan database master)
   }
 }
 
@@ -47,6 +48,6 @@ export async function panggil(apiUrl, action, { token, data, batasMs = BATAS_WAK
     throw new GalatApi('JAWABAN_TIDAK_VALID');
   }
   if (!j || typeof j !== 'object') throw new GalatApi('JAWABAN_TIDAK_VALID');
-  if (j.ok !== true) throw new GalatApi(typeof j.kode === 'string' && j.kode ? j.kode : 'KESALAHAN_SERVER', j.kolom);
+  if (j.ok !== true) throw new GalatApi(typeof j.kode === 'string' && j.kode ? j.kode : 'KESALAHAN_SERVER', j.kolom, j.galat);
   return j;
 }

@@ -411,6 +411,10 @@ function proteksiSheet_(sh) {
 
 /** Dropdown + format satu tab gardu / BA (dipasang saat dibuat dan sesudah disusun ulang). */
 function aturSheetGardu_(sh, s) {
+  // dropdown lama menempel di posisi kolom lama: bersihkan dulu supaya kolom yang bergeser tidak membawa dropdown salah
+  if (sh.getMaxRows && typeof sh.getRange(2, 1).clearDataValidations === 'function') {
+    sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), Math.max(sh.getMaxColumns ? sh.getMaxColumns() : s.header.length, 1)).clearDataValidations();
+  }
   if (s.nama === 'Rekap_BA') {
     pasangDropdown_(sh, s.header, 'Jenis Peralatan', BA_JENIS_PERALATAN_);
     pasangDropdown_(sh, s.header, 'Jenis Pekerjaan', BA_JENIS_PEKERJAAN_.TRAFO.concat(BA_JENIS_PEKERJAAN_.SWITCHING));
@@ -466,8 +470,18 @@ function ADMIN_siapkanSheetGardu() {
         hasil[s.nama] = { status: 'DIBUAT' };
         return;
       }
-      var r = susunUlangMenurutNama_(sh, s.header, s.nama === 'db_Gardu' ? pindahUkurLwbpGardu_ : null);
-      if (r.status === 'BATAL') {
+      var r, gagalCadangan = '';
+      try {
+        r = susunUlangMenurutNama_(sh, s.header, s.nama === 'db_Gardu' ? pindahUkurLwbpGardu_ : null, cadangkanTab_);
+      } catch (e) {
+        // cadangan gagal dibuat = tab tidak ditulis sama sekali
+        gagalCadangan = e.message || String(e);
+        r = { status: 'BATAL', baris: 0, tambah: [], asing: [], ganda: [], alasan: gagalCadangan };
+      }
+      if (gagalCadangan) {
+        masalah++;
+        console.error(s.nama + ': susun ulang DIBATALKAN (cadangan gagal, tidak ada yang ditulis): ' + gagalCadangan);
+      } else if (r.status === 'BATAL') {
         masalah++;
         console.error(s.nama + ': susun ulang DIBATALKAN (tidak ada yang ditulis): ' + (r.asing.length ? 'kolom tidak dikenal ' + r.asing.join(', ') + '; ' : '') +
           (r.ganda.length ? 'judul ganda ' + r.ganda.join(', ') + '; ' : '') + 'periksa judul kolom.');
@@ -475,7 +489,8 @@ function ADMIN_siapkanSheetGardu() {
         aturSheetGardu_(sh, s);
         r.status = 'SUSUN_ULANG';
         console.log(s.nama + ': disusun ulang, ' + r.baris + ' baris, ' + s.header.length + ' kolom' + (r.tambah.length ? ', kolom baru: ' + r.tambah.join(', ') : '') +
-          (r.olah ? ', ' + r.olah + ' pengukuran LWBP dipindah ke blok LWBP' : '') + '. Isi tetap.');
+          (r.olah ? ', ' + r.olah + ' pengukuran LWBP dipindah ke blok LWBP' : '') + '. Isi tetap.' +
+          (r.cadangan ? ' Cadangan sebelum diubah: tab "' + r.cadangan + '" (hapus sendiri kalau sudah yakin).' : ''));
       } else {
         console.log(s.nama + ': sudah sesuai (' + s.header.length + ' kolom).');
       }
@@ -589,7 +604,7 @@ function jumlahSelSpreadsheet_(id) {
  * [olah](baris data tersusun, header) opsional, dijalankan sebelum ditulis; hasilnya di [olah] jawaban.
  * -> { status: 'OK' | 'SUDAH' | 'BATAL', baris, tambah, asing, ganda, olah }.
  */
-function susunUlangMenurutNama_(sh, header, olah) {
+function susunUlangMenurutNama_(sh, header, olah, cadangkan) {
   var semua = sh.getDataRange().getValues();
   var head = (semua[0] || []).map(function (x) { return String(x === null || x === undefined ? '' : x).trim(); });
   while (head.length && !head[head.length - 1]) head.pop();
@@ -597,11 +612,16 @@ function susunUlangMenurutNama_(sh, header, olah) {
   var asing = head.filter(function (h) { return h && header.indexOf(h) === -1; });
   var ganda = head.filter(function (h, i) { return h && head.indexOf(h) !== i; });
   if (asing.length || ganda.length || head.some(function (h) { return !h; })) return { status: 'BATAL', baris: 0, tambah: [], asing: asing, ganda: ganda };
-  var data = semua.slice(1).filter(function (r) { return r.some(function (v) { return v !== '' && v !== null && v !== undefined; }); });
+  // semua baris dipertahankan, termasuk yang kosong di tengah: posisi baris tidak bergeser dan baris lama di bawah tidak tertinggal ganda
+  var data = semua.slice(1);
+  var terisi = data.filter(function (r) { return r.some(function (v) { return v !== '' && v !== null && v !== undefined; }); }).length;
   var baru = [header.slice()].concat(data.map(function (r) {
     return header.map(function (h) { var i = head.indexOf(h); return i === -1 || r[i] === undefined || r[i] === null ? '' : r[i]; });
   }));
   var hasilOlah = olah ? olah(baru.slice(1), header) : 0;
+  // teks angka berawalan 0 (OwnerId '0716130...') ditulis ulang tanpa awalan ' diubah Sheets jadi angka: 0 di depan hilang
+  for (var b = 1; b < baru.length; b++) baru[b] = baru[b].map(amanSheet_);
+  var cadangan = cadangkan ? cadangkan(sh) : '';   // sebelum menimpa apa pun; gagal = lempar, tab belum tersentuh
   var lebarLama = Math.max(semua[0] ? semua[0].length : 0, sh.getLastColumn());
   if (typeof sh.getMaxColumns === 'function' && sh.getMaxColumns() < header.length) sh.insertColumnsAfter(sh.getMaxColumns(), header.length - sh.getMaxColumns());
   sh.getRange(1, 1, baru.length, header.length).setValues(baru);
@@ -609,6 +629,14 @@ function susunUlangMenurutNama_(sh, header, olah) {
     var sisa = lebarLama - header.length;
     sh.getRange(1, header.length + 1, baru.length, sisa).setValues(baru.map(function () { return new Array(sisa).fill(''); }));
   }
-  return { status: 'OK', baris: data.length, tambah: header.filter(function (h) { return head.indexOf(h) === -1; }), asing: [], ganda: [], olah: hasilOlah };
+  return { status: 'OK', baris: terisi, tambah: header.filter(function (h) { return head.indexOf(h) === -1; }), asing: [], ganda: [], olah: hasilOlah, cadangan: cadangan };
+}
+
+/** Salin tab ke "bak_<nama>_<yyyyMMdd_HHmmss>" di spreadsheet yang sama. Hasil: nama salinan ('' = stub tanpa copyTo, dilewati). */
+function cadangkanTab_(sh) {
+  if (typeof sh.copyTo !== 'function') return '';
+  var nama = ('bak_' + sh.getName() + '_' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd_HHmmss')).slice(0, 99);
+  sh.copyTo(sh.getParent()).setName(nama);
+  return nama;
 }
 

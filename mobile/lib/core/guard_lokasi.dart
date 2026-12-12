@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../features/auth/auth_repository.dart';
 import 'gps.dart';
+import 'jeda_panggil.dart';
 import 'sesi.dart';
 
 /// Guard fake GPS selama sesi aktif (v0.39, keputusan 4 Okt 2026): lokasi palsu terdeteksi = paksa logout
@@ -51,10 +52,12 @@ class GuardLokasi with WidgetsBindingObserver {
     }
   }
 
+  final _jedaResume = JedaPanggil(const Duration(seconds: 60));
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _diDepan = state == AppLifecycleState.resumed;
-    if (_diDepan) periksa();
+    if (_diDepan && _jedaResume.boleh()) periksa(); // kedipan inactive<->resumed (Samsung S): cek GPS (sampai 20 detik) tidak tiap kedipan
   }
 
   Future<void> periksa() async {

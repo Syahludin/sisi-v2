@@ -3,11 +3,18 @@ import { useEffect, useMemo, useState } from 'react';
 import Ikon from '../../components/Ikon.jsx';
 import SisiLoader from '../../components/SisiLoader.jsx';
 import { kodeGalat, pesan } from '../../pesan.js';
+import FotoTiangGaleri from './FotoTiangGaleri.jsx';
+import TombolUnduhFoto from './TombolUnduhFoto.jsx';
+import LihatFotoTiang from './LihatFotoTiang.jsx';
+import PetaPilihTiang from './PetaPilihTiang.jsx';
+import { koordPetaTiang, teksJarak } from './petaTiang.js';
+import { paketSiapKirim } from './fotoGaleri.js';
 import { labelSwitching } from '../../masterSwitching.js';
 import {
-  bentukPayloadVerifikasi, bolehEdit, cekIsianTiang, cekPeralatan, HASIL_VERIFIKASI, huluBenar, isianDariTiang, isianSirkuit, JENIS_KABEL, JENIS_TIANG, kandidatHulu,
+  bentukPayloadVerifikasi, bolehEdit, cekIsianTiang, cekPeralatan, HASIL_VERIFIKASI, huluBenar, isianDariTiang, isianSirkuit, isianTiangBaru, JENIS_KABEL, JENIS_TIANG, kandidatHulu,
   kunciKosongSirkuit, namaTiang, PERAN_TITIK, penyulangTersedia, pilihHulu, pilihSwitching, POSISI_SIRKUIT, sectionDari, segmenDari, selisihTerdaftarM,
   SIRKUIT_MAKS_WEB, SISI_JALAN, statusTiang, switchingDari, terkunciTiang, titikAwal, TOLERANSI_KOORDINAT_M, UKURAN_KABEL, UKURAN_TIANG_BAKU, nomorTiangSah,
+  jarakMeter, uraiKoordinat,
 } from '../../tiang.js';
 
 const SLOT_FOTO = [['TIANG', 'Foto Tiang'], ['KEPALA', 'Foto Konstruksi']];
@@ -21,8 +28,9 @@ const KETERANGAN_HASIL = {
 };
 const opBaru = () => 'web-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
-/** Foto tiang dari server (thumbnail). Dimuat sekali per tiang; tanpa foto / gagal = keterangan, bukan galat halaman. Hanya baca. */
-export function FotoTiang({ api, tiangId, slot, label, ada }) {
+/** Kotak foto tiang dari server (thumbnail), tanpa judul — dipakai tampilan baca-saja dan editor foto galeri. */
+/** [onLihat] = klik kotak membuka foto ukuran penuh (9 Des 2026). Tanpa onLihat kotak tetap baca-saja. */
+export function KotakFotoTiang({ api, tiangId, slot, label, ada, onLihat }) {
   const [isi, setIsi] = useState({ memuat: ada, src: '' });
   useEffect(() => {
     let batal = false;
@@ -33,12 +41,23 @@ export function FotoTiang({ api, tiangId, slot, label, ada }) {
       .catch(() => { if (!batal) setIsi({ memuat: false, src: '' }); });
     return () => { batal = true; };
   }, [api, tiangId, slot, ada]);
+  const isiKotak = isi.memuat ? <SisiLoader ukuran={24} label="Memuat foto" /> : isi.src ? <img src={isi.src} alt={label} /> : <span>{ada ? 'Foto tidak terbaca' : 'Belum ada foto'}</span>;
+  if (!onLihat || !isi.src) return <div className="vt-foto-kotak">{isiKotak}</div>;
+  return (
+    <button type="button" className="vt-foto-kotak vt-foto-lihat" onClick={onLihat} aria-label={'Lihat ' + label + ' ukuran penuh'} title={'Lihat ' + label}>
+      {isiKotak}
+    </button>
+  );
+}
+
+/** Foto tiang baca-saja: kotak + judul + tombol Download (9 Des 2026: admin tanpa hak ubah tetap bisa mengunduh foto). */
+export function FotoTiang(props) {
   return (
     <figure className="vt-foto">
-      <div className="vt-foto-kotak">
-        {isi.memuat ? <SisiLoader ukuran={24} label="Memuat foto" /> : isi.src ? <img src={isi.src} alt={label} /> : <span>{ada ? 'Foto tidak terbaca' : 'Belum ada foto'}</span>}
-      </div>
-      <figcaption>{label}</figcaption>
+      <KotakFotoTiang {...props} />
+      <figcaption>{props.label}</figcaption>
+      {props.api && props.tiangId && <TombolUnduhFoto api={props.api} tiangId={props.tiangId} slot={props.slot} ada={!!props.ada} label={props.label} />}
+      {props.onLihat && <p className="vt-foto-bantu">Ketuk foto untuk melihat ukuran penuh</p>}
     </figure>
   );
 }
@@ -67,7 +86,7 @@ function Pilih({ nilai, opsi, kosong = 'Pilih', onUbah, mati, salah }) {
 }
 
 /** Kartu satu penyulang: semua data asli (nama penyulang, section, segmen, konstruksi, nomor tiang hulu), bukan id. */
-function KartuPenyulang({ no, s, ganda, pilihan, kandidat, namaHulu, posisiLain, mati, galat, bisaHapus, onUbah, onHapus }) {
+function KartuPenyulang({ no, s, ganda, pilihan, kandidat, namaHulu, posisiLain, mati, galat, bisaHapus, jarakHulu, onUbah, onHapus }) {
   const kosong = galat || s.dicoba ? kunciKosongSirkuit(s, ganda) : new Set();
   const salah = (k) => kosong.has(k);
   const pny = s.penyulang;
@@ -115,6 +134,10 @@ function KartuPenyulang({ no, s, ganda, pilihan, kandidat, namaHulu, posisiLain,
             <Medan label="Pilih tiang hulu" galat={salah('induk') && !hulu ? 'Wajib diisi' : ''}
               anak={<Pilih nilai={hulu} opsi={opsiHulu} kosong="Pilih tiang hulu" mati={mati} salah={salah('induk') && !hulu} onUbah={(v) => onUbah(pilihHulu(s, v))} />}
               bantu={hulu && !adaHulu ? namaHulu(hulu) + ' belum terverifikasi / di luar jalur ini' : ''} />
+            <div className="vt-hulu-jarak">
+              <span className="k-label">Jarak dari tiang hulu</span>
+              {jarakHulu ? <b>{jarakHulu}</b> : <span className="vt-belum">Pilih tiang hulu dan isi koordinat untuk melihat jarak</span>}
+            </div>
             <div className="vt-hulu-status">
               <span className="k-label">Status hulu</span>
               {s.indukStatus === 'BENAR' ? <span className="k-status k-status--ok">Tiang hulu benar</span>
@@ -142,20 +165,32 @@ function KartuPenyulang({ no, s, ganda, pilihan, kandidat, namaHulu, posisiLain,
 
 /**
  * Detail tiang (Verifikasi Tiang web), tiga langkah: 1 Data Tiang, 2 Penyulang, 3 Hasil Verifikasi. Admin (akses UBAH) mengedit semuanya
- * kecuali FOTO (tampil terus di kolom kanan sebagai referensi; foto diambil dari HP). Simpan = satu pintu dengan HP (simpanVerifikasiTiang).
+ * termasuk FOTO tiang / konstruksi (9 Des 2026: admin dapat memilih foto dari galeri; foto baru terkirim saat Simpan). Simpan = satu pintu dengan HP (simpanVerifikasiTiang).
  * Akun tanpa UBAH melihat semuanya baca-saja. Yang tampil adalah data asli (nomor tiang, nama segmen / section / konstruksi), bukan id.
  */
-export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [], kode = '', onTutup, onSelesai }) {
+export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [], kode = '', onTutup, onSelesai, baru = false }) {
   const bisaUbah = bolehEdit(t, aksi);
   const s = statusTiang(t);
   const [langkah, setLangkah] = useState(0);
-  const [i, setI] = useState(() => { const d = isianDariTiang(t); return d.sirkuit.length || !bolehEdit(t, aksi) ? d : { ...d, sirkuit: [isianSirkuit({})] }; });   // tiang tanpa penyulang: satu kartu kosong
+  // 9 Des 2026 (Ketua): mode TAMBAH tiang dari web — isian awal kosong (nama, nomor), satu kartu penyulang
+  const [i, setI] = useState(() => (baru ? isianTiangBaru(kode || t.kode || '') : (() => { const d = isianDariTiang(t); return d.sirkuit.length || !bolehEdit(t, aksi) ? d : { ...d, sirkuit: [isianSirkuit({})] }; })()));
   const [jalur, setJalur] = useState([]);
   const [usul, setUsul] = useState({ nomor: '', peringatan: '' });
   const [sibuk, setSibuk] = useState(false);
+  // 9 Des 2026 (Ketua): foto pengganti dari galeri, { slot: {sha256, ukuranByte, data} }; baru terkirim saat Simpan
+  const [fotoBaru, setFotoBaru] = useState({});
+  // 9 Des 2026 (Ketua): foto yang sedang dibuka ukuran penuh {slot, label, src}; src = pratinjau foto baru (belum dikirim)
+  const [lihat, setLihat] = useState(null);
+  const pilihFoto = (slot, p) => setFotoBaru((x) => {
+    const y = { ...x };
+    if (p) y[slot] = p; else delete y[slot];
+    return y;
+  });
   const [galat, setGalat] = useState({});
   const [pesanGalat, setPesanGalat] = useState('');
   const ubah = (k, v) => { setI((x) => ({ ...x, [k]: v })); setGalat((g) => ({ ...g, [k]: undefined })); };
+  /** Nama / nomor ITB tiang baru (isian biasa; objek tiang tidak diubah di tempat). */
+  /** Nama / nomor ITB: ditulis ke isian (`i.nama`), termasuk untuk tiang yang sudah ada (diperbaiki admin). */
   const mati = sibuk || !bisaUbah;
 
   // tiang satu jalur: pilihan tiang hulu + nama hulu yang ditampilkan (nomor tiang terverifikasi, bukan id)
@@ -180,9 +215,22 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
   }, [api, t.tiangId, t.nomorTiang, bisaUbah]);
 
   const kandidat = useMemo(() => kandidatHulu(jalur, t.tiangId), [jalur, t.tiangId]);
+  /** 9 Des 2026 (Ketua): jarak tiang ini ke tiang hulu (tiang sebelumnya) dari koordinat yang sedang diisi. */
+  const jarakHuluTeks = (c) => {
+    const kini = uraiKoordinat(i.koordinat);
+    if (!kini || !c.indukTiangId) return '';
+    const induk = jalur.find((x) => x.tiangId === c.indukTiangId);
+    const k = induk ? koordPetaTiang(induk) : null;
+    if (!k) return '';
+    return teksJarak(jarakMeter(k.lat, k.lng, kini[0], kini[1]));
+  };
   const namaHulu = (id) => { const x = jalur.find((y) => y.tiangId === id); return x ? namaTiang(x) : id; };
   const selisih = useMemo(() => selisihTerdaftarM(t, i.koordinat), [t, i.koordinat]);
   const tidakDitemukan = i.statusVerifikasi === 'TIDAK_DITEMUKAN';
+  // 9 Des 2026 (Ketua): tiang baru — hasil otomatis; foto boleh menyusul (tanpa foto = Perlu Dilengkapi)
+  const fotoLengkap = SLOT_FOTO.every(([slot]) => !!(fotoBaru[slot] || t.foto?.[slot]));
+  const hasilBaru = fotoLengkap ? { kode: 'TERVERIFIKASI', label: 'Terverifikasi' } : { kode: 'PERLU_PERBAIKAN', label: 'Perlu Dilengkapi' };
+  const langkahTampil = baru ? LANGKAH.slice(0, 2) : LANGKAH;
   const perluDasar = selisih !== null && selisih > TOLERANSI_KOORDINAT_M && !tidakDitemukan;
   const opsiUkuran = (ukuranPilihan.length ? ukuranPilihan : UKURAN_TIANG_BAKU).map((u) => [u, u]);
   const ubahSirkuit = (n, baru) => { setI((x) => ({ ...x, sirkuit: x.sirkuit.map((c, k) => (k === n ? baru : c)) })); setGalat((g) => ({ ...g, ['sirkuit' + n]: undefined, posisi: undefined })); };
@@ -197,20 +245,21 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
   };
 
   const lanjut = () => {
-    if (langkah === 0 && !nomorTiangSah(i.nomorTiang)) {
-      setGalat((g) => ({ ...g, nomorTiang: 'Nomor tiang harus berpola PLS0001.C0215.B0071 (akhiran huruf untuk tiang sisip).' }));
+    if (langkah === 0 && String(i.nomorTiang || '').trim() !== '' && !nomorTiangSah(i.nomorTiang)) {   // kosong = dibuat server dari penyulang
+      setGalat((g) => ({ ...g, nomorTiang: 'Nomor tiang harus berpola BIKANG.0071 atau BIKANG.0071-B.0021 (akhiran huruf untuk tiang sisip).' }));
       return;
     }
     setLangkah((n) => Math.min(2, n + 1));
   };
 
   const simpan = async () => {
-    const g = { ...cekIsianTiang(i), ...cekPeralatan(i, pilihan?.peralatan) };
+    const isian = baru ? { ...i, statusVerifikasi: hasilBaru.kode } : i;
+    const g = { ...cekIsianTiang(isian), ...cekPeralatan(i, pilihan?.peralatan) };
     setGalat(g);
     if (Object.keys(g).length) { setPesanGalat('Periksa isian yang bertanda merah.'); lompatKeGalat(g); return; }
     setSibuk(true); setPesanGalat('');
     try {
-      const r = await api('simpanVerifikasiTiang', bentukPayloadVerifikasi({ ...i, opId: opBaru() }), { batasMs: 90000 });
+      const r = await api('simpanVerifikasiTiang', bentukPayloadVerifikasi({ ...isian, foto: paketSiapKirim(fotoBaru), opId: opBaru() }), { batasMs: 90000 });
       onSelesai(r.data.tiang);
     } catch (e) {
       const dariServer = {};
@@ -225,12 +274,22 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
   const ganda = i.sirkuit.length > 1;
   const langkah1 = (
     <div className="vt-isian-grid">
-      <Medan label="Nomor tiang (format baru)" galat={galat.nomorTiang} lebar bantu={usul.peringatan || (usul.nomor ? 'Usulan sistem: ' + usul.nomor : '')}
-        anak={<input className="k-input vt-kode" value={i.nomorTiang} onChange={(e) => ubah('nomorTiang', e.target.value.toUpperCase())} placeholder="PLS0001.C0215.B0071" disabled={mati} />} />
-      <Medan label="Nomor ITB" bantu="Referensi dari data aset, tidak diubah" lebar anak={<input className="k-input vt-kode" value={t.nama || ''} disabled readOnly />} />
+      <Medan label="Nomor tiang (format baru)" galat={galat.nomorTiang} lebar
+        bantu={usul.peringatan || (usul.nomor ? 'Usulan sistem: ' + usul.nomor : '') || (bisaUbah ? 'Boleh diubah admin, termasuk tiang terverifikasi (nomor lama disimpan sebagai jejak). Kosongkan = server membuat nomor dari penyulang yang dipilih.' : '')}
+        anak={<input className="k-input vt-kode" value={i.nomorTiang} onChange={(e) => ubah('nomorTiang', e.target.value.toUpperCase())} placeholder="BIKANG.0071" disabled={mati} />} />
+      {baru
+        ? <Medan label="Nama / nomor ITB *" galat={galat.nama} bantu="Nama tiang baru: dipakai sebagai identitas di daftar dan laporan" lebar
+            anak={<input className="k-input vt-kode" value={i.nama || ''} onChange={(e) => ubah('nama', e.target.value.toUpperCase())} placeholder="mis. PLS0001.C0215.B0071A" disabled={mati} />} />
+        : <Medan label="Nama / nomor ITB" bantu="Referensi dari data aset, tidak diubah" lebar anak={<input className="k-input vt-kode" value={t.nama || ''} disabled readOnly />} />}
       <Medan label="Koordinat" galat={galat.koordinat} lebar
         bantu={selisih !== null ? 'Selisih dari koordinat terdaftar: ' + Math.round(selisih) + ' m (batas ' + TOLERANSI_KOORDINAT_M + ' m)' : ''}
         anak={<input className="k-input vt-kode" value={i.koordinat} onChange={(e) => ubah('koordinat', e.target.value)} placeholder="-3.0001, 106.5005" disabled={mati} />} />
+      {/* 9 Des 2026 (Ketua, varian B): peta menetap — geser/ketuk peta, Lokasi saya, acuan tiang lain di jalur yang sama */}
+      <div className="vt-medan vt-medan--lebar">
+        <PetaPilihTiang koordinat={i.koordinat} terdaftar={t.latAset != null && t.lngAset != null ? [t.latAset, t.lngAset] : null}
+          jalur={jalur} tiangId={t.tiangId} bisaUbah={bisaUbah && !tidakDitemukan} toleransi={TOLERANSI_KOORDINAT_M}
+          onPilih={([lat, lng]) => ubah('koordinat', lat.toFixed(6) + ', ' + lng.toFixed(6))} />
+      </div>
       {perluDasar && (
         <Medan label="Koordinat yang dipakai" galat={galat.dasarKoordinat} lebar
           anak={<Pilih nilai={i.dasarKoordinat} opsi={[['LAPANGAN', 'Yang diketik (lapangan)'], ['TERDAFTAR', 'Terdaftar (GIS / ITB)']]} mati={mati} onUbah={(v) => ubah('dasarKoordinat', v)} />} />
@@ -266,6 +325,7 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
       {galat.posisi && <p className="k-galat" role="alert">{galat.posisi}</p>}
       {i.sirkuit.map((c, n) => (
         <KartuPenyulang key={c.sirkuitId || 'baru-' + n} no={n + 1} s={c} ganda={ganda} pilihan={pilihan} kandidat={kandidat} namaHulu={namaHulu} mati={mati}
+          jarakHulu={jarakHuluTeks(c)}
           posisiLain={i.sirkuit.filter((_, k) => k !== n).map((x) => x.posisi)} galat={galat['sirkuit' + n]} bisaHapus={n > 0} onUbah={(baru) => ubahSirkuit(n, baru)} onHapus={() => hapusSirkuit(n)} />
       ))}
       {!mati && i.sirkuit.length < SIRKUIT_MAKS_WEB && (
@@ -300,7 +360,7 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
       <section className="vt-bagian">
         <header><h3>Data tiang</h3>{bisaUbah && <button type="button" className="k-tombol k-tombol--teks" onClick={() => setLangkah(0)}>Ubah</button>}</header>
         <Baris daftar={[
-          ['Nomor tiang', i.nomorTiang || t.nomorUsulan], ['Nomor ITB', t.nama], ['Koordinat', i.koordinat],
+          ['Nomor tiang', i.nomorTiang || t.nomorUsulan], ...(t.nomorLama && t.nomorLama !== (i.nomorTiang || t.nomorUsulan) ? [['Nomor lama', t.nomorLama]] : []), ['Nomor ITB', t.nama], ['Koordinat', i.koordinat],
           ['Jenis tiang', nama(JENIS_TIANG, i.jenisTiang)], ['Ukuran tiang', i.ukuranTiang], ['Sisi jalan', nama(SISI_JALAN, i.sisiJalan)],
         ]} />
       </section>
@@ -323,6 +383,10 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
       <section className="vt-bagian vt-bagian--hasil">
         <header><h3>Hasil verifikasi</h3></header>
         {galat.statusVerifikasi && <p className="k-galat" role="alert">{galat.statusVerifikasi}</p>}
+        {baru ? (
+          <p className="vt-bantu">Tiang baru disimpan otomatis sebagai <b>{hasilBaru.label}</b> — Terverifikasi bila semua isian wajib dan
+            kedua foto (tiang + konstruksi) sudah ada; selain itu Perlu Dilengkapi, foto boleh menyusul.</p>
+        ) : (
         <div className="vt-hasil" role="radiogroup" aria-label="Hasil verifikasi">
           {HASIL_VERIFIKASI.map(([k, l]) => (
             <button type="button" role="radio" aria-checked={i.statusVerifikasi === k} key={k} disabled={mati}
@@ -331,7 +395,8 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
             </button>
           ))}
         </div>
-        {!i.statusVerifikasi && bisaUbah && <p className="vt-bantu">Belum dipilih. Pilih salah satu hasil sebelum menyimpan.</p>}
+        )}
+        {!baru && !i.statusVerifikasi && bisaUbah && <p className="vt-bantu">Belum dipilih. Pilih salah satu hasil sebelum menyimpan.</p>}
       </section>
     </div>
   );
@@ -345,7 +410,7 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
       </div>
 
       <ol className="vt-langkah" aria-label="Langkah">
-        {LANGKAH.map((l, n) => (
+        {langkahTampil.map((l, n) => (
           <li key={l}>
             <button type="button" className={n === langkah ? 'aktif' : n < langkah ? 'lewat' : ''} aria-current={n === langkah ? 'step' : undefined} onClick={() => setLangkah(n)}>
               <b>{n + 1}</b><span>{l}</span>
@@ -358,19 +423,24 @@ export default function DetailTiang({ t, api, aksi, pilihan, ukuranPilihan = [],
         <div className="vt-panel">{langkah === 0 ? langkah1 : langkah === 1 ? langkah2 : langkah3}</div>
         <aside className="vt-kolom-foto" aria-label="Foto tiang">
           <h3>Foto</h3>
-          {SLOT_FOTO.map(([slot, label]) => <FotoTiang key={slot} api={api} tiangId={t.tiangId} slot={slot} label={label} ada={!!t.foto?.[slot]} />)}
+          {SLOT_FOTO.map(([slot, label]) => (bisaUbah
+            ? <FotoTiangGaleri key={slot} api={api} tiangId={t.tiangId} slot={slot} label={label} ada={!!t.foto?.[slot]} paket={fotoBaru[slot]} onPilih={pilihFoto}
+                onLihat={(src) => setLihat({ slot, label, src: src || '' })} />
+            : <FotoTiang key={slot} api={api} tiangId={t.tiangId} slot={slot} label={label} ada={!!t.foto?.[slot]}
+                onLihat={() => setLihat({ slot, label, src: '' })} />))}
         </aside>
       </div>
 
       {pesanGalat && <p className="k-pesan k-pesan--galat" role="alert">{pesanGalat}</p>}
+      {lihat && <LihatFotoTiang api={api} tiangId={t.tiangId} slot={lihat.slot} label={lihat.label} src={lihat.src} onTutup={() => setLihat(null)} />}
       <div className="k-dialog-aksi vt-aksi">
         {langkah === 0
           ? <button type="button" className="k-tombol k-tombol--teks" onClick={onTutup} disabled={sibuk}>{bisaUbah ? 'Batal' : 'Tutup'}</button>
           : <button type="button" className="k-tombol k-tombol--garis" onClick={() => setLangkah((n) => n - 1)} disabled={sibuk}>Kembali</button>}
-        {langkah < 2
+        {langkah < (baru ? 1 : 2)
           ? <button type="button" className="k-tombol" onClick={lanjut} disabled={sibuk}>Berikutnya</button>
           : bisaUbah
-            ? <button type="button" className="k-tombol" onClick={simpan} disabled={sibuk}>{sibuk ? <SisiLoader ukuran={16} label="Menyimpan" /> : <Ikon nama="simpan" ukuran={16} />}Simpan</button>
+            ? <button type="button" className="k-tombol" onClick={simpan} disabled={sibuk}>{sibuk ? <SisiLoader ukuran={16} label="Menyimpan" /> : <Ikon nama="simpan" ukuran={16} />}{baru ? 'Simpan tiang baru' : 'Simpan'}</button>
             : <button type="button" className="k-tombol k-tombol--teks" onClick={onTutup}>Tutup</button>}
       </div>
     </div>

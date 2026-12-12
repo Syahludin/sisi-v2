@@ -62,6 +62,18 @@ function cors(string $metode): void
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== $metode) galat(405, 'METODE_TIDAK_DIDUKUNG');
 }
 
+/**
+ * 10 Des 2026 (Ketua): koneksi BARU tanpa cache. Dipakai sesudah panggilan HTTP panjang (kirim realisasi WO) karena
+ * koneksi lama bisa mati di tengah jalan ("MySQL server has gone away", wait_timeout), bukan karena SQL-nya salah.
+ */
+function dbBaru(): PDO
+{
+    $k = konfig();
+    return new PDO($k['dsn'], $k['user'] ?? null, $k['sandi'] ?? null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+}
+
 function db(): PDO
 {
     static $pdo = null;
@@ -84,6 +96,12 @@ function db(): PDO
         try { skemaTiang($pdo); } catch (PDOException $e) {
             error_log('sisi-api: skema tiang gagal: ' . $e->getMessage());
             galat(503, 'DB_SKEMA_TIANG_GAGAL_' . kodeDb($e));
+        }
+    }
+    if (function_exists('skemaInspeksi')) {   // inspeksi_lib.php dimuat hanya oleh titik masuk modul inspeksi
+        try { skemaInspeksi($pdo); } catch (PDOException $e) {
+            error_log('sisi-api: skema inspeksi gagal: ' . $e->getMessage());
+            galat(503, 'DB_SKEMA_INSPEKSI_GAGAL_' . kodeDb($e));
         }
     }
     return $pdo;

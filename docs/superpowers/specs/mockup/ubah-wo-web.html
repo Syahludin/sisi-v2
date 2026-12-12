@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup — Web Production: ubah data temuan &amp; pekerjaan (Penerusan Tim / Peta Temuan)</title>
+<style>
+*{box-sizing:border-box}
+body{background:#dfe9e3;margin:0;padding:20px 12px 40px;font:13px/1.5 "Segoe UI",system-ui,sans-serif;color:#12211b}
+.atas{max-width:1180px;margin:0 auto 14px;text-align:center}
+.atas h1{font-size:19px;margin:0 0 4px;color:#0f6b45}
+.atas p{margin:0 0 12px;color:#5c6f66;font-size:12.5px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.nav button{border:1px solid #c8dbd0;background:#fff;color:#0f6b45;border-radius:99px;padding:8px 14px;font:800 12px "Segoe UI";cursor:pointer}
+.nav button.on{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.layar{max-width:1180px;margin:0 auto;background:#F6F1E4;border-radius:16px;box-shadow:0 18px 40px rgba(10,30,20,.22);overflow:hidden;border:1px solid #cfdcd4}
+/* ===== kepala halaman: sama dengan .hlm-header aplikasi (dashboard.css) ===== */
+.hlm-header{--pita:52px;position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px;padding:26px 28px var(--pita);
+  color:#eaf2ec;background:linear-gradient(to bottom,#153F2C 0,#153F2C calc(100% - var(--pita)),#F6F1E4 100%)}
+.hlm-header::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28'%3E%3Cg fill='none' stroke='%23C9A227' stroke-width='.8'%3E%3Cpath d='M0 14 Q20 0 40 14 Q60 28 80 14'/%3E%3Cpath d='M0 14 Q20 28 40 14 Q60 0 80 14'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:80px 28px;background-repeat:repeat;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.25) 50%,transparent calc(100% - var(--pita)));
+  mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.25) 50%,transparent calc(100% - var(--pita)))}
+.hlm-header::after{content:"";position:absolute;left:28px;right:28px;bottom:calc(var(--pita) / 2 - 5px);height:10px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0l5 5-5 5-5-5z' fill='%23c9a227'/%3E%3C/svg%3E") center / 10px 10px no-repeat,
+  linear-gradient(90deg,rgba(201,162,39,0),rgba(201,162,39,.7)) left center / calc(50% - 14px) 1px no-repeat,
+  linear-gradient(90deg,rgba(201,162,39,.7),rgba(201,162,39,0)) right center / calc(50% - 14px) 1px no-repeat}
+.hlm-header > *{position:relative;min-width:0}
+.hlm-judul{display:flex;flex-direction:column;gap:6px}
+.hlm-label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#C9A227}
+.hlm-judul h1{margin:0;font:500 34px/1.1 Georgia,"Fraunces",serif;color:#fff}
+.hlm-judul p{margin:0;font-size:13px;line-height:1.45;color:#B9CFC1}
+.hlm-aksi{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.hlm-kpi{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,max-content));margin-top:10px}
+.hlm-kpi-sel{display:flex;flex-direction:column;padding:0 24px;border-left:1px solid rgba(201,162,39,.45)}
+.hlm-kpi-sel:first-child{padding-left:0;border-left:0}
+.hlm-kpi-sel > span{font-size:12px;color:#B9CFC1}
+.hlm-kpi-sel > b{font:500 38px/1.15 Georgia,"Fraunces",serif;color:#C9A227;font-variant-numeric:tabular-nums}
+.k-tombol{border:1px solid #c8dbd0;background:#fff;color:#0f6b45;border-radius:10px;padding:8px 13px;font:800 12px "Segoe UI";cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.k-tombol--utama{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.k-tombol--garis{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+.k-tombol--teks{background:transparent;border:0;color:#0f6b45;padding:4px 6px}
+.k-tombol--bahaya{background:transparent;color:#b03030;border-color:#e3c2c2}
+.k-tombol--ubah{background:#fff;color:#0f6b45;border-color:#b9d6c6;box-shadow:0 1px 2px rgba(15,107,69,.15)}
+.body{padding:14px 20px 20px}
+.alat{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.tab{display:flex;gap:4px;background:#FFFDF7;border:1px solid #e5ded0;border-radius:12px;padding:4px}
+.tab button{border:0;background:transparent;border-radius:9px;padding:7px 12px;font:800 11.5px "Segoe UI";color:#5c6f66;cursor:pointer}
+.tab button.on{background:linear-gradient(135deg,#153F2C,#1F6B45);color:#fff}
+.cari{margin-left:auto;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #d6e3dc;border-radius:10px;padding:7px 10px;color:#7d9188;min-width:280px}
+.filter{display:grid;grid-template-columns:repeat(4,1fr) auto auto;gap:8px;margin-bottom:12px}
+.filter label{display:block;font:800 10px "Segoe UI";letter-spacing:.06em;text-transform:uppercase;color:#657a70}
+select,input[type=date],input[type=text],input[type=number],textarea{width:100%;border:1px solid #d6e3dc;border-radius:9px;padding:8px 10px;font:700 12px "Segoe UI";background:#FBFDFC;color:#12211b;margin-top:3px}
+textarea{font-weight:400;min-height:64px;resize:vertical}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:14px}
+.daftar{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow:auto;padding-right:2px}
+.item{display:flex;gap:10px;background:#FFFDF7;border:1px solid #e5ded0;border-left:4px solid #C04A4A;border-radius:12px;padding:9px 10px;cursor:pointer;text-align:left}
+.item.pilih{outline:2px solid #0f6b45;background:#fff}
+.item .mini{width:52px;height:52px;border-radius:9px;background:#e9efe6;display:grid;place-items:center;color:#9fb2a8;font-size:11px;flex:0 0 52px;overflow:hidden}
+.item small{font:800 10.5px "Segoe UI";color:#7d9188;letter-spacing:.04em}
+.item b{display:block;font-size:12.5px;color:#12211b;margin:2px 0}
+.item .lok{font-size:11.5px;color:#5c6f66}
+.pil{font:800 9.5px "Segoe UI";letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:2px 8px;background:#fde7e7;color:#a02c2c}
+.pil--biru{background:#e6effd;color:#1f4fa3}.pil--hijau{background:#e2f3e9;color:#14663d}.pil--abu{background:#eceee9;color:#5c6f66}
+.kartu{background:#FFFDF7;border:1px solid #e5ded0;border-radius:14px;padding:14px 16px}
+.detail-kepala{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.detail-kepala small{font:800 10.5px "Segoe UI";color:#7d9188;letter-spacing:.05em}
+.detail-kepala h2{font:600 21px/1.2 Georgia,serif;margin:2px 0}
+.detail-kepala p{margin:2px 0 0;color:#5c6f66;font-size:12px}
+.rincian{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:10px 0 0}
+.rincian div{display:flex;gap:8px;font-size:12px}
+.rincian dt{color:#7d9188;min-width:104px;font-weight:700}
+.rincian dd{margin:0;color:#12211b}
+h3.sub{font:800 11px "Segoe UI";letter-spacing:.1em;text-transform:uppercase;color:#0f6b45;margin:16px 0 8px;padding-bottom:5px;border-bottom:1px solid #e5ded0}
+.foto-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(140px,180px));margin-top:12px}
+.foto-grid--3{grid-template-columns:repeat(3,minmax(0,160px));margin-top:8px}
+.foto{background:#eef3ee;border:1px dashed #cfdcd4;border-radius:10px;aspect-ratio:4/3;display:grid;place-items:center;color:#8ba396;font:700 11px "Segoe UI";position:relative}
+.foto-cap{font:700 11.5px "Segoe UI";color:#5c6f66;text-align:center;margin-top:2px}
+.foto-wrap{display:grid;gap:5px}
+.unduh{position:absolute;left:6px;top:6px;background:rgba(255,255,255,.92);color:#1F6B45;border-radius:99px;padding:3px 7px;font:800 10px "Segoe UI";box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.pekerjaan{background:#fff;border:1px solid #e5ded0;border-radius:12px;padding:10px 12px;margin-top:8px}
+.pekerjaan .atas{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.pekerjaan b{font-size:13px}
+.pekerjaan small{display:block;color:#7d9188;font-size:11px;margin-top:2px}
+.pekerjaan .aksi{display:flex;gap:6px;flex-wrap:wrap}
+.banner{background:#fff7e0;border:1px solid #eddcae;color:#7a5b12;border-radius:10px;padding:8px 10px;font-size:12px;margin:0 0 10px}
+/* dialog */
+.tirai{position:relative;background:rgba(10,30,20,.42);padding:22px;border-radius:16px;margin-top:14px}
+.dialog{max-width:820px;margin:0 auto;background:#F6F1E4;border-radius:14px;box-shadow:0 22px 50px rgba(6,20,14,.35);overflow:hidden}
+.dialog header{background:#153F2C;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.dialog header b{font:600 15px Georgia,serif}
+.dialog header small{color:#B9CFC1;display:block;font-size:11px;margin-top:2px}
+.dialog .isi{padding:14px 16px}
+.dialog .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dialog .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.dialog label{display:block;font:800 10px "Segoe UI";letter-spacing:.06em;text-transform:uppercase;color:#657a70;margin-bottom:2px}
+.dialog .kaki{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #e5ded0;background:#FFFDF7}
+.baris-bahan{display:grid;grid-template-columns:1fr 92px 118px 34px;gap:8px;align-items:end;margin-top:6px}
+.baris-bahan .x{border:1px solid #e3c2c2;background:#fff;color:#b03030;border-radius:8px;height:33px;cursor:pointer;font-weight:900}
+.tambah{background:transparent;border:1px dashed #9dc0ac;color:#0f6b45;border-radius:9px;padding:7px 12px;font:800 11.5px "Segoe UI";cursor:pointer;margin-top:8px}
+.kecil{font:400 11px "Segoe UI";color:#7d9188}
+.catatan{font-size:11.5px;color:#5c6f66;margin:8px 0 0}
+.badge-ubah{display:inline-flex;align-items:center;gap:5px;background:#e2f3e9;color:#14663d;font:800 10px "Segoe UI";letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:3px 9px}
+</style>
+</head>
+<body>
+<div class="atas">
+  <h1>Mockup — ubah data temuan &amp; pekerjaan (web production)</h1>
+  <p>Menu Penerusan Tim Temuan Inspeksi dan Peta Temuan. Semua isian temuan (termasuk penyulang &amp; section) dan semua isian pekerjaan bisa diubah; tanpa alasan wajib.</p>
+  <div class="nav">
+    <button class="on" data-f="0">1 · Detail Penerusan</button>
+    <button data-f="1">2 · Ubah temuan</button>
+    <button data-f="2">3 · Ubah pekerjaan (ROW)</button>
+    <button data-f="3">4 · Ubah pekerjaan (Hartek/Yantek)</button>
+    <button data-f="4">5 · Peta Temuan</button>
+  </div>
+</div>
+
+<!-- ============ FRAME 0: detail penerusan dengan tombol ubah ============ -->
+<section class="layar" data-f="0">
+  <header class="hlm-header">
+  <div class="hlm-judul">
+    <span class="hlm-label">Temuan &amp; Penerusan</span>
+    <h1>Penerusan Tim Temuan Inspeksi</h1>
+    <p>Teruskan temuan inspeksi ke tim lapangan dan pantau sampai selesai.</p>
+  </div>
+  <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button></div>
+  <div class="hlm-kpi"><div class="hlm-kpi-sel"><span>Baru</span><b>12</b></div><div class="hlm-kpi-sel"><span>Diteruskan</span><b>8</b></div><div class="hlm-kpi-sel"><span>Dikerjakan</span><b>3</b></div><div class="hlm-kpi-sel"><span>Selesai</span><b>41</b></div></div>
+</header>
+  <div class="body">
+    <div class="alat">
+      <div class="tab">
+        <button class="on">Baru <span style="opacity:.8">12</span></button>
+        <button>Diteruskan</button>
+        <button>Dikerjakan</button>
+        <button>Selesai</button>
+      </div>
+      <div class="cari">🔍 Cari kode, jenis, penyulang, gardu, tim...</div>
+    </div>
+    <div class="filter">
+      <label>Penyulang<select><option>Semua penyulang</option></select></label>
+      <label>Tim inspeksi<select><option>Semua tim</option></select></label>
+      <label>Temuan dari<input type="date" value="2026-12-01"></label>
+      <label>Sampai<input type="date" value="2026-12-09"></label>
+      <label>&nbsp;<button class="k-tombol k-tombol--utama">Cari</button></label>
+      <label>&nbsp;<button class="k-tombol">Reset</button></label>
+    </div>
+    <div class="grid">
+      <div class="daftar">
+        <button class="item pilih">
+          <span class="mini">foto</span>
+          <span>
+            <span style="display:flex;gap:6px;align-items:center"><small>PEG-16130261208001-PNY.001-TJR.005</small><span class="pil">DIKERJAKAN</span></span>
+            <b>Pohon menutup jaringan</b>
+            <span class="lok">PNY.001 · Section TJR · TJR.005</span>
+            <span class="lok">Tim Hartek 2 · 09 Des 2026</span>
+          </span>
+        </button>
+        <button class="item" style="border-left-color:#1f4fa3">
+          <span class="mini">foto</span>
+          <span><span style="display:flex;gap:6px;align-items:center"><small>PEG-16130261208002-PNY.002-PLS.011</small><span class="pil pil--biru">TERKIRIM</span></span><b>Isolator pecah</b><span class="lok">PNY.002 · Section PLS · PLS.011</span></span>
+        </button>
+        <button class="item" style="border-left-color:#1f6b45">
+          <span class="mini">foto</span>
+          <span><span style="display:flex;gap:6px;align-items:center"><small>PEG-16130261208003-PNY.001-KRA.007</small><span class="pil pil--hijau">SELESAI</span></span><b>Ranting dekat konduktor</b><span class="lok">PNY.001 · Section KRA · KRA.007</span></span>
+        </button>
+      </div>
+
+      <article class="kartu">
+        <div class="detail-kepala">
+          <div>
+            <small>PEG-16130261208001-PNY.001-TJR.005</small>
+            <h2>Pohon menutup jaringan</h2>
+            <p>PNY.001 · Section TJR · TJR.005</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="pil">DIKERJAKAN</span>
+            <button class="k-tombol k-tombol--ubah">✎ Ubah temuan</button>
+          </div>
+        </div>
+        <div class="rincian">
+          <div><dt>Objek</dt><dd>Jaringan</dd></div>
+          <div><dt>Tier</dt><dd>Tier 2</dd></div>
+          <div><dt>Sumber</dt><dd>Tim Inspeksi 1</dd></div>
+          <div><dt>Tanggal</dt><dd>09 Des 2026</dd></div>
+          <div><dt>Koordinat</dt><dd>-2.5561, 105.7781</dd></div>
+          <div><dt>Penyulang · Section</dt><dd>PNY.001 · TJR</dd></div>
+        </div>
+        <p class="catatan">Pohon tumbuh di sisi kanan jalan, dahan menyentuh konduktor fasa S — jarak ± 1,5 m.</p>
+        <div class="foto-grid"><div class="foto-wrap"><div class="foto"><span class="unduh">⤓ Unduh</span>Foto temuan</div><div class="foto-cap">Foto temuan</div></div><div class="foto-wrap"><div class="foto"><span class="unduh">⤓ Unduh</span>Foto tiang</div><div class="foto-cap">Foto tiang</div></div></div>
+
+        <h3 class="sub">Pekerjaan tim (2)</h3>
+
+        <div class="pekerjaan">
+          <div class="atas">
+            <div>
+              <b>Rabas / Pangkas · Ø 0 cm</b>
+              <small>…-TJR.005-TL.002 · 09 Des 2026 · DRAFT</small>
+            </div>
+            <div class="aksi">
+              <button class="k-tombol k-tombol--ubah">✎ Ubah pekerjaan</button>
+              <button class="k-tombol k-tombol--bahaya">Hapus pekerjaan</button>
+            </div>
+          </div>
+          <div class="foto-grid foto-grid--3"><div class="foto-wrap"><div class="foto"><span class="unduh">⤓ Unduh</span>Sebelum</div><div class="foto-cap">Sebelum</div></div><div class="foto-wrap"><div class="foto"><span class="unduh">⤓ Unduh</span>Pekerjaan</div><div class="foto-cap">Pekerjaan</div></div><div class="foto-wrap"><div class="foto"><span class="unduh">⤓ Unduh</span>Sesudah</div><div class="foto-cap">Sesudah</div></div></div>
+        </div>
+
+        <div class="pekerjaan">
+          <div class="atas">
+            <div>
+              <b>Ganti isolator · 2 buah</b>
+              <small>…-TJR.005-TL.001 · 08 Des 2026 · TERCATAT → realisasi</small>
+            </div>
+            <div class="aksi">
+              <button class="k-tombol k-tombol--ubah">✎ Ubah pekerjaan</button>
+              <button class="k-tombol k-tombol--bahaya">Hapus pekerjaan</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="catatan">Tombol Ubah hanya tampil untuk akun dengan akses ubah (sama seperti Teruskan / Hapus).</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FRAME 1: dialog ubah temuan ============ -->
+<section class="layar" data-f="1" hidden>
+  <header class="hlm-header">
+  <div class="hlm-judul">
+    <span class="hlm-label">Temuan &amp; Penerusan</span>
+    <h1>Penerusan Tim Temuan Inspeksi</h1>
+    <p>Teruskan temuan inspeksi ke tim lapangan dan pantau sampai selesai.</p>
+  </div>
+  <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button></div>
+  <div class="hlm-kpi"><div class="hlm-kpi-sel"><span>Baru</span><b>12</b></div><div class="hlm-kpi-sel"><span>Diteruskan</span><b>8</b></div><div class="hlm-kpi-sel"><span>Dikerjakan</span><b>3</b></div><div class="hlm-kpi-sel"><span>Selesai</span><b>41</b></div></div>
+</header>
+  <div class="body">
+    <div class="tirai">
+      <div class="dialog">
+        <header>
+          <div><b>Ubah temuan</b><small>PEG-16130261208001-PNY.001-TJR.005 · Pohon menutup jaringan</small></div>
+          <span style="cursor:pointer;font-size:18px">✕</span>
+        </header>
+        <div class="isi">
+          <div class="grid2">
+            <div><label>Jenis temuan</label><select><option>Pohon menutup jaringan</option><option>Isolator pecah</option><option>Ranting dekat konduktor</option></select></div>
+            <div><label>Objek inspeksi</label><select><option>Jaringan</option><option>Gardu</option><option>DU</option></select></div>
+            <div><label>Penyulang</label><select><option>PNY.001</option><option>PNY.002</option></select></div>
+            <div><label>Section</label><select><option>TJR</option><option>KRA</option><option>PLS</option></select></div>
+            <div><label>Nomor tiang</label><input type="text" value="TJR.005"></div>
+            <div><label>Tier inspeksi</label><select><option>Tier 2</option><option>Tier 1</option><option>Tier 3</option></select></div>
+            <div><label>Tanggal temuan</label><input type="date" value="2026-12-09"></div>
+            <div><label>Koordinat (lat, lng)</label><input type="text" value="-2.5561, 105.7781"></div>
+          </div>
+          <div style="margin-top:10px"><label>Deskripsi temuan</label><textarea>Pohon tumbuh di sisi kanan jalan, dahan menyentuh konduktor fasa S — jarak ± 1,5 m.</textarea></div>
+          <p class="catatan">Foto tidak diubah di sini (tetap foto asli temuan). Kalau perlu ganti foto, itu fitur terpisah.</p>
+        </div>
+        <div class="kaki">
+          <button class="k-tombol">Batal</button>
+          <button class="k-tombol k-tombol--utama">Simpan perubahan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FRAME 2: dialog ubah pekerjaan ROW ============ -->
+<section class="layar" data-f="2" hidden>
+  <header class="hlm-header">
+  <div class="hlm-judul">
+    <span class="hlm-label">Temuan &amp; Penerusan</span>
+    <h1>Penerusan Tim Temuan Inspeksi</h1>
+    <p>Teruskan temuan inspeksi ke tim lapangan dan pantau sampai selesai.</p>
+  </div>
+  <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button></div>
+  <div class="hlm-kpi"><div class="hlm-kpi-sel"><span>Baru</span><b>12</b></div><div class="hlm-kpi-sel"><span>Diteruskan</span><b>8</b></div><div class="hlm-kpi-sel"><span>Dikerjakan</span><b>3</b></div><div class="hlm-kpi-sel"><span>Selesai</span><b>41</b></div></div>
+</header>
+  <div class="body">
+    <div class="tirai">
+      <div class="dialog">
+        <header>
+          <div><b>Ubah pekerjaan</b><small>…-TJR.005-TL.002 · ROW · Rabas / Pangkas · Tim Hartek 2</small></div>
+          <span style="cursor:pointer;font-size:18px">✕</span>
+        </header>
+        <div class="isi">
+          <div class="grid3">
+            <div><label>Jenis pekerjaan</label><select><option>Rabas / Pangkas</option><option>Tebang pohon</option><option>Pangkas berat</option></select></div>
+            <div><label>Satuan</label><select><option>Gawang</option><option>Pohon</option><option>m</option></select></div>
+            <div><label>Jumlah</label><input type="number" value="1"></div>
+          </div>
+          <div class="grid3" style="margin-top:10px">
+            <div><label>Diameter (cm)</label><input type="number" value="18"></div>
+            <div><label>Tanggal pekerjaan</label><input type="date" value="2026-12-09"></div>
+            <div><label>Status</label><input type="text" value="DRAFT" disabled></div>
+          </div>
+          <div style="margin-top:10px"><label>Catatan pekerjaan</label><textarea>Dahan dipangkas 3 gawang, sampah dibersihkan.</textarea></div>
+          <p class="catatan">Perubahan langsung tersimpan ke WO tim; realisasi tim dan teks WA Laporan ikut dihitung ulang server.</p>
+        </div>
+        <div class="kaki"><button class="k-tombol">Batal</button><button class="k-tombol k-tombol--utama">Simpan perubahan</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FRAME 3: dialog ubah pekerjaan Hartek/Yantek ============ -->
+<section class="layar" data-f="3" hidden>
+  <header class="hlm-header">
+  <div class="hlm-judul">
+    <span class="hlm-label">Temuan &amp; Penerusan</span>
+    <h1>Penerusan Tim Temuan Inspeksi</h1>
+    <p>Teruskan temuan inspeksi ke tim lapangan dan pantau sampai selesai.</p>
+  </div>
+  <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button></div>
+  <div class="hlm-kpi"><div class="hlm-kpi-sel"><span>Baru</span><b>12</b></div><div class="hlm-kpi-sel"><span>Diteruskan</span><b>8</b></div><div class="hlm-kpi-sel"><span>Dikerjakan</span><b>3</b></div><div class="hlm-kpi-sel"><span>Selesai</span><b>41</b></div></div>
+</header>
+  <div class="body">
+    <div class="tirai">
+      <div class="dialog">
+        <header>
+          <div><b>Ubah pekerjaan</b><small>…-TJR.005-TL.001 · HARTEK · Ganti isolator · Tim Hartek 2</small></div>
+          <span style="cursor:pointer;font-size:18px">✕</span>
+        </header>
+        <div class="isi">
+          <label>Pekerjaan 1</label>
+          <div class="grid3">
+            <div><label>Jenis</label><select><option>Ganti isolator</option><option>Ganti jumper</option><option>Perbaikan tarikan</option></select></div>
+            <div><label>Jumlah</label><input type="number" value="2"></div>
+            <div><label>Satuan</label><select><option>buah</option><option>set</option><option>meter</option></select></div>
+          </div>
+          <div class="baris-bahan">
+            <div><label>Material</label><select><option>Isolator pin 20 kV</option><option>Kawat AAAC 70</option></select></div>
+            <div><label>Jumlah</label><input type="number" value="2"></div>
+            <div><label>Kepemilikan</label><select><option>PLN</option><option>Pelanggan</option></select></div>
+            <button class="x" title="Hapus material">✕</button>
+          </div>
+          <button class="tambah">+ Tambah material</button>
+          <hr style="border:0;border-top:1px solid #e5ded0;margin:14px 0">
+          <label>Pekerjaan 2</label>
+          <div class="grid3">
+            <div><label>Jenis</label><select><option>Perbaikan tarikan</option></select></div>
+            <div><label>Jumlah</label><input type="number" value="1"></div>
+            <div><label>Satuan</label><select><option>set</option></select></div>
+          </div>
+          <button class="tambah">+ Tambah pekerjaan</button>
+          <div style="margin-top:12px"><label>Catatan pekerjaan</label><textarea>Pekerjaan selesai, jaringan sudah normal.</textarea></div>
+          <p class="catatan">Batas seperti form tim: maksimal 15 pekerjaan, 30 baris material. Material mengikuti daftar material tim.</p>
+        </div>
+        <div class="kaki"><button class="k-tombol">Batal</button><button class="k-tombol k-tombol--utama">Simpan perubahan</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FRAME 4: peta temuan ============ -->
+<section class="layar" data-f="4" hidden>
+  <header class="hlm-header">
+  <div class="hlm-judul">
+    <span class="hlm-label">Temuan Inspeksi</span>
+    <h1>Peta Temuan</h1>
+    <p>Sebaran temuan inspeksi — klik titik untuk membuka panel detail.</p>
+  </div>
+  <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button><button class="k-tombol k-tombol--garis">⛶ Layar penuh</button></div>
+  <div class="hlm-kpi"><div class="hlm-kpi-sel"><span>Temuan</span><b>64</b></div><div class="hlm-kpi-sel"><span>Baru</span><b>12</b></div><div class="hlm-kpi-sel"><span>Dikerjakan</span><b>3</b></div><div class="hlm-kpi-sel"><span>Selesai</span><b>41</b></div></div>
+</header>
+  <div class="body">
+    <div class="grid" style="grid-template-columns:1fr 360px">
+      <div class="kartu" style="position:relative;height:430px;background:linear-gradient(0deg,#eef4ea,#e3eddd 60%,#dbe8d4);overflow:hidden">
+        <div style="position:absolute;left:38%;top:26%"><span class="pil">1</span></div>
+        <div style="position:absolute;left:62%;top:44%"><span class="pil pil--biru">2</span></div>
+        <div style="position:absolute;left:22%;top:66%"><span class="pil pil--hijau">3</span></div>
+        <div style="position:absolute;left:50%;top:16%;font:800 10px 'Segoe UI';color:#7d9188">Legenda: ● Baru ● Diteruskan ● Selesai</div>
+      </div>
+      <article class="kartu">
+        <div class="detail-kepala">
+          <div>
+            <small>PEG-16130261208001-PNY.001-TJR.005</small>
+            <h2>Pohon menutup jaringan</h2>
+            <p>PNY.001 · Section TJR · TJR.005</p>
+          </div>
+          <span class="pil">DIKERJAKAN</span>
+        </div>
+        <div class="foto-grid"><div class="foto-wrap"><div class="foto">Foto temuan</div><div class="foto-cap">Foto temuan</div></div></div>
+        <div class="rincian" style="grid-template-columns:1fr">
+          <div><dt>Koordinat</dt><dd>-2.5561, 105.7781</dd></div>
+          <div><dt>Tim</dt><dd>Hartek 2 · dimulai 09 Des 2026 08.14</dd></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="k-tombol k-tombol--ubah">✎ Ubah temuan</button>
+          <button class="k-tombol k-tombol--utama">Buka di Penerusan Tim</button>
+        </div>
+      </article>
+    </div>
+    <p class="catatan">Tombol Ubah di peta memakai dialog yang sama dengan Penerusan Tim, jadi tidak ada dua form berbeda.</p>
+  </div>
+</section>
+
+<script>
+const tombol = [...document.querySelectorAll('.nav button')];
+const frame = [...document.querySelectorAll('.layar')];
+tombol.forEach((b) => b.addEventListener('click', () => {
+  tombol.forEach((x) => x.classList.toggle('on', x === b));
+  frame.forEach((f) => { f.hidden = f.dataset.f !== b.dataset.f; });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}));
+</script>
+</body>
+</html>

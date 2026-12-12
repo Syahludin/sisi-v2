@@ -3,6 +3,7 @@
  * Temuan inspeksi (petugas Inspeksi Jaringan / Gardu, input admin) diteruskan ke tim ROW / HARTEK / YANDAL yang aktif
  * (teruskanWo). Pindah / tarik WO terkirim tetap di menu Pindah Tim TO; WO ganda di Verifikasi WO Ganda. Murni (diuji).
  */
+import { GalatApi } from './api.js';
 import { bacaFotoLokal, simpanFotoLokal } from './fotoLokal.js';
 
 export const MENU_WO = 'OPS_PENERUSAN_WO';
@@ -49,6 +50,14 @@ export const bolehTeruskan = (t) => !statusWo(t) && t?.wo?.ganda !== true;
 export const bolehTeruskanDariDaftar = (sesi, t) =>
   (Array.isArray(sesi?.menu) ? sesi.menu : []).some((m) => m.kode === MENU_WO && m.aksi === 'UBAH') && bolehTeruskan(t);
 
+/** Pindah tim: hanya WO TERKIRIM (belum dimulai tim) yang bukan ganda. */
+export const MENU_PINDAH = 'OPS_PINDAH_TIM_TO';
+export const bolehPindah = (t) => statusWo(t) === 'TERKIRIM' && t?.wo?.ganda !== true;
+
+/** Tombol Pindah tim di daftar: admin dengan aksi UBAH di OPS_PINDAH_TIM_TO + WO terkirim. */
+export const bolehPindahDariDaftar = (sesi, t) =>
+  (Array.isArray(sesi?.menu) ? sesi.menu : []).some((m) => m.kode === MENU_PINDAH && m.aksi === 'UBAH') && bolehPindah(t);
+
 /** Cari (semua kata) di kode, jenis, penyulang, section, gardu, tiang, tim inspeksi, tim tindak lanjut. */
 export function cocokCari(t, kata) {
   const k = teks(kata).toLowerCase().split(/\s+/).filter(Boolean);
@@ -87,6 +96,9 @@ export function dataTeruskan(t, timId, catatan) {
   const c = String(catatan || '').trim();
   return { temuanId: t.temuanId, timId, ...(c ? { catatan: c } : {}), revision: Number(t.revision) || 1 };
 }
+
+/** Data pindahWo: bentuk sama dengan teruskanWo. */
+export const dataPindah = (t, timId, catatan) => dataTeruskan(t, timId, catatan);
 
 /**
  * v1.0.58: tampilan sementara sesudah Kirim WO ditekan (pengiriman jalan di latar): temuan langsung TERKIRIM ke tim terpilih.
@@ -127,6 +139,27 @@ export function urlPeta(k) {
   return 'https://www.google.com/maps?q=' + m[1] + ',' + m[2];
 }
 
+/**
+ * 9 Des 2026 (Ketua): nama berkas unduhan foto WO = `<kode temuan>_P<n>_<SLOT>.jpg`
+ * (mis. TJR0032_P1_SEBELUM.jpg). pekerjaan kosong = foto temuan / tiang.
+ */
+export function namaUnduhFotoWo(kodeTemuan, { pekerjaan, slot } = {}) {
+  const k = String(kodeTemuan || '').trim().replace(/[^A-Za-z0-9_.-]/g, '') || 'WO';
+  return [k, pekerjaan ? 'P' + pekerjaan : '', String(slot || '').toUpperCase()].filter(Boolean).join('_');
+}
+
+/** Unduh satu foto WO ukuran PENUH langsung dari daftar (tanpa membuka penampil). */
+export async function unduhFotoWo(api, f) {
+  const url = await muatFotoWo(api, f, 'PENUH');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = namaUnduhFotoWo(f.kode, { pekerjaan: f.pekerjaan, slot: f.slot }) + '.jpg';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 /* ===== foto dari server (getFotoWoAdmin, Drive privat) ===== */
 const tembolokFoto = { KECIL: new Map(), PENUH: new Map() };
 const BATAS_FOTO = { KECIL: 120, PENUH: 12 };
@@ -135,13 +168,30 @@ const BATAS_FOTO = { KECIL: 120, PENUH: 12 };
  * f = { temuanId, slot, tlId? }. Hasil Promise data URL. Gagal tidak disimpan (bisa dicoba lagi).
  * v1.0.47: foto KECIL disimpan di IndexedDB (fotoLokal.js) dan dibaca dari sana dulu: offline tetap tampil.
  */
+/** Jawaban foto dari server Hostinger yang hanya memberi penunjuk Drive ({ sumber: 'drive', fileId, link }) tanpa isi gambar. */
+export const fotoHanyaDiDrive = (j) => !!(j && j.data && j.data.sumber === 'drive' && !j.data.data);
+
+/** Data URL dari jawaban foto ({ data: { mime, data(base64) } }); '' bila tidak ada isi gambar. */
+export function urlFotoDariJawaban(j) {
+  const d = j && j.data;
+  return d && d.data ? 'data:' + (d.mime || 'image/jpeg') + ';base64,' + d.data : '';
+}
+
 export function muatFotoWo(api, f, ukuran = 'KECIL', aksi = 'getFotoWoAdmin') {   // v1.0.50 aksi: getFotoPetaTemuan (menu peta)
   const peta = tembolokFoto[ukuran];
   const k = [f.temuanId, f.tlId || '', f.slot].join('|');
   if (!peta.has(k)) {
     const data = { temuanId: f.temuanId, slot: f.slot, ukuran, ...(f.tlId ? { tlId: f.tlId } : {}) };
-    const server = () => api(aksi, data, { batasMs: ukuran === 'PENUH' ? 90000 : 60000 })
-      .then((j) => 'data:' + (j.data.mime || 'image/jpeg') + ';base64,' + j.data.data);
+    const batasMs = ukuran === 'PENUH' ? 90000 : 60000;
+    // 11 Des 2026: foto lama hanya di Drive (server Hostinger menjawab sumber 'drive') = ulangi SATU kali lewat Apps Script (jalur lama membaca file Drive).
+    // Yang disimpan (tembolok / IndexedDB) tetap hanya data URL gambar, bukan jawaban penunjuk Drive.
+    const server = () => api(aksi, data, { batasMs })
+      .then((j) => (fotoHanyaDiDrive(j) ? api(aksi, data, { batasMs, jalur: 'appsscript' }) : j))
+      .then((j) => {
+        const url = urlFotoDariJawaban(j);
+        if (!url) throw new GalatApi('FOTO_TIDAK_ADA');
+        return url;
+      });
     const janji = ukuran !== 'KECIL' ? server()
       : bacaFotoLokal('wo|' + k).catch(() => null).then((ada) => ada || server().then((url) => { simpanFotoLokal('wo|' + k, url).catch(() => {}); return url; }));
     janji.catch(() => { if (peta.get(k) === janji) peta.delete(k); });
@@ -169,4 +219,15 @@ export function teksWaTemuan(t, { fotoTerlampir = false } = {}) {
     + 'Lokasi : ' + lokasi + '\n\n'
     + 'Foto Temuan : ' + foto + '\n\n'
     + '*Segera Tindak Lanjut🔥🔥🔥*';
+}
+
+/** Baris KPI zona hijau Penerusan WO (spec 2026-11-21 §6) dari data.ringkas; belum diteruskan > 0 = angka perhatian. */
+export function kpiPenerusan(r = {}) {
+  const n = (k) => Number(r[k]) || 0;
+  return [
+    { kunci: 'baru', label: 'Belum diteruskan', nilai: n('baru'), sub: n('ganda') ? n('ganda') + ' WO ganda' : 'perlu diteruskan ke tim', bahaya: n('baru') > 0 },
+    { kunci: 'terkirim', label: 'Terkirim ke tim', nilai: n('terkirim'), sub: 'menunggu dikerjakan', bahaya: false },
+    { kunci: 'dikerjakan', label: 'Dikerjakan', nilai: n('dikerjakan'), sub: 'sedang di lapangan', bahaya: false },
+    { kunci: 'selesai', label: 'Selesai', nilai: n('selesai'), sub: 'foto sesudah lengkap', bahaya: false },
+  ];
 }

@@ -1,4 +1,5 @@
-/* Palet SiSi "Hijau Rimba" (spec 2026-11-11-desain-hijau-rimba): hijau tua rimba, kuning petir logo, netral kehijauan.
+/* Palet SiSi "Hijau Rimba" (spec 2026-11-11-desain-hijau-rimba) + 60-30-10 "Hijau Mengalir" (spec 2026-11-21-hijau-mengalir):
+   hijau tua rimba 60, gading 30, emas 10, kuning petir logo hanya untuk aktif / bertegangan.
    Nama token tetap (dipakai seluruh halaman); nilai sama dengan mobile/lib/theme/app_colors.dart. Kontras diperiksa: npm run kontras. */
 :root {
   --brand-950: #0d2a1d;
@@ -10,10 +11,10 @@
   --brand-100: #d6e9da;
   --brand-50: #eef5ef;
 
-  --accent-700: #725a00;
+  --accent-700: #6b520a;
   --accent-600: #ffd21e;    /* petir logo: hanya untuk aktif / bertegangan / perhatian */
   --accent-400: #ffe15e;
-  --accent-100: #fff6c8;
+  --accent-100: #f3e8c6;
 
   --neutral-950: #121c17;
   --neutral-900: #1b2822;
@@ -21,20 +22,20 @@
   --neutral-500: #5c6f65;
   --neutral-400: #8a9a91;
   --neutral-300: #b3c1b9;
-  --neutral-200: #ccd7d0;
-  --neutral-150: #dbe4de;
-  --neutral-100: #e7eee9;
-  --neutral-50: #f1f5f2;
-  --surface: #f7faf8;
+  --neutral-200: #d8cdb0;
+  --neutral-150: #e6dcc2;
+  --neutral-100: #efe7d2;
+  --neutral-50: #f6f1e4;   /* latar halaman = gading */
+  --surface: #f6f1e4;      /* panel Login = gading */
 
   --red-700: #a63a3a;
   --red-600: #c04a4a;
   --red-100: #fae4e4;
   --success-700: #1f6b45;
   --success-600: #28804f;
-  --success-100: #dff0e4;
+  --success-100: #e3efe5;
 
-  --putih: #fff;            /* permukaan kartu / bilah; gelap = #16231c */
+  --putih: #fffdf7;         /* permukaan kartu = gading terang; gelap = #16231c. Yang wajib putih murni (logo, QR) tulis #fff */
   --isi-utama: #1f6b45;     /* latar tombol / pil terisi (teks --di-isi) */
   --pil-aktif: #153f2c;
   --utama-hover: #1a5238;
@@ -53,11 +54,34 @@
   --bar-hover: rgba(255, 255, 255, .1);
   --bar-kaca: rgba(255, 255, 255, .07);
   --latar-dasar: #153f2c;
+  /* 60-30-10 Hijau Mengalir (spec 2026-11-21): zona hijau menyatu dengan bilah, isi di gading, emas untuk angka / garis / ornamen */
+  --zona-hijau: #153f2c;
+  --gading: #f6f1e4;
+  --gading-terang: #fffdf7;
+  --garis-gading: #e6dcc2;
+  --garis-gading-halus: #efe7d2;
+  --emas: #c9a227;          /* garis, ornamen, angka di hijau; JANGAN untuk teks di gading (2,4:1) */
+  --emas-terang: #e8cf73;
+  --emas-gelap: #a8871f;
+  --emas-teks: #7a5f0c;     /* teks emas di atas gading */
+  --emas-logam: linear-gradient(135deg, #e8cf73, #c9a227 55%, #a8871f);
+  /* pola guilloché emas (artboard G): dua gelombang berjalin + dua gelombang tipis, ubin 80 x 28; dipakai bilah atas + zona hijau */
+  --pola-guilloche: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28'%3E%3Cg fill='none' stroke='%23c9a227' stroke-width='.8'%3E%3Cpath d='M0 14Q20 0 40 14T80 14'/%3E%3Cpath d='M0 14Q20 28 40 14T80 14'/%3E%3Cpath d='M0 4Q20 18 40 4T80 4' opacity='.55'/%3E%3Cpath d='M0 24Q20 10 40 24T80 24' opacity='.55'/%3E%3C/g%3E%3C/svg%3E");
+  /* tekstur grain artboard G: noise putih halus (alfa .05), ubin 160 px tersambung; di atas hijau bilah atas + zona hijau */
+  --tekstur-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --di-hijau: #fff;
+  --di-hijau-redup: #b9cfc1;
+  --angka-bahaya-di-hijau: #f2a7a7;
+  --status-terus-latar: #e6ecf3;   /* status Diteruskan: satu-satunya pemakaian biru */
+  --status-terus-teks: #2c4a6b;
   color-scheme: light;
 
   /* gradien header / latar SiSi */
   --gradien-sisi: linear-gradient(135deg, #0b2418 0%, #153f2c 55%, #1f6b45 100%);
   --font: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-teks: "Source Sans 3", "Segoe UI", Roboto, system-ui, sans-serif;   /* teks + angka tabel Rekap Temuan / Har / Workplan (font.css) */
+  --font-judul: Fraunces, Georgia, serif;                              /* judul + angka KPI (font.css) */
+  --font-kode: "IBM Plex Mono", ui-monospace, Consolas, monospace;   /* label FEEDER, kode WO / tiang */
 }
 
 /* Tema gelap: skala netral dibalik, tint merek jadi gelap, teks merek jadi hijau terang. Dipasang lewat <html data-tema="gelap"> (tema.js). */
@@ -73,6 +97,8 @@
   --isi-setuju: #23784a; --isi-setuju-hover: #28804f; --isi-bahaya: #a63a3a; --isi-bahaya-hover: #b84444;
   --latar-dasar: #0b1510;
   --bar-latar: #0d2a1d;
+  --zona-hijau: #0d2a1d; --gading: #0f1a14; --gading-terang: #16231c; --garis-gading: #2a3b31; --garis-gading-halus: #213128;
+  --emas-teks: #d9b84a; --status-terus-latar: #1c2a3a; --status-terus-teks: #a9c4e3;
   color-scheme: dark;
 }
 

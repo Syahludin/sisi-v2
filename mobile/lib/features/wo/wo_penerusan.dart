@@ -191,7 +191,7 @@ class PenerusanWo extends ChangeNotifier {
             x
               ..status = gagal
               ..galatSinyal = false
-              ..galat = pesanWo(e.kode);
+              ..galat = pesanWo(e.kode, kolom: e.kolom);
           }
         } catch (_) {
           _tundaSinyal(x);

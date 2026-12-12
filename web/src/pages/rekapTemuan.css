@@ -1,0 +1,65 @@
+/* Rekap Temuan Inspeksi per penyulang + popup rincian (desain 26 Nov 2026: docs/superpowers/specs/mockup/rekap-temuan.html). */
+.rt { font-family: var(--font-teks); color: #1b2a22; font-variant-numeric: tabular-nums; }
+.rt-spacer { flex: 1; }
+.rt-bar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto; margin: 0 0 10px; min-height: 50px; padding-bottom: 2px; }
+.rt-bar > * { flex: none; }
+.rt-bar > .rt-spacer { flex: 1 1 0; min-width: 8px; }
+.rt-bar-progres { width: 240px; }
+.rt-objek { display: inline-flex; gap: 6px; }
+.rt-objek button { height: 34px; padding: 0 14px; border: 1px solid #1f5f3f; background: #fff; color: #1f5f3f; border-radius: 8px; cursor: pointer; font: 600 14px var(--font-teks); }
+.rt-objek button.aktif { background: #1f5f3f; color: #fff; }
+.rt-filter { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; margin: 0 0 10px; padding: 8px 12px; background: #f3f7f4; border: 1px solid #d5ddd8; border-radius: 10px; white-space: nowrap; }
+.rt-filter-judul { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #5b6b62; }
+.rt-reset { border: 0; background: none; font: 600 13px var(--font-teks); color: #8e2418; cursor: pointer; text-decoration: underline; }
+.rt-legenda { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #5b6b62; }
+.rt-lg { display: inline-block; width: 12px; height: 10px; border: 1px solid #cfd6d2; margin-left: 8px; }
+.rt-lg--selesai { background: #1f5f3f; } .rt-lg--proses { background: repeating-linear-gradient(45deg, #e0a21b 0 3px, #fbe9bd 3px 6px); } .rt-lg--belum { background: #e3e8e5; }
+.rt-gulir { overflow-x: auto; border: 1px solid #d5ddd8; border-radius: 8px; }
+.rt-tabel { border-collapse: collapse; width: 100%; background: #fff; }
+.rt-tabel th, .rt-tabel td { border: 1px solid #d5ddd8; padding: 6px 8px; text-align: center; }
+.rt-tabel th { background: #1f5f3f; color: #fff; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+.rt-tabel .rt-kiri { text-align: left; white-space: nowrap; }
+.rt-kol-progres { min-width: 230px; }
+.rt-peny td { background: #e6f1ea; font-weight: 700; cursor: pointer; font-size: 16px; }
+.rt-peny td.rt-kiri { font: 700 15px var(--font-judul); letter-spacing: .04em; }
+.rt-peny small { margin-left: 10px; font: 400 12px var(--font-teks); color: #5b6b62; }
+.rt-baris-tombol, .rt-panah { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.rt-sec td.rt-kiri { padding-left: 24px; font-weight: 600; }
+.rt-panah { width: 22px; color: #1f5f3f; font-weight: 700; }
+.rt-nomor { display: inline-block; min-width: 18px; margin-right: 6px; color: #1f5f3f; }
+.rt-angka { border: 0; background: none; color: #0b63c5; font: 700 16px var(--font-teks); cursor: pointer; text-decoration: underline; padding: 1px 6px; border-radius: 4px; }
+.rt-angka:hover { background: #dcebfb; }
+.rt-angka--tuntas { color: #2f7a4f; text-decoration: none; }
+.rt-total { background: #f3f7f4; font-weight: 700; }
+.rt-nol { color: #b6c2bb; }
+.rt-jenis-baris td { background: #fafcfb; font-size: 13px; }
+.rt-jenis-baris td.rt-kiri { padding-left: 46px; }
+.rt-kel { text-align: left !important; padding-left: 12px !important; color: #5b6b62; font-size: 12px; }
+.rt-volume { white-space: nowrap; } .rt-volume b { font-size: 15px; }
+.rt-tier { display: inline-block; margin-left: 6px; border-radius: 10px; padding: 0 8px; font-size: 11.5px; font-weight: 700; }
+.rt-tier--1 { background: #f8d9d5; color: #8e2418; } .rt-tier--2 { background: #fbe9bd; color: #7a5600; }
+.rt-sat { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: #1f5f3f; background: #e6f1ea; border: 1px solid #bfdccb; border-radius: 4px; padding: 0 6px; }
+.rt-catatan { margin: 6px 0 0; font-size: 12px; color: #5b6b62; }
+.rt-muat { padding: 24px 0; }
+
+.rt-pop-ringkas { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 8px; font-size: 14px; }
+.rt-jenis { margin-top: 10px; }
+.rt-jenis-kepala { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: #e6f1ea; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: 14px var(--font-teks); text-align: left; }
+.rt-jenis-kepala small { color: #5b6b62; font-size: 12px; }
+.rt-temuan { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; border: 1px solid #d5ddd8; border-left: 4px solid #8cc3a3; border-radius: 8px; padding: 8px 10px; margin-top: 6px; background: #fff; }
+.rt-temuan-isi { display: flex; flex-direction: column; font-size: 13.5px; min-width: 0; } .rt-temuan-isi small { color: #5b6b62; font-size: 12px; }
+.rt-status { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.rt-status--baru { background: #dcebfb; color: #0b4a95; } .rt-status--onprogress { background: #fbe9bd; color: #7a5600; } .rt-status--selesai { background: #d8ecdf; color: #215a3a; }
+.rt-aksi { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid #d5ddd8; }
+.rt-hasil { margin-top: 10px; padding: 8px 10px; background: #f3f7f4; border-radius: 8px; font-size: 13.5px; }
+
+/* 26 Nov 2026: setiap angka yang membuka kartu memakai pembungkus pil (seperti lencana bulan terakhir diinspeksi). */
+.rt-angka, .wm-angka, .cp-har-klik { display: inline-block; min-width: 34px; border: 1px solid #b9d2f3; background: #e3eefb; color: #0b4a95; border-radius: 12px; padding: 2px 11px; font: 700 14px var(--font-teks); text-decoration: none; cursor: pointer; }
+.rt-angka:hover, .wm-angka:hover, .cp-har-klik:hover { background: #cfe2fa; border-color: #0b63c5; }
+.rt-angka--tuntas { background: #d8ecdf; border-color: #a9d3b8; color: #215a3a; }
+.rt-angka--tuntas:hover { background: #c4e3d0; border-color: #1f5f3f; }
+
+.rt-sectionp { margin-top: 10px; border: 1px solid #d5ddd8; border-radius: 10px; overflow: hidden; }
+.rt-section-kepala { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: #dfeee5; padding: 8px 12px; cursor: pointer; font: 14px var(--font-teks); text-align: left; }
+.rt-section-kepala small { color: #4a5a52; font-size: 12px; }
+.rt-section-isi { padding: 0 10px 10px; }

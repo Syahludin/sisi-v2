@@ -3,6 +3,7 @@
 library;
 
 import '../../core/kode_error.dart';
+import '../../widgets/sel_kpi.dart';
 
 /// status_wo di SiSi_Temuan: '' (belum diteruskan) -> TERKIRIM -> DIKERJAKAN -> SELESAI.
 class StatusWo {
@@ -27,6 +28,13 @@ class StatusWo {
 
   /// Admin masih boleh memindah / menarik WO.
   static bool bolehPindah(String s) => s.trim() == baru || s.trim() == terkirim;
+}
+
+/// Nama berkas saat foto WO diunduh ke Galeri: `<kode temuan>_P<n>_<SLOT>.jpg`
+/// (mis. `TJR0032_P1_SEBELUM.jpg`). [pekerjaan] kosong untuk foto temuan/tiang.
+String namaUnduhFotoWo(String kodeTemuan, {int? pekerjaan, required String slot}) {
+  final k = kodeTemuan.trim().replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '');
+  return [k.isEmpty ? 'WO' : k, if (pekerjaan != null) 'P$pekerjaan', slot.trim().toUpperCase()].join('_');
 }
 
 /// Slot foto pekerjaan WO (urutan tampil).
@@ -324,10 +332,43 @@ String statusTampilWo(Map<String, dynamic> t) {
   return StatusWo.label(statusWoDari(t));
 }
 
+/// 30 Nov 2026 (pendekatan B): nama isian untuk FIELD_WAJIB. Kunci = nama kolom skema backend; server sudah mengirimnya
+/// di `kolom` (0103_Router.js KODE_VALIDASI_KOLOM_). Tanpa peta ini petugas hanya melihat "ada isian wajib kosong".
+const Map<String, String> labelIsianWo = {
+  'koordinat': 'Koordinat pekerjaan',
+  'diameter': 'Diameter batang',
+  'sectionId': 'Section',
+  'nomorTiang': 'Nomor tiang',
+  'jenisId': 'Jenis pekerjaan',
+  'jumlah': 'Jumlah',
+  'rincian': 'Daftar pekerjaan / material',
+  'namaPekerjaan': 'Pekerjaan',
+  'pekerjaanLainnya': 'Keterangan pekerjaan',
+  'pekerjaan': 'Jenis pekerjaan',
+  'materialId': 'Material',
+  'kepemilikan': 'Kepemilikan material',
+  'id': 'ID baris',
+  'lat': 'Titik GPS foto',
+  'lng': 'Titik GPS foto',
+  'alasan': 'Alasan',
+  'daerah': 'Daerah / nama jalan',
+  'jumlahGawang': 'Jumlah gawang',
+  'tlId': 'ID pekerjaan',
+  'temuanId': 'ID temuan',
+  'idBaris': 'ID isian',
+  'revision': 'Revisi data',
+};
+
 /// v1.0.12: pesan galat layar WO. TIM_TIDAK_VALID dan FOTO_BELUM_LENGKAP sudah dipakai modul lain (Yandal, BA) dengan
 /// arti berbeda di KodeError, jadi versi WO ditulis di sini.
-String pesanWo(String kode) {
+/// [kolom] = nama isian dari server (ApiException.kolom); FIELD_WAJIB jadi menyebut isian yang kosong.
+String pesanWo(String kode, {String? kolom}) {
+  if (kode == 'FIELD_WAJIB' && kolom != null && kolom.isNotEmpty) {
+    return "Isian wajib '${labelIsianWo[kolom] ?? kolom}' masih kosong. Lengkapi lalu simpan lagi.";
+  }
   switch (kode) {
+    case 'FIELD_WAJIB': // tanpa nama isian (APK/server lama): pesan umum yang jelas
+      return 'Ada isian wajib yang masih kosong. Lengkapi lalu simpan lagi.';
     case 'TIM_TIDAK_VALID':
       return 'Tim tujuan tidak aktif atau bukan tim ROW / Hartek / Yandal.';
     case 'FOTO_BELUM_LENGKAP':
@@ -387,3 +428,10 @@ String teksWaTemuanWo(Map<String, dynamic> t, {bool fotoTerlampir = false}) {
       'Foto Temuan : $foto\n\n'
       '*Segera Tindak Lanjut🔥🔥🔥*';
 }
+
+/// KPI zona hijau WO tim (spec 2026-11-21-hijau-mengalir §9): baru > 0 = angka perhatian.
+List<SelKpi> kpiWoTim(int baru, int dikerjakan, int selesai) => [
+      SelKpi('Baru', '$baru', sub: 'belum dimulai', bahaya: baru > 0),
+      SelKpi('Dikerjakan', '$dikerjakan', sub: 'di lapangan'),
+      SelKpi('Selesai', '$selesai', sub: 'sudah dilaporkan'),
+    ];

@@ -29,7 +29,10 @@ void main() {
   Map<String, dynamic> server({required int rev, bool tertunda = false, List<Map<String, dynamic>>? c4a}) => {
         'revision': rev,
         'tertunda': tertunda,
-        'c4a': c4a ?? [{'id': 'a', 'penyulang': 'TB-01', 'realisasiKms': 4.57, 'temuan': 'Pohon', 'tindakLanjut': '', 'eksekusi': '', 'keterangan': ''}],
+        'c4a': c4a ??
+            [
+              {'id': 'a', 'penyulang': 'TB-01', 'realisasiKms': 4.57, 'temuan': 'Pohon', 'tindakLanjut': '', 'eksekusi': '', 'keterangan': ''}
+            ],
       };
 
   test('timeout lalu berhasil: payload dikirim ulang persis sama (revision sama)', () async {
@@ -101,8 +104,23 @@ void main() {
     const b = C4aItem(id: 'b', sectionId: 's2', penyulang: 'TB-02', section: 'Y', jumlahTiang: 5, temuanRow: 1);
     final kirim = LaporanUp3Repository.dataUiw(tanggal: '2026-10-07', revision: 0, cuaca: 'Cerah', c4a: [a, b]);
     Map<String, dynamic> j(C4aItem c) => {...c.keServer(), 'penyulang': c.penyulang, 'section': c.section};
-    expect(LaporanUp3Repository.isiSama('UIW', kirim, {'cuaca': 'Cerah', 'c4a': [j(b), j(a)]}), isTrue);
-    expect(LaporanUp3Repository.isiSama('UIW', kirim, {'cuaca': 'Hujan', 'c4a': [j(a), j(b)]}), isFalse);
-    expect(LaporanUp3Repository.isiSama('UIW', kirim, {'cuaca': 'Cerah', 'c4a': [j(a)]}), isFalse);
+    expect(
+        LaporanUp3Repository.isiSama('UIW', kirim, {
+          'cuaca': 'Cerah',
+          'c4a': [j(b), j(a)]
+        }),
+        isTrue);
+    expect(
+        LaporanUp3Repository.isiSama('UIW', kirim, {
+          'cuaca': 'Hujan',
+          'c4a': [j(a), j(b)]
+        }),
+        isFalse);
+    expect(
+        LaporanUp3Repository.isiSama('UIW', kirim, {
+          'cuaca': 'Cerah',
+          'c4a': [j(a)]
+        }),
+        isFalse);
   });
 }

@@ -11,14 +11,16 @@ import '../pages/penerusanWo.css';
  * (useKirimWo.jsx), jadi dialog tidak menunggu server dan tidak menampilkan galat sendiri.
  */
 /** Pilih tim tujuan (dikelompokkan ROW / Hartek / Yandal) + catatan, lalu teruskanWo. */
-export default function DialogTeruskanWo({ t, tim, onTutup, onKirim }) {
+export default function DialogTeruskanWo({ t, tim, onTutup, onKirim, mode = 'teruskan' }) {
   const [timId, setTimId] = useState('');
   const [catatan, setCatatan] = useState('');
   useEffect(() => {
     if (!t) return;
     setTimId(''); setCatatan(t.wo?.catatanAdmin || '');
   }, [t]);
-  const grup = useMemo(() => grupTim(tim), [tim]);
+  const pindah = mode === 'pindah';
+  const timAsal = pindah ? t?.wo?.timId : '';
+  const grup = useMemo(() => grupTim(timAsal ? (tim || []).filter((x) => x.timId !== timAsal) : tim), [tim, timAsal]);
   const galatC = galatCatatan(catatan);
   const kirim = () => {
     const pilih = tim.find((x) => x.timId === timId);
@@ -26,10 +28,11 @@ export default function DialogTeruskanWo({ t, tim, onTutup, onKirim }) {
     onKirim(t, pilih, catatan.trim());
   };
   return (
-    <Dialog buka={!!t} judul="Teruskan WO ke tim" sub={t ? t.kodeTemuan + ' · ' + (t.jenisTemuan || 'Temuan') : ''} onTutup={onTutup} lebar="min(560px, 94vw)">
+    <Dialog buka={!!t} judul={pindah ? 'Pindah tim WO' : 'Teruskan WO ke tim'} sub={t ? t.kodeTemuan + ' · ' + (t.jenisTemuan || 'Temuan') : ''} onTutup={onTutup} lebar="min(560px, 94vw)">
       {t && (
         <>
           <p className="pw-lokasi-dialog">{lokasiTemuan(t) || '-'}</p>
+          {pindah && <p className="pw-catatan">Tim sekarang: <b>{t.wo?.tim || '-'}</b></p>}
           {!grup.length && <p className="k-kosong">Belum ada tim ROW / Hartek / Yandal yang aktif di db_Tim.</p>}
           <div className="pw-tim" role="radiogroup" aria-label="Tim tujuan">
             {grup.map((g) => (
@@ -52,7 +55,7 @@ export default function DialogTeruskanWo({ t, tim, onTutup, onKirim }) {
           <div className="k-dialog-aksi">
             <button type="button" className="k-tombol k-tombol--teks" onClick={onTutup}>Batal</button>
             <button type="button" className="k-tombol k-tombol--utama" onClick={kirim} disabled={!timId || !!galatC}>
-              <Ikon nama="kanan" ukuran={16} />Kirim WO
+              <Ikon nama={pindah ? 'ulang' : 'kanan'} ukuran={16} />{pindah ? 'Pindahkan WO' : 'Kirim WO'}
             </button>
           </div>
         </>

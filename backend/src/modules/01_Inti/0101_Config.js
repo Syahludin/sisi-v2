@@ -15,20 +15,43 @@ var CFG_WAJIB_ = ['ENV', 'MASTER_SHEET_ID', 'AUTH_SHEET_ID', 'KODE_ULP', 'ADMIN_
  * Project Settings tidak penuh (batas tampil 50). Properti tersendiri tetap MENANG (ganti darurat lewat Settings tetap
  * jalan). Hanya nama ID (KONFIG_JSON_POLA_) yang diambil dari CFG_JSON; rahasia / ENV / ADMIN_EMAIL tetap tersendiri.
  */
-var KONFIG_JSON_POLA_ = /^([A-Z0-9_]+_(SHEET|FOLDER)_ID|SHEET_GARDU_[A-Z0-9_]+)$/;
+var KONFIG_JSON_POLA_ = /^([A-Z0-9_]+_(SHEET|FOLDER|FILE)_ID|SHEET_GARDU_[A-Z0-9_]+)$/;   // 25 Nov 2026: + _FILE_ID (UIW_FILE_ID)
+
+/**
+ * 25 Nov 2026: pengaturan API Hostinger (alamat + saklar, BUKAN rahasia) ikut digabung di CFG_JSON dengan aturan yang sama (properti tersendiri
+ * menang). Dibaca lewat propApi_. ADMIN_hapusKonfigTergabung TIDAK menghapusnya (saklar tiang / inspeksi tetap bisa diganti cepat lewat Settings).
+ * MYSQL_API_SECRET tetap properti sendiri.
+ */
+var KONFIG_API_POLA_ = /^(TIANG_API_URL|INSPEKSI_API_URL|MYSQL_API_URL|TIANG_TULIS_BEKU|INSPEKSI_TULIS_BEKU)$/;
+
+/**
+ * 11 Des 2026: pengaturan non-rahasia yang hanya DIBACA kode (versi / tautan update app, peta, paket + batas pemakaian Google,
+ * Cloud Run, menit pengingat, target harian, batas ruang foto, EAM) ikut digabung di CFG_JSON dengan aturan yang sama
+ * (properti tersendiri menang). Dibaca lewat propApi_ (CFG_JSON rusak tidak melempar). Yang DITULIS kode (mis. ATURAN_GARDU_UKUR_2_HARI),
+ * status berjalan, dan rahasia TIDAK ikut.
+ */
+var KONFIG_APP_POLA_ = /^(VERSI_APP_MINIMUM|WAJIB_VERSI_APP|CATATAN_UPDATE_APP|NOTIFIKASI_UPDATE_APP|LINK_UPDATE_APP|PETA_TILE_URL|PETA_OFFLINE_URL|PAKET_GOOGLE|BATAS_CLOUD_RUN_GIB_DETIK_BULAN|BATAS_PDF_REQUEST_BULAN|BATAS_PDF_VCPU_DETIK_BULAN|CLOUD_RUN_LAYANAN|CLOUD_RUN_PROJECT|PENGINGAT_ADMIN_MENIT|PENGINGAT_YANDAL_MENIT|TIANG_FOTO_BATAS_MB|EAM_EMAIL|TARGET_RABAS_HARIAN|TARGET_TEBANG_HARIAN)$/;
 
 /** Semua Script Properties + isi CFG_JSON (yang belum ada sebagai properti tersendiri). */
 function propertiKonfig_() {
   var p = PropertiesService.getScriptProperties().getProperties(), j = {};
   try { j = JSON.parse(p.CFG_JSON || '{}') || {}; } catch (e) { throw new SisiError_('CONFIG_TIDAK_VALID', 'CFG_JSON'); }
   Object.keys(j).forEach(function (k) {
-    if (KONFIG_JSON_POLA_.test(k) && typeof j[k] === 'string' && !p[k]) p[k] = j[k];
+    if ((KONFIG_JSON_POLA_.test(k) || KONFIG_API_POLA_.test(k) || KONFIG_APP_POLA_.test(k)) && typeof j[k] === 'string' && !p[k]) p[k] = j[k];
   });
   return p;
 }
 
 /** Satu nilai konfigurasi (properti tersendiri, lalu CFG_JSON), selalu string terpangkas. */
 function propKonfig_(k) { return String(propertiKonfig_()[k] || '').trim(); }
+
+/**
+ * Pengaturan API Hostinger (alamat / saklar): properti tersendiri, lalu CFG_JSON. CFG_JSON rusak TIDAK melempar (ping dan tulis tiang tidak boleh
+ * ikut mati): jatuh ke properti tersendiri saja.
+ */
+function propApi_(k) {
+  try { return propKonfig_(k); } catch (e) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
+}
 
 function cfg_() {
   var p = propertiKonfig_();
@@ -97,6 +120,8 @@ function cfg_() {
     UIW_FILE_ID: p.UIW_FILE_ID || '',
     UIW_FOTO_FOLDER_ID: p.UIW_FOTO_FOLDER_ID || '',
     UIW_UP3: p.UIW_UP3 || '',
+    // 29 Nov 2026: Petugas baris Inspeksi di file UIW bila laporan tidak punya pemilik ber-nama (mis. laporan migrasi C4A). Kosong = tetap PERLU_DATA.
+    UIW_PETUGAS_BAWAAN: p.UIW_PETUGAS_BAWAAN || '',
     GARDU_FOTO_FOLDER_ID: p.GARDU_FOTO_FOLDER_ID || '',   // v0.70.0: folder Drive privat foto BA gardu   // v0.67.0: spreadsheet Pengukuran Gardu Toboali (tab Rekap_BA, db_Gardu)   // v0.65.0: folder Drive foto P0 (privat)     // v0.63.0: SiSi_Yandal (yan_Shift, yan_Login)   // v0.51: SiSi_Laporan (lap_Harian, lap_C4A), file terpisah dari SiSi_ROW
     KODE_ULP: p.KODE_ULP,
     ADMIN_EMAIL: String(p.ADMIN_EMAIL).trim().toLowerCase(),

@@ -22,7 +22,8 @@ Sesi _sesi([String user = 'u-1']) => Sesi(
 class _GudangPalsu implements GudangHartek {
   final Map<String, String> isi = {};
   @override
-  Future<({String json, DateTime diambil})?> bacaMaster(String kunci) async => isi[kunci] == null ? null : (json: isi[kunci]!, diambil: DateTime.now());
+  Future<({String json, DateTime diambil})?> bacaMaster(String kunci) async =>
+      isi[kunci] == null ? null : (json: isi[kunci]!, diambil: DateTime.now());
   @override
   Future<void> tulisMaster(String kunci, String json) async => isi[kunci] = json;
   @override
@@ -129,7 +130,12 @@ void main() {
     http.Response json(Map<String, dynamic> j, [int status = 200]) => http.Response(jsonEncode(j), status);
 
     test('mengirim POST {action, data} ke <alamat>/tiang.php dengan header tiket; jawaban data dikembalikan', () async {
-      balasan = [(_) => json({'ok': true, 'data': {'x': 1}})];
+      balasan = [
+        (_) => json({
+              'ok': true,
+              'data': {'x': 1}
+            })
+      ];
       final api = buat();
       expect(api.aktif, isTrue);
       final r = await api.panggil(_sesi(), 'getTiangJalur', {'kode': 'PLS'});
@@ -137,26 +143,42 @@ void main() {
       final req = permintaan.single;
       expect(req.url.toString(), 'https://contoh.id/sisi-api/tiang.php');
       expect(req.headers['X-SiSi-Tiket'], 'tiket-1');
-      expect(jsonDecode(req.body), {'action': 'getTiangJalur', 'data': {'kode': 'PLS'}});
+      expect(jsonDecode(req.body), {
+        'action': 'getTiangJalur',
+        'data': {'kode': 'PLS'}
+      });
     });
 
     test('401 TIKET_KEDALUWARSA / TIKET_TIDAK_VALID: tiket baru SEKALI lalu ulang; tetap 401 = galat', () async {
-      balasan = [(_) => json({'ok': false, 'kode': 'TIKET_KEDALUWARSA'}, 401), (_) => json({'ok': true, 'data': {'ok': 'ya'}})];
+      balasan = [
+        (_) => json({'ok': false, 'kode': 'TIKET_KEDALUWARSA'}, 401),
+        (_) => json({
+              'ok': true,
+              'data': {'ok': 'ya'}
+            })
+      ];
       final api = buat();
       expect(await api.panggil(_sesi(), 'getSegmen', {}), {'ok': 'ya'});
       expect(permintaan.map((r) => r.headers['X-SiSi-Tiket']), ['tiket-1', 'tiket-2']);
 
-      balasan = [(_) => json({'ok': false, 'kode': 'TIKET_TIDAK_VALID'}, 401), (_) => json({'ok': false, 'kode': 'TIKET_TIDAK_VALID'}, 401)];
+      balasan = [
+        (_) => json({'ok': false, 'kode': 'TIKET_TIDAK_VALID'}, 401),
+        (_) => json({'ok': false, 'kode': 'TIKET_TIDAK_VALID'}, 401)
+      ];
       final b = buat();
       await expectLater(b.panggil(_sesi(), 'getSegmen', {}), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'TIKET_TIANG_TIDAK_VALID')));
       expect(permintaan.length, 2, reason: 'hanya satu pengulangan');
     });
 
     test('TIKET_DICABUT dan kode lain tidak diulang; kode diteruskan apa adanya', () async {
-      balasan = [(_) => json({'ok': false, 'kode': 'TIKET_DICABUT'}, 401)];
+      balasan = [
+        (_) => json({'ok': false, 'kode': 'TIKET_DICABUT'}, 401)
+      ];
       await expectLater(buat().panggil(_sesi(), 'getSegmen', {}), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'TIKET_DICABUT')));
       expect(permintaan.length, 1);
-      balasan = [(_) => json({'ok': false, 'kode': 'KONFLIK_REVISION'}, 409)];
+      balasan = [
+        (_) => json({'ok': false, 'kode': 'KONFLIK_REVISION'}, 409)
+      ];
       await expectLater(buat().panggil(_sesi(), 'simpanSegmen', {}), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'KONFLIK_REVISION')));
     });
 
@@ -206,7 +228,13 @@ void main() {
       Map<String, dynamic>? diterima;
       final lama = ApiClient(client: MockClient((req) async {
         diterima = jsonDecode(req.body) as Map<String, dynamic>;
-        return http.Response(jsonEncode({'ok': true, 'env': Env.name, 'data': {'dari': 'appsscript'}}), 200);
+        return http.Response(
+            jsonEncode({
+              'ok': true,
+              'env': Env.name,
+              'data': {'dari': 'appsscript'}
+            }),
+            200);
       }));
       balasan = [];
       final api = buat(alamat: '', lama: lama);
@@ -219,10 +247,13 @@ void main() {
     });
 
     test('aplikasi wajib update: tulis ditolak sebelum dikirim, baca (get*) tetap boleh', () async {
-      balasan = [(_) => json({'ok': true, 'data': {}})];
+      balasan = [
+        (_) => json({'ok': true, 'data': {}})
+      ];
       final api = buat();
       KunciUpdate.aktif.value = true;
-      await expectLater(api.panggil(_sesi(), 'simpanVerifikasiTiang', {}), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'UPDATE_APLIKASI_DULU')));
+      await expectLater(
+          api.panggil(_sesi(), 'simpanVerifikasiTiang', {}), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'UPDATE_APLIKASI_DULU')));
       expect(permintaan, isEmpty);
       expect(await api.panggil(_sesi(), 'getSegmen', {}), isEmpty);
     });

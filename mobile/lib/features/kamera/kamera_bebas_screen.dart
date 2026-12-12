@@ -125,7 +125,8 @@ class _KameraBebasScreenState extends State<KameraBebasScreen> with WidgetsBindi
     final akhir = _peta;
     _peta = null;
     if (akhir != null) WidgetsBinding.instance.addPostFrameCallback((_) => akhir.dispose());
-    _c?.dispose();
+    _tundaLepas?.cancel();
+    unawaited(_tutupAman(_c));
     _peristiwa?.cancel();
     if (_video) unawaited(SisiVideo.tutup()); // rekaman berjalan dihentikan dan tetap tersimpan
     super.dispose();
@@ -136,28 +137,64 @@ class _KameraBebasScreenState extends State<KameraBebasScreen> with WidgetsBindi
     if (_mintaIzin) return;
     if (_video) {
       // app ke latar = rekaman dihentikan (tersimpan) dan kamera dilepas; kembali = kamera video dinyalakan lagi
+      // 26 Nov 2026 (Samsung S): kedipan inactive<->resumed tidak boleh menghentikan rekaman; inactive menjadwalkan, resumed membatalkan.
       if (state == AppLifecycleState.inactive && _videoSiap) {
-        _genKamera++;
-        _videoSiap = false;
-        unawaited(SisiVideo.tutup());
-        if (mounted) setState(() {});
-      } else if (state == AppLifecycleState.resumed && !_videoSiap && _diAtas) {
-        unawaited(_bukaVideo());
+        _tundaLepas?.cancel();
+        _tundaLepas = Timer(const Duration(seconds: 5), _lepasVideo);
+      } else if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) && _videoSiap) {
+        _tundaLepas?.cancel();
+        _lepasVideo();
+      } else if (state == AppLifecycleState.resumed) {
+        if (_tundaLepas?.isActive ?? false) {
+          _tundaLepas!.cancel();
+        } else if (!_videoSiap && _diAtas) {
+          unawaited(_bukaVideo());
+        }
       }
       return;
     }
     final c = _c;
+    // 26 Nov 2026 (Samsung S): inactive <-> resumed berulang tiap beberapa detik; kamera tidak lagi dilepas pada kedipan
+    // (lihat kamera_screen.dart). inactive menjadwalkan pelepasan, resumed sebelum jeda habis membatalkannya.
     if (state == AppLifecycleState.inactive) {
-      _genKamera++;
-      _c = null;
-      c?.dispose();
-      if (mounted) setState(() {});
+      _tundaLepas?.cancel();
+      _tundaLepas = Timer(const Duration(seconds: 5), _lepasKamera);
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _tundaLepas?.cancel();
+      _lepasKamera();
+    } else if (state == AppLifecycleState.resumed && (_tundaLepas?.isActive ?? false)) {
+      _tundaLepas!.cancel();
     } else if (state == AppLifecycleState.resumed && c == null && _diAtas) {
       // Hanya saat layar ini yang tampil. Kalau ada halaman lain di atasnya (uji video, Foto Lokal, hasil), kamera Flutter yang
       // dibuka diam-diam di belakang direbut lagi oleh layar rekam video berikutnya dan dilepas di tengah jalan (CameraX dipakai
       // bersama satu proses), sehingga kamera video tertutup sendiri: layar hitam, galat 8. Dibuka lagi saat halaman itu ditutup.
       unawaited(_bukaKamera());
     }
+  }
+
+  Timer? _tundaLepas;
+
+  void _lepasVideo() {
+    if (!_videoSiap) return;
+    _genKamera++;
+    _videoSiap = false;
+    unawaited(SisiVideo.tutup());
+    if (mounted) setState(() {});
+  }
+
+  void _lepasKamera() {
+    final c = _c;
+    _genKamera++;
+    _c = null;
+    unawaited(_tutupAman(c));
+    if (mounted) setState(() {});
+  }
+
+  /// Pelepasan yang gagal tidak boleh menjadi galat tak tertangani (GALAT_DART PlatformException di log Samsung S).
+  Future<void> _tutupAman(CameraController? c) async {
+    try {
+      await c?.dispose();
+    } catch (_) {/* sudah terlepas */}
   }
 
   /// Hapus foto lokal yang lewat 3 bulan, lalu ambil yang terbaru untuk gambar mini.
@@ -181,7 +218,7 @@ class _KameraBebasScreenState extends State<KameraBebasScreen> with WidgetsBindi
       _videoSiap = false;
       _galat = null;
     });
-    await c?.dispose();
+    await _tutupAman(c);
     if (!_izinDitanya) {
       _izinDitanya = true;
       _mintaIzin = true;
@@ -409,11 +446,11 @@ class _KameraBebasScreenState extends State<KameraBebasScreen> with WidgetsBindi
           _zMin = _zMax = _zoom = 1;
         }
       } catch (_) {
-        await c.dispose();
+        await _tutupAman(c);
         rethrow;
       }
       if (!mounted || gen != _genKamera || _video) {
-        await c.dispose();
+        await _tutupAman(c);
         return;
       }
       setState(() {

@@ -34,18 +34,6 @@
 .jp-kal-legenda { display: flex; gap: 14px; margin: 10px 0 0; font-size: 11.5px; color: var(--neutral-500); }
 .jp-kal-legenda span { display: inline-flex; align-items: center; gap: 5px; }
 
-/* --- Ringkasan --- */
-.jp-angka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.jp-angka span { display: grid; padding: 9px 11px; border-radius: 10px; background: var(--neutral-50); border: 1px solid var(--neutral-150); }
-.jp-angka small { font-size: 11px; font-weight: 700; color: var(--neutral-500); }
-.jp-angka b { font-size: 20px; font-weight: 900; color: var(--brand-950); font-variant-numeric: tabular-nums; }
-.jp-angka--ok b { color: var(--success-700); }
-.jp-angka--batal b { color: var(--red-700); }
-.jp-dampak-ringkas { display: grid; gap: 8px; margin: 14px 0 0; }
-.jp-dampak-ringkas div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
-.jp-dampak-ringkas dt { color: var(--neutral-700); }
-.jp-dampak-ringkas dd { margin: 0; font-weight: 800; color: var(--brand-950); font-variant-numeric: tabular-nums; }
-
 /* --- Saring + tabel --- */
 .jp-saring { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .jp-saring select.k-input { width: auto; min-width: 160px; }

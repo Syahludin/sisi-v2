@@ -35,11 +35,12 @@ class ModulArsipTim {
   final String kode, endpoint, judul;
   final IconData ikon;
   final List<(String, int)> Function(Map<String, dynamic> doc) _ringkas;
-  final String Function(Map<String, dynamic> doc, Sesi s) _wa;
+  final String Function(Map<String, dynamic> doc, Sesi s, Map<String, String> satuanJenis) _wa;
   final List<BagianArsip> Function(Map<String, dynamic> doc) _rincian;
 
   List<(String, int)> ringkas(Map<String, dynamic> doc) => _ringkas(doc);
-  String waTeks(Map<String, dynamic> doc, Sesi s) => _wa(doc, s);
+  /// satuanJenis = satuan master per jenis temuan (hanya dipakai teks Inspeksi Jaringan; modul lain mengabaikannya).
+  String waTeks(Map<String, dynamic> doc, Sesi s, [Map<String, String> satuanJenis = const {}]) => _wa(doc, s, satuanJenis);
   List<BagianArsip> rincian(Map<String, dynamic> doc) => _rincian(doc);
 
   static final hartek = ModulArsipTim._('HARTEK', 'getArsipHartek', 'Laporan Hartek', Icons.edit_note_rounded, (d) {
@@ -50,7 +51,7 @@ class ModulArsipTim {
       ('Pekerjaan', pk.length),
       ('Material', pk.fold<int>(0, (a, k) => a + _daftar(k['material']).length)),
     ];
-  }, (d, s) {
+  }, (d, s, _) {
     final h = d['header'] is Map ? Map<String, dynamic>.from(d['header'] as Map) : <String, dynamic>{};
     return waTeksHartek(
         kodeHeader: _t(h['kodeHeader']), tanggal: _t(d['tanggal']), tim: s.timNama, ulp: s.ulp, header: h, objek: _daftar(d['objek']));
@@ -78,10 +79,11 @@ class ModulArsipTim {
       ('Temuan', r.fold<int>(0, (a, x) => a + _daftar(x['temuan']).length)),
       ('Total Tiang', r.fold<int>(0, (a, x) => a + _angka(x['totalTiang']).round())),
     ];
-  }, (d, s) => waTeksInsJar(
+  }, (d, s, satuanJenis) => waTeksInsJar(
           tanggalTampil: tanggalHartek(_t(d['tanggal'])),
           header: d['header'] is Map ? Map<String, dynamic>.from(d['header'] as Map) : <String, dynamic>{},
-          realisasi: _daftar(d['realisasi'])),
+          realisasi: _daftar(d['realisasi']),
+          satuanJenis: satuanJenis),
       (d) => [
             for (final r in _daftar(d['realisasi']))
               (
@@ -101,7 +103,7 @@ class ModulArsipTim {
       ('Temuan', r.fold<int>(0, (a, x) => a + _daftar(x['temuan']).length)),
       ('Masuk laporan', r.where((x) => x['masukLaporan'] == true).length),
     ];
-  }, (d, s) => waTeksInsDu(
+  }, (d, s, _) => waTeksInsDu(
           tanggalTampil: tanggalHartek(_t(d['tanggal'])),
           header: d['header'] is Map ? Map<String, dynamic>.from(d['header'] as Map) : <String, dynamic>{},
           realisasi: _daftar(d['realisasi'])),

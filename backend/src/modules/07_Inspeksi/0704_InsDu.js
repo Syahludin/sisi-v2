@@ -72,8 +72,8 @@ function kolomPeriodeInsDu_(p) {
 function headerInsDu_() {
   if (headerInsDu_.c) return headerInsDu_.c;
   return (headerInsDu_.c = {
-  // = insjar_header / db_Hartek_Header (kolom & urutan sama persis)
-  db_insdu_header: INSJAR_HEADER_.insjar_header.slice(),
+  // = insjar_header / db_Hartek_Header (kolom & urutan sama persis), TANPA kolom tier (milik Inspeksi Jaringan saja, 4 Des 2026)
+  db_insdu_header: INSJAR_HEADER_.insjar_header.filter(function (k) { return k !== 'tier'; }),
   db_insdu_realisasi: ['nomor', 'kode_header', 'kode_realisasi', 'tanggal', 'hari', 'ulp', 'tim',
     // gardu (salinan db_Gardu saat dipilih, untuk laporan; relasi tetap lewat gardu_id)
     'no_gardu', 'penyulang', 'section', 'alamat', 'kapasitas_kva', 'merk_trafo', 'tier',

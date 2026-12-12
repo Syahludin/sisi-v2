@@ -63,7 +63,7 @@ function ukurYandalRg_(garduId, noGardu) {
 function ukurInsDuRg_(garduId, noGardu) {
   if (!cfg_().INSDU_SHEET_ID) return [];
   var hasil = [];
-  tabelInsDu_(INSDU_SHEET_.PENGUKURAN).rows.forEach(function (r) {
+  barisInspeksi_(INSDU_SHEET_.PENGUKURAN).forEach(function (r) {
     if (String(r.gardu_id) !== garduId && teksRg_(r.no_gardu).toUpperCase() !== noGardu) return;
     ['LWBP', 'WBP'].forEach(function (p) {
       var a = p.toLowerCase() + '_';
@@ -86,8 +86,9 @@ function ukurInsDuRg_(garduId, noGardu) {
 function temuanRg_(garduId, noGardu) {
   if (!cfg_().TEMUAN_SHEET_ID) return [];
   var tl = [];
-  try { tl = tabelInsJar_(WO_TL_SHEET_).rows; } catch (e) { if (!e || e.kode !== 'SHEET_TIDAK_ADA') throw e; }
-  return tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.filter(function (t) {
+  try { tl = barisInspeksi_(WO_TL_SHEET_); } catch (e) { if (!e || e.kode !== 'SHEET_TIDAK_ADA') throw e; }
+  return barisInspeksi_(INSJAR_SHEET_.TEMUAN).filter(function (t) {
+    if (temuanBatalWo_(t)) return false;   // WO dihapus (BATAL)
     return String(t.gardu_id) === garduId || (noGardu && teksRg_(t.no_gardu).toUpperCase() === noGardu);
   }).map(function (t) {
     return {

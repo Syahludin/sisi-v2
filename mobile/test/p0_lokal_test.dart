@@ -54,7 +54,15 @@ void main() {
     expect(a.bolehFoto('PEKERJAAN'), isFalse, reason: 'Sebelum belum disimpan');
     expect(a.alasanBelumBoleh('PEKERJAAN'), 'Simpan foto Sebelum dulu.');
     expect(p0().alasanBelumBoleh('SESUDAH'), 'Ambil foto Pekerjaan dulu.');
-    expect([a.belumDisimpan, a.tahap, a.selesai], [['SEBELUM'], 'Simpan foto Sebelum', false]);
+    expect([
+      a.belumDisimpan,
+      a.tahap,
+      a.selesai
+    ], [
+      ['SEBELUM'],
+      'Simpan foto Sebelum',
+      false
+    ]);
     final k = a.denganFotoDikunci();
     expect([k.bolehAmbilUlang('SEBELUM'), k.bolehFoto('SEBELUM'), k.bolehFoto('PEKERJAAN'), k.belumDisimpan], [false, false, true, <String>[]]);
     expect(k.alasanTidakUlang('SEBELUM'), 'Foto Sebelum sudah disimpan, tidak bisa diambil ulang.');
@@ -69,7 +77,9 @@ void main() {
     expect(j['terkunci'], false);
     expect(FotoP0.dariJson(j).terkunci, isFalse);
     expect(FotoP0.dariJson({...j}..remove('terkunci')).terkunci, isTrue);
-    final x = p0(nama: 'Ganti FCO', foto: {'SEBELUM': f(0, lat: -3.012345, lng: 106.456789), 'PEKERJAAN': f(20), 'SESUDAH': f(75, lat: -3.0213, lng: 106.4568)});
+    final x = p0(
+        nama: 'Ganti FCO',
+        foto: {'SEBELUM': f(0, lat: -3.012345, lng: 106.456789), 'PEKERJAAN': f(20), 'SESUDAH': f(75, lat: -3.0213, lng: 106.4568)});
     expect(P0Lokal.dariJson(x.keJson()).foto['SESUDAH']!.terkunci, isTrue);
     expect(x.foto['SEBELUM']!.koordinat, '-3.012345,106.456789');
     expect(x.jarakKm!, closeTo(0.996, 0.01));
@@ -78,7 +88,8 @@ void main() {
     // v0.64.8: FORMAT PENUGASAN KHUSUS
     final r = p0(nama: 'ROW (Pangkas)').keJson();
     final y = P0Lokal.dariJson({...r, 'penyulang': 'Tanjung Labu', 'section': 'FCO Jar Tj. Sangkar - Tj. Sangkar', 'daerah': 'Tj . Sangkar'});
-    expect(teksWaP0(y, petugas: ['hartono pane', 'sufiyanto']),
+    expect(
+        teksWaP0(y, petugas: ['hartono pane', 'sufiyanto']),
         '*FORMAT PENUGASAN KHUSUS*\n\nPekerjaan : ROW (Pangkas)\nPenyulang : Tanjung Labu\nSection : FCO Jar Tj. Sangkar - Tj. Sangkar\n'
         'Daerah : Tj . Sangkar\nPetugas : hartono pane dan sufiyanto');
     final kosong = teksWaP0(p0(nama: 'Lain - Lain', lain: 'Ganti FCO'), petugas: ['A', 'B', 'C']);
@@ -121,8 +132,8 @@ void main() {
   });
 
   test('v0.65.12: durasi di bawah 1 menit tetap tampil (detik); durasi menit desimal dari server', () {
-    expect([teksDurasi(const Duration(seconds: 45)), teksDurasi(Duration.zero), teksDurasi(const Duration(seconds: -3))],
-        ['45 dtk', '0 dtk', '0 dtk']);
+    expect(
+        [teksDurasi(const Duration(seconds: 45)), teksDurasi(Duration.zero), teksDurasi(const Duration(seconds: -3))], ['45 dtk', '0 dtk', '0 dtk']);
     expect(teksDurasi(const Duration(minutes: 1, seconds: 30)), '1 mnt');
     expect([teksMenit(0.75), teksMenit(0.17), teksMenit(90), teksMenit('1,5'), teksMenit(null), teksMenit('x')],
         ['45 dtk', '10 dtk', '1 j 30 mnt', '1 mnt', '-', '-']);
@@ -139,10 +150,12 @@ void main() {
     expect(l, ['Pengecekan Gardu', 'Pengecekan Switching', pekerjaanLainLain]);
     expect(daftarPekerjaanP0(const []), [pekerjaanLainLain]);
     // v0.64.6: baris master "Lain - Lain" (bobot kosong) beda huruf / spasi tetap tidak dobel
-    expect(daftarPekerjaanP0([
-      {'modul': 'YANDAL', 'nama': 'LAIN  - lain', 'urutan': 999, 'aktif': true, 'bobot': null},
-      {'modul': 'YANDAL', 'nama': 'Ganti FCO', 'urutan': 1, 'aktif': true, 'bobot': 3},
-    ]), ['Ganti FCO', pekerjaanLainLain]);
+    expect(
+        daftarPekerjaanP0([
+          {'modul': 'YANDAL', 'nama': 'LAIN  - lain', 'urutan': 999, 'aktif': true, 'bobot': null},
+          {'modul': 'YANDAL', 'nama': 'Ganti FCO', 'urutan': 1, 'aktif': true, 'bobot': 3},
+        ]),
+        ['Ganti FCO', pekerjaanLainLain]);
   });
 
   test('watermark P0: label Kode P0 & Petugas, tanpa Diameter; watermark ROW tidak berubah', () {
@@ -163,22 +176,36 @@ void main() {
       labelSubTim: 'Petugas',
       tampilDiameter: false,
     );
-    expect(d.baris.map((b) => b.$1).toList(),
-        ['Kode P0', 'ULP', 'Tim', 'Petugas', 'Penyulang', 'Section', 'Waktu', 'Koordinat', 'Jenis Pekerjaan']);
+    expect(d.baris.map((b) => b.$1).toList(), ['Kode P0', 'ULP', 'Tim', 'Petugas', 'Penyulang', 'Section', 'Waktu', 'Koordinat', 'Jenis Pekerjaan']);
     expect(d.copyWith(waktu: t0).baris.map((b) => b.$1).first, 'Kode P0', reason: 'copyWith membawa label');
   });
 
   test('v0.65.0: status kirim P0: perluKirim (data, foto disimpan, final akhir shift), jawaban server, kode resmi', () {
     final a = p0(foto: {'SEBELUM': f(0), 'PEKERJAAN': f(20, kunci: false)});
-    expect([a.terkirim, a.perluKirim(akhirShift: false), a.slotDisimpan], [false, true, ['SEBELUM']]);
+    expect([
+      a.terkirim,
+      a.perluKirim(akhirShift: false),
+      a.slotDisimpan
+    ], [
+      false,
+      true,
+      ['SEBELUM']
+    ]);
     expect([a.kodeTampil, a.kodeWatermark], ['P0 #001', 'Y13-16130261008001-SHF1.001 P0 #001']);
-    final b = a.denganServer({'kodeP0': 'Y13-16130261008001-SHF1.001-P0.004', 'statusApproval': '', 'fotoServer': ['SEBELUM']});
+    final b = a.denganServer({
+      'kodeP0': 'Y13-16130261008001-SHF1.001-P0.004',
+      'statusApproval': '',
+      'fotoServer': ['SEBELUM']
+    });
     expect([b.terkirim, b.kodeTampil, b.kodeWatermark, b.foto['SEBELUM']!.terkirim, b.foto['PEKERJAAN']!.terkirim],
         [true, 'Y13-16130261008001-SHF1.001-P0.004', 'Y13-16130261008001-SHF1.001-P0.004', true, false]);
     expect(b.perluKirim(akhirShift: false), isFalse, reason: 'foto Pekerjaan belum disimpan = belum dikirim');
     expect(b.perluKirim(akhirShift: true), isTrue, reason: 'akhir shift: dikunci otomatis + tanda final');
-    final c = b.denganServer({'statusApproval': 'Rejected', 'alasanRejected': 'P0 Tidak Selesai', 'fotoServer': ['SEBELUM', 'PEKERJAAN']},
-        finalTerkirim: true);
+    final c = b.denganServer({
+      'statusApproval': 'Rejected',
+      'alasanRejected': 'P0 Tidak Selesai',
+      'fotoServer': ['SEBELUM', 'PEKERJAAN']
+    }, finalTerkirim: true);
     expect([c.perluKirim(akhirShift: true), c.statusApproval, c.alasanRejected, c.kodeResmi],
         [false, 'Rejected', 'P0 Tidak Selesai', 'Y13-16130261008001-SHF1.001-P0.004']);
     final e = a.denganError('WAKTU_DI_LUAR_SHIFT');
@@ -193,7 +220,8 @@ void main() {
   // ---------- v0.65.2: koordinat foto menyusul maks 30 detik ----------
   test('GpsSusulan.pilih: hanya sampel 0..30 detik sesudah jepret; sampel PERTAMA yang cukup akurat, selain itu yang terbaik', () {
     final j = DateTime.utc(2026, 10, 8, 3);
-    SampelSusulan s(int detik, double akurasi, {double lat = -3.0}) => (s: (lat: lat, lng: 106.5, akurasi: akurasi), t: j.add(Duration(seconds: detik)));
+    SampelSusulan s(int detik, double akurasi, {double lat = -3.0}) =>
+        (s: (lat: lat, lng: 106.5, akurasi: akurasi), t: j.add(Duration(seconds: detik)));
     expect(GpsSusulan.pilih([], j), isNull);
     expect(GpsSusulan.pilih([s(-5, 4), s(31, 4)], j), isNull, reason: 'sebelum jepret / lewat 30 detik = tidak dipakai');
     final a = GpsSusulan.pilih([s(20, 3, lat: -3.2), s(8, 12, lat: -3.1), s(4, 40)], j)!;
@@ -221,8 +249,20 @@ void main() {
   });
 
   test('watermark P0: baris Koordinat menandai susulan; ROW tidak berubah', () {
-    DataWatermark w({int? n}) => DataWatermark(kodeEksekusi: 'K', ulp: 'Toboali', tim: 'T', subTim: 'S', penyulang: null, section: null,
-        waktu: t0, koordinat: '-3.000000, 106.500000', akurasiM: 8, diameter: null, jenis: null, slot: 'Sebelum', gpsSusulanDetik: n);
+    DataWatermark w({int? n}) => DataWatermark(
+        kodeEksekusi: 'K',
+        ulp: 'Toboali',
+        tim: 'T',
+        subTim: 'S',
+        penyulang: null,
+        section: null,
+        waktu: t0,
+        koordinat: '-3.000000, 106.500000',
+        akurasiM: 8,
+        diameter: null,
+        jenis: null,
+        slot: 'Sebelum',
+        gpsSusulanDetik: n);
     String k(DataWatermark d) => d.baris.firstWhere((b) => b.$1 == 'Koordinat').$2;
     expect(k(w()), '-3.000000, 106.500000 (±8 m)');
     expect(k(w(n: 12)), '-3.000000, 106.500000 (±8 m, susulan 12 dtk)');
@@ -248,15 +288,24 @@ void main() {
 
   test('v0.66.0: switching: Sesudah P0 terkunci sampai ada foto arus; tambah setelah Sebelum disimpan; kirim data / arus / foto; JSON', () {
     SwitchingLokal w({Map<String, FotoP0> foto = const {}, List<double>? terkirim}) => SwitchingLokal(
-        id: 'w1', no: 1, sectionId: 's1', section: 'LBS A - LBS B',
+        id: 'w1',
+        no: 1,
+        sectionId: 's1',
+        section: 'LBS A - LBS B',
         indikator: const {'Remote': 'Nyala', 'Local': 'Padam', 'Protection': 'Nyala', 'Reclose': 'Nyala'},
-        arusR: 45, arusS: 47.5, arusT: 44, dibuat: t0, foto: foto, arusTerkirim: terkirim);
+        arusR: 45,
+        arusS: 47.5,
+        arusT: 44,
+        dibuat: t0,
+        foto: foto,
+        arusTerkirim: terkirim);
     final kosong = p0(nama: 'Pengecekan Switching', foto: {'SEBELUM': f(0), 'PEKERJAAN': f(5)});
     expect([kosong.butuhSwitching, kosong.bolehTambahSwitching, kosong.bolehFoto('SESUDAH')], [true, true, false]);
     expect(kosong.alasanBelumBoleh('SESUDAH'), 'Simpan data switching dan Foto Arus dulu.');
     expect(p0(nama: 'Pengecekan Switching', foto: {'SEBELUM': f(0, kunci: false)}).bolehTambahSwitching, isFalse);
     // v0.74.0: default helper = Pengecekan Gardu (butuh ukur gardu), jadi pekerjaan lain diuji dengan Ganti FCO
-    expect(p0(nama: 'Ganti FCO', foto: {'SEBELUM': f(0), 'PEKERJAAN': f(5)}).bolehFoto('SESUDAH'), isTrue, reason: 'pekerjaan lain tidak butuh switching');
+    expect(p0(nama: 'Ganti FCO', foto: {'SEBELUM': f(0), 'PEKERJAAN': f(5)}).bolehFoto('SESUDAH'), isTrue,
+        reason: 'pekerjaan lain tidak butuh switching');
     final tanpaArus = kosong.denganSwitching([w()]);
     expect([tanpaArus.adaSwitchingArus, tanpaArus.bolehFoto('SESUDAH')], [false, false]);
     final sw = w(foto: {'ARUS': f(6)});
@@ -269,8 +318,18 @@ void main() {
     expect(w().alasanBelumBoleh('GANGGUAN_2'), isNull);
     // v0.75.0: draf (foto sebelum Simpan): tidak dikirim, Sesudah terkunci, section terkunci, JSON bolak-balik
     final draf = SwitchingLokal(
-        id: 'w2', no: 1, sectionId: 's1', section: 'LBS A - LBS B', indikator: const {'Remote': 'Nyala'},
-        arusR: 0, arusS: 0, arusT: 0, dibuat: t0, foto: {'ARUS': f(6)}, disimpan: false, isianDraf: const {'R': '13'});
+        id: 'w2',
+        no: 1,
+        sectionId: 's1',
+        section: 'LBS A - LBS B',
+        indikator: const {'Remote': 'Nyala'},
+        arusR: 0,
+        arusS: 0,
+        arusT: 0,
+        dibuat: t0,
+        foto: {'ARUS': f(6)},
+        disimpan: false,
+        isianDraf: const {'R': '13'});
     final pDraf = kosong.denganSwitching([draf]);
     expect([draf.perluKirim, pDraf.adaSwitchingArus, pDraf.bolehFoto('SESUDAH'), pDraf.bolehTambahSwitching, pDraf.bolehUbahLokasi],
         [false, false, false, true, false]);
@@ -279,17 +338,41 @@ void main() {
     expect([jDraf.disimpan, jDraf.isianDraf['R'], jDraf.indikator['Remote'], jDraf.adaFotoArus], [false, '13', 'Nyala', true]);
     final disimpan = draf.disimpanDari(
         indikator: const {'Remote': 'Nyala', 'Local': 'Padam', 'Protection': 'Nyala', 'Reclose': 'Padam'},
-        arusR: 13, arusS: 14, arusT: 15, catatan: 'ok', dibuat: t0.add(const Duration(minutes: 7)));
+        arusR: 13,
+        arusS: 14,
+        arusT: 15,
+        catatan: 'ok',
+        dibuat: t0.add(const Duration(minutes: 7)));
     expect([disimpan.disimpan, disimpan.perluKirim, disimpan.isianDraf.isEmpty, disimpan.indikator['Reclose'], disimpan.foto.length],
         [true, true, true, 'Padam', 1]);
     expect(kosong.denganSwitching([disimpan]).bolehFoto('SESUDAH'), isTrue);
     expect(w().keJson().containsKey('disimpan'), isFalse);
     // kirim: data baru, arus diubah sesudah terkirim, foto belum terkirim
-    expect([w().perluKirimData, w(terkirim: [45, 47.5, 44]).perluKirimData, w(terkirim: [45, 47.5, 44]).denganArus(46, 47.5, 44).perluKirimData],
-        [true, false, true]);
+    expect([
+      w().perluKirimData,
+      w(terkirim: [45, 47.5, 44]).perluKirimData,
+      w(terkirim: [45, 47.5, 44]).denganArus(46, 47.5, 44).perluKirimData
+    ], [
+      true,
+      false,
+      true
+    ]);
     final terkirim = w(terkirim: [45, 47.5, 44]);
-    expect([terkirim.perluKirim, w(foto: {'ARUS': f(6)}, terkirim: [45, 47.5, 44]).perluKirim], [false, true]);
-    final dariServer = w(foto: {'ARUS': f(6)}).denganServer({'kodeSwitching': 'K-P0.001-SWC.001', 'fotoServer': ['ARUS']}, arusDikirim: [45, 47.5, 44]);
+    expect([
+      terkirim.perluKirim,
+      w(foto: {'ARUS': f(6)}, terkirim: [45, 47.5, 44]).perluKirim
+    ], [
+      false,
+      true
+    ]);
+    final dariServer = w(foto: {'ARUS': f(6)}).denganServer({
+      'kodeSwitching': 'K-P0.001-SWC.001',
+      'fotoServer': ['ARUS']
+    }, arusDikirim: [
+      45,
+      47.5,
+      44
+    ]);
     expect([dariServer.kodeResmi, dariServer.foto['ARUS']!.terkirim, dariServer.perluKirim], ['K-P0.001-SWC.001', true, false]);
     expect(kosong.denganSwitching([w()]).perluKirim(akhirShift: false), isTrue);
     // JSON P0 + switching
@@ -311,14 +394,21 @@ void main() {
     expect(sectionUntukPekerjaan(semua, 'Ganti FCO').length, 4);
     final sw = p0(nama: 'Pengecekan Switching', foto: {'SEBELUM': f(0)})
         .denganLokasi(penyulang: 'Kota', section: 'LBS Ampera - LBS Gg. Asem', sectionId: 'd', daerah: '');
-    expect([sw.namaSwitchingP0, sw.lokasiBelumTerkirim, sw.bolehUbahLokasi], ['LBS Ampera', false, true], reason: 'belum terkirim = ikut kiriman pertama');
-    expect(p0(nama: 'Pengecekan Switching').denganLokasi(penyulang: 'Kota', section: 'FCO Jar - TB1', sectionId: 'c', daerah: '').namaSwitchingP0, '');
+    expect([sw.namaSwitchingP0, sw.lokasiBelumTerkirim, sw.bolehUbahLokasi], ['LBS Ampera', false, true],
+        reason: 'belum terkirim = ikut kiriman pertama');
+    expect(
+        p0(nama: 'Pengecekan Switching').denganLokasi(penyulang: 'Kota', section: 'FCO Jar - TB1', sectionId: 'c', daerah: '').namaSwitchingP0, '');
     // sudah terkirim: edit = tandai kirim ulang; jawaban server membersihkan tanda
     final kirim = sw.denganServer({'kodeP0': 'K-P0.001'});
     final ubah = kirim.denganLokasi(
-        penyulang: 'Kota', section: 'ACR Kolong Bakung - LBS Honda', sectionId: 'b', daerah: 'Kolong Bakung', diubah: t0.add(const Duration(minutes: 3)));
+        penyulang: 'Kota',
+        section: 'ACR Kolong Bakung - LBS Honda',
+        sectionId: 'b',
+        daerah: 'Kolong Bakung',
+        diubah: t0.add(const Duration(minutes: 3)));
     expect([ubah.lokasiBelumTerkirim, ubah.perluKirim(akhirShift: false), ubah.namaSwitchingP0], [true, true, 'ACR Kolong Bakung']);
-    expect([P0Lokal.dariJson(ubah.keJson()).lokasiBelumTerkirim, P0Lokal.dariJson(ubah.keJson()).lokasiDiubah], [true, t0.add(const Duration(minutes: 3))]);
+    expect([P0Lokal.dariJson(ubah.keJson()).lokasiBelumTerkirim, P0Lokal.dariJson(ubah.keJson()).lokasiDiubah],
+        [true, t0.add(const Duration(minutes: 3))]);
     expect(ubah.denganServer({}).lokasiDiubah, ubah.lokasiDiubah, reason: 'v0.66.5: jam edit ikut tersimpan');
     expect(ubah.denganServerData({'kodeP0': 'K-P0.001'}, ubah).lokasiBelumTerkirim, isFalse);
     expect(ubah.denganServerData({'kodeP0': 'K-P0.001'}, kirim).lokasiBelumTerkirim, isTrue, reason: 'diedit lagi saat kirim');

@@ -51,6 +51,22 @@ const _slotBaGanti = [
   ('BOX_PHB_SESUDAH', 'Box PHB-TR Sesudah'),
 ];
 
+/// Foto yang tampil di detail BA: hanya slot yang sudah punya foto, memakai daftar slot dan label yang sama dengan form jenisnya.
+/// Pengoperasian yang fotonya belum masuk (masih di antrean) menampilkan slot form menurut [konstruksi]: Beton = kubikel, selain itu PHB-TR.
+List<(String, String)> slotFotoDetailBa(String jenis, Set<String> ada, String konstruksi) {
+  if (ada.isEmpty && jenis == 'Pengoperasian Trafo') return slotFotoPengoperasianBa(konstruksi);
+  final dasar = switch (jenis) {
+    'Penggantian Trafo' => [..._slotBaGanti, ...slotKubikelSesudahBa],
+    'Pemeriksaan Trafo' => slotFotoPemeriksaan,
+    'Pemeriksaan Kubikel' => slotFotoPemeriksaanKubikelBa,
+    'Relokasi Trafo' => slotFotoRelokasiBa,
+    _ when jenisBaBongkar.containsKey(jenis) => slotFotoBongkarBa,
+    _ when jenisBaSwitching.contains(jenis) => [for (final s in slotFotoSwitching(jenis)) (s.$1, s.$2)],
+    _ => [..._slotBa, ...slotKubikelBa],
+  };
+  return [for (final s in dasar) if (ada.contains(s.$1)) s];
+}
+
 class _DetailBaScreenState extends State<DetailBaScreen> {
   late final BaRepository _repo = BaRepository(widget.deps.api);
   late ItemBa _b = widget.ba;
@@ -92,17 +108,11 @@ class _DetailBaScreenState extends State<DetailBaScreen> {
   /// Blok `kubikel` dari getBaGardu (gardu Beton); null untuk BA lama / server lama.
   Map<String, dynamic>? _kub(Map<String, dynamic> d) => d['kubikel'] is Map ? Map<String, dynamic>.from(d['kubikel'] as Map) : null;
 
-  List<(String, String)> _daftarSlotFoto(Map<String, dynamic> d) {
-    final ada = (d['foto'] as List<dynamic>? ?? const <dynamic>[]).map((e) => '$e').toSet();
-    final dasar = switch (_b.jenis) {
-      'Penggantian Trafo' => [..._slotBaGanti, ...slotKubikelSesudahBa],
-      'Pemeriksaan Trafo' => slotFotoPemeriksaan,
-      'Pemeriksaan Kubikel' => slotFotoPemeriksaanKubikelBa,
-      _ when jenisBaSwitching.contains(_b.jenis) => [for (final s in slotFotoSwitching(_b.jenis)) (s.$1, s.$2)],
-      _ => [..._slotBa, ...slotKubikelBa],
-    };
-    return [for (final s in dasar) if (ada.isEmpty && _b.jenis == 'Pengoperasian Trafo' ? true : ada.contains(s.$1)) s];
-  }
+  List<(String, String)> _daftarSlotFoto(Map<String, dynamic> d) => slotFotoDetailBa(
+        _b.jenis,
+        (d['foto'] as List<dynamic>? ?? const <dynamic>[]).map((e) => '$e').toSet(),
+        '${d['konstruksi'] ?? ''}',
+      );
 
   Future<Uint8List> _ambilFotoKecil(String slot) =>
       _fotoKecil.putIfAbsent(slot, () => _repo.foto(widget.sesi, _b.baId, slot, penuh: false));

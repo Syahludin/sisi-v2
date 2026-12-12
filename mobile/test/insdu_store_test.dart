@@ -13,8 +13,8 @@ class _Gudang implements GudangHartek {
   final antre = <OpHartek>[];
   var _id = 0;
 
-  OpHartek _salin(OpHartek o) => OpHartek(
-      id: o.id, userId: o.userId, tanggal: o.tanggal, aksi: o.aksi, target: o.target, data: {...o.data}, status: o.status, galat: o.galat);
+  OpHartek _salin(OpHartek o) =>
+      OpHartek(id: o.id, userId: o.userId, tanggal: o.tanggal, aksi: o.aksi, target: o.target, data: {...o.data}, status: o.status, galat: o.galat);
 
   @override
   Future<String?> bacaDoc(String userId, String tanggal) async => docs['$userId|$tanggal'];
@@ -23,7 +23,10 @@ class _Gudang implements GudangHartek {
   @override
   Future<void> hapusDoc(String userId, String tanggal) async => docs.remove('$userId|$tanggal');
   @override
-  Future<List<OpHartek>> ops(String userId) async => [for (final o in antre) if (o.userId == userId) _salin(o)];
+  Future<List<OpHartek>> ops(String userId) async => [
+        for (final o in antre)
+          if (o.userId == userId) _salin(o)
+      ];
   @override
   Future<int> tambahOp(OpHartek op) async {
     op.id = ++_id;
@@ -67,12 +70,25 @@ final _sesi = Sesi.dariLogin({
 });
 
 const _nilai = <String, num>{
-  'teganganRS': 395, 'teganganRT': 398, 'teganganST': 396, 'teganganRN': 228, 'teganganSN': 230, 'teganganTN': 229,
-  'bebanR': 80, 'bebanS': 60, 'bebanT': 70, 'bebanN': 12,
+  'teganganRS': 395,
+  'teganganRT': 398,
+  'teganganST': 396,
+  'teganganRN': 228,
+  'teganganSN': 230,
+  'teganganTN': 229,
+  'bebanR': 80,
+  'bebanS': 60,
+  'bebanT': 70,
+  'bebanN': 12,
 };
 const _cover = <String, String>{
-  'coverFcoAtas': 'Lengkap', 'coverFcoBawah': 'Lengkap', 'coverBushingTm': 'Lengkap', 'coverBushingTr': 'Lengkap',
-  'coverArrester': 'Lengkap', 'jumperanAtas': 'A3C', 'jumperanBawah': 'A3C',
+  'coverFcoAtas': 'Lengkap',
+  'coverFcoBawah': 'Lengkap',
+  'coverBushingTm': 'Lengkap',
+  'coverBushingTr': 'Lengkap',
+  'coverArrester': 'Lengkap',
+  'jumperanAtas': 'A3C',
+  'jumperanBawah': 'A3C',
 };
 
 ({InsDuStore store, _Gudang gudang, List<String> panggil, Map<String, dynamic> srv}) _konteks({bool offline = false, Set<String> tolak = const {}}) {
@@ -87,11 +103,22 @@ const _cover = <String, String>{
       case 'buatHeaderInsDu':
         return {'headerId': data['headerId'], 'kodeHeader': 'IGD-16130261021001'};
       case 'simpanRealisasiInsDu':
-        return {'realisasiId': data['idBaris'], 'kodeRealisasi': 'IGD-16130261021001-GDU.001', 'temuanTertinggal': [{'jenisTemuan': 'Trafo bocor'}]};
+        return {
+          'realisasiId': data['idBaris'],
+          'kodeRealisasi': 'IGD-16130261021001-GDU.001',
+          'temuanTertinggal': [
+            {'jenisTemuan': 'Trafo bocor'}
+          ]
+        };
       case 'simpanPengukuranInsDu':
         return {
           'statusUkur': 'LWBP',
-          'pengukuran': {'lwbp': {'kva': 48.07, 'persen': 48.07, 'kategori': 'Underload'}, 'wbp': null, 'cover': data, 'catatan': ''},
+          'pengukuran': {
+            'lwbp': {'kva': 48.07, 'persen': 48.07, 'kategori': 'Underload'},
+            'wbp': null,
+            'cover': data,
+            'catatan': ''
+          },
         };
       case 'simpanTemuanInsDu':
         return {'temuanId': data['idBaris'], 'kodeTemuan': 'IGD-16130261021001-GDU.001-TGD.001', 'revision': 1};
@@ -146,7 +173,15 @@ void main() {
       'kodeHeader': 'IGD-16130261020001',
       'tanggal': '2026-10-20',
       'realisasi': [
-        {'realisasiId': 'r-lama', 'kodeRealisasi': 'IGD-16130261020001-GDU.001', 'noGardu': 'TB0102', 'pengukuran': {'lwbp': {'kva': 1}, 'wbp': null}},
+        {
+          'realisasiId': 'r-lama',
+          'kodeRealisasi': 'IGD-16130261020001-GDU.001',
+          'noGardu': 'TB0102',
+          'pengukuran': {
+            'lwbp': {'kva': 1},
+            'wbp': null
+          }
+        },
       ],
     };
     await x.store.tarik(_sesi);
@@ -263,10 +298,21 @@ void main() {
       gardu: {'gd-a': g},
       realisasi: [
         {
-          'garduId': 'gd-a', 'noGardu': 'TB0101', 'penyulang': 'PNY-A', 'section': 'SEC-1', 'merkTrafo': 'Trafindo', 'kapasitasKva': 100,
-          'tier': 'Tier 1 & Tier 2', 'masukLaporan': true,
-          'pengukuran': {'lwbp': {'kva': 48.07, 'persen': 48.07}, 'wbp': null},
-          'temuan': [{'jenisTemuan': 'Trafo bocor'}],
+          'garduId': 'gd-a',
+          'noGardu': 'TB0101',
+          'penyulang': 'PNY-A',
+          'section': 'SEC-1',
+          'merkTrafo': 'Trafindo',
+          'kapasitasKva': 100,
+          'tier': 'Tier 1 & Tier 2',
+          'masukLaporan': true,
+          'pengukuran': {
+            'lwbp': {'kva': 48.07, 'persen': 48.07},
+            'wbp': null
+          },
+          'temuan': [
+            {'jenisTemuan': 'Trafo bocor'}
+          ],
         },
         {'garduId': 'gd-b', 'noGardu': 'TB0102', 'penyulang': 'PNY-A', 'section': 'SEC-2', 'tier': 'Tier 2', 'masukLaporan': true, 'temuan': []},
         {'garduId': 'gd-x', 'noGardu': 'TB0109', 'penyulang': 'PNY-B', 'tier': 'Tier 1', 'masukLaporan': false},

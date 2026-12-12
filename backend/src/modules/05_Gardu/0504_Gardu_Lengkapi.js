@@ -32,7 +32,7 @@ function petaRujukanIdGardu_() {
   RUJUKAN_ID_GARDU_.forEach(function (s) {
     if (!c[s[0]]) { sumber.push(s[1] + ': dilewati (' + s[0] + ' kosong)'); return; }
     var t;
-    try { t = tabel_(s[0], s[1]); } catch (e) { sumber.push(s[1] + ': dilewati (' + (e.kode || e.message) + ')'); return; }
+    try { t = (s[0] === 'HARTEK_SHEET_ID' || s[0] === 'INSDU_SHEET_ID') ? { rows: barisInspeksi_(s[1]) } : tabel_(s[0], s[1]); } catch (e) { sumber.push(s[1] + ': dilewati (' + (e.kode || e.message) + ')'); return; }
     var n = 0;
     t.rows.forEach(function (r) {
       var id = String(r.gardu_id === undefined || r.gardu_id === null ? '' : r.gardu_id).trim().toLowerCase(), no = kunciNoGardu_(r[s[2]]);

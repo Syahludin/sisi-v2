@@ -106,9 +106,9 @@ String konstruksiSesudahMenurutKva(String konstruksi, String pilihan, double? kv
   return konstruksi == 'Beton' ? 'Portal' : '';
 }
 
-/// Kapasitas sesudah <= 250 kVA dari konstruksi Beton: petugas wajib memilih Portal atau Cantol.
+/// Kapasitas sesudah <= 250 kVA: petugas wajib memilih Portal atau Cantol (tanpa bawaan dari konstruksi sebelum, supaya tidak terlewat karena sudah terisi).
 bool perluPilihKonstruksiBa(String konstruksi, String pilihan, double? kva) =>
-    konstruksi == 'Beton' && kva != null && kva > 0 && kva <= batasBetonKva && pilihan != 'Portal' && pilihan != 'Cantol';
+    kva != null && kva > 0 && kva <= batasBetonKva && pilihan != 'Portal' && pilihan != 'Cantol';
 
 /// Konstruksi sesudah (Penggantian): kosong = sama dengan sebelum.
 String konstruksiSesudahBa(String konstruksi, String sesudah) => sesudah.isEmpty ? konstruksi : sesudah;

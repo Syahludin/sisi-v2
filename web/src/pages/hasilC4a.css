@@ -1,0 +1,14 @@
+/* Menu Hasil C4A (26 Nov 2026): bar cakupan aset satu warna, lencana bulan, rincian popup. */
+.hc-cv { min-width: 210px; font-family: var(--font-teks); }
+.hc-cvb { height: 12px; background: #e3e8e5; border: 1px solid #cfd6d2; border-radius: 3px; overflow: hidden; }
+.hc-cvb i { display: block; height: 100%; background: #1f5f3f; }
+.hc-cvt { margin-top: 3px; text-align: left; color: #5b6b62; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hc-cvt b { color: #1b2a22; font-size: 15px; }
+.hc-bulan { border: 0; border-radius: 12px; padding: 2px 11px; font: 700 12.5px var(--font-teks); cursor: pointer; }
+.hc-bulan:hover { outline: 2px solid #0b63c5; }
+.hc-bulan--baru { background: #d8ecdf; color: #215a3a; } .hc-bulan--sdg { background: #fbe9bd; color: #7a5600; } .hc-bulan--tua { background: #f8d9d5; color: #8e2418; }
+.hc-belum { color: #8e2418; font-weight: 700; font-size: 12.5px; }
+.hc-ket { margin: 4px 0 8px; color: #5b6b62; font-size: 13px; }
+.hc-baris { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid #d5ddd8; border-left: 4px solid #8cc3a3; border-radius: 8px; padding: 8px 10px; margin-top: 8px; background: #fff; text-align: left; }
+.hc-baris small { display: block; font-size: 12px; color: #5b6b62; }
+.hc-nilai { font: 700 20px var(--font-judul); color: #1f5f3f; white-space: nowrap; }

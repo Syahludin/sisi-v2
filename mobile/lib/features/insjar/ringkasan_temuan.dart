@@ -31,8 +31,8 @@ Future<void> _buka(BuildContext c, Widget layar) => Navigator.of(c).push<void>(M
 
 /// Buka daftar temuan (halaman terpisah) untuk satu jenis / section / penyulang.
 Future<void> bukaDaftarTemuan(BuildContext c, DataRingkasTemuan d,
-        {required String judul, String? sub, String? penyulang, String? section, String? jenis}) =>
-    _buka(c, DaftarTemuanScreen(data: d, judul: judul, sub: sub, penyulang: penyulang, section: section, jenis: jenis));
+        {required String judul, String? sub, String? penyulang, String? section, String? jenis, Future<void> Function(BuildContext, Map<String, dynamic>)? onKetuk}) =>
+    _buka(c, DaftarTemuanScreen(data: d, judul: judul, sub: sub, penyulang: penyulang, section: section, jenis: jenis, onKetuk: onKetuk));
 
 /// v1.0.17: kartu ringkasan temuan di halaman Temuan Inspeksi.
 /// v1.0.18: ringkas + rincian di halaman terpisah, pilihan per jenis / per section.
@@ -46,12 +46,16 @@ class KartuRingkasTemuan extends StatelessWidget {
     required this.mode,
     required this.onMode,
     this.maksBaris = 3,
+    this.onKetuk,
   });
 
   final DataRingkasTemuan data;
   final int dariSemua, maksBaris;
   final ModeRingkasTemuan mode;
   final ValueChanged<ModeRingkasTemuan> onMode;
+
+  /// 8 Des 2026: diteruskan ke halaman rincian; ketuk satu temuan = popup foto + unduh.
+  final Future<void> Function(BuildContext, Map<String, dynamic>)? onKetuk;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +122,7 @@ class KartuRingkasTemuan extends StatelessWidget {
                     persen: r.jumlah * 100 / total,
                     lebar: r.jumlah / maks,
                     status: r.status,
-                    onTap: () => bukaDaftarTemuan(context, data, judul: r.jenis, sub: 'Semua penyulang', jenis: r.jenis),
+                    onTap: () => bukaDaftarTemuan(context, data, judul: r.jenis, sub: 'Semua penyulang', jenis: r.jenis, onKetuk: onKetuk),
                   )
               else
                 for (final r in section.take(maksBaris))
@@ -129,7 +133,7 @@ class KartuRingkasTemuan extends StatelessWidget {
                     lebar: r.s.jumlah / maks,
                     keterangan: '${r.s.jenis.length} jenis temuan',
                     status: r.s.status,
-                    onTap: () => _buka(context, RingkasanSectionScreen(data: data, penyulang: r.penyulang, section: r.s.section)),
+                    onTap: () => _buka(context, RingkasanSectionScreen(data: data, penyulang: r.penyulang, section: r.s.section, onKetuk: onKetuk)),
                   ),
             ]),
           ),
@@ -138,14 +142,14 @@ class KartuRingkasTemuan extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: TextButton.icon(
-                onPressed: total == 0 ? null : () => _buka(context, RingkasanTemuanScreen(data: data, modeAwal: mode)),
+                onPressed: total == 0 ? null : () => _buka(context, RingkasanTemuanScreen(data: data, modeAwal: mode, onKetuk: onKetuk)),
                 icon: const Icon(Icons.insights_rounded, size: 18),
                 label: const Text('Rincian ringkasan'),
               ),
             ),
             Expanded(
               child: TextButton.icon(
-                onPressed: total == 0 ? null : () => bukaDaftarTemuan(context, data, judul: 'Semua temuan', sub: 'Semua penyulang'),
+                onPressed: total == 0 ? null : () => bukaDaftarTemuan(context, data, judul: 'Semua temuan', sub: 'Semua penyulang', onKetuk: onKetuk),
                 icon: const Icon(Icons.list_alt_rounded, size: 18),
                 label: Text('Lihat $total temuan'),
               ),
@@ -575,7 +579,9 @@ class _KartuPenyulangState extends State<_KartuPenyulang> {
 /// v1.0.18: halaman rincian ringkasan temuan. v1.0.19: per section = penyulang (abjad, buka / tutup) > section (urutan
 /// db_Jaringan) > jenis temuan per baris; per jenis temuan = semua jenis, ketuk = daftar temuan jenis itu.
 class RingkasanTemuanScreen extends StatefulWidget {
-  const RingkasanTemuanScreen({super.key, required this.data, required this.modeAwal});
+  const RingkasanTemuanScreen({super.key, required this.data, required this.modeAwal, this.onKetuk});
+
+  final Future<void> Function(BuildContext, Map<String, dynamic>)? onKetuk;
   final DataRingkasTemuan data;
   final ModeRingkasTemuan modeAwal;
 
@@ -619,7 +625,7 @@ class _RingkasanTemuanScreenState extends State<RingkasanTemuanScreen> {
                     persen: d.total == 0 ? 0 : r.jumlah * 100 / d.total,
                     lebar: r.jumlah / maksJ,
                     status: r.status,
-                    onTap: () => bukaDaftarTemuan(context, d, judul: r.jenis, sub: 'Semua penyulang', jenis: r.jenis),
+                    onTap: () => bukaDaftarTemuan(context, d, judul: r.jenis, sub: 'Semua penyulang', jenis: r.jenis, onKetuk: widget.onKetuk),
                   ),
               ]),
             ),
@@ -635,7 +641,9 @@ class _RingkasanTemuanScreenState extends State<RingkasanTemuanScreen> {
 
 /// v1.0.19: rincian SATU section (bukan seluruh penyulang): jumlah per jenis temuan, ketuk jenis = daftar temuannya.
 class RingkasanSectionScreen extends StatelessWidget {
-  const RingkasanSectionScreen({super.key, required this.data, required this.penyulang, required this.section});
+  const RingkasanSectionScreen({super.key, required this.data, required this.penyulang, required this.section, this.onKetuk});
+
+  final Future<void> Function(BuildContext, Map<String, dynamic>)? onKetuk;
   final DataRingkasTemuan data;
   final String penyulang, section;
 
@@ -662,13 +670,13 @@ class RingkasanSectionScreen extends StatelessWidget {
               j: j,
               total: isi.length,
               maks: s.jenis.isEmpty ? 1 : s.jenis.first.jumlah,
-              onTap: () => bukaDaftarTemuan(context, data, judul: j.jenis, sub: '$penyulang · $section', penyulang: penyulang, section: section, jenis: j.jenis),
+              onTap: () => bukaDaftarTemuan(context, data, judul: j.jenis, sub: '$penyulang · $section', penyulang: penyulang, section: section, jenis: j.jenis, onKetuk: onKetuk),
             ),
           const SizedBox(height: 4),
           FilledButton.icon(
             onPressed: isi.isEmpty
                 ? null
-                : () => bukaDaftarTemuan(context, data, judul: section, sub: penyulang, penyulang: penyulang, section: section),
+                : () => bukaDaftarTemuan(context, data, judul: section, sub: penyulang, penyulang: penyulang, section: section, onKetuk: onKetuk),
             icon: const Icon(Icons.list_alt_rounded),
             label: Text('Lihat ${isi.length} temuan section ini'),
           ),
@@ -794,10 +802,13 @@ class KartuDaftarTemuan extends StatelessWidget {
 /// v1.0.19: daftar temuan di halaman terpisah (bukan di halaman utama Temuan Inspeksi). Penyulang: semua / satu (chip) +
 /// pencarian (kode, jenis, section, tiang, gardu, deskripsi). Tiap temuan = kartu lengkap dari layar induk.
 class DaftarTemuanScreen extends StatefulWidget {
-  const DaftarTemuanScreen({super.key, required this.data, required this.judul, this.sub, this.penyulang, this.section, this.jenis});
+  const DaftarTemuanScreen({super.key, required this.data, required this.judul, this.sub, this.penyulang, this.section, this.jenis, this.onKetuk});
   final DataRingkasTemuan data;
   final String judul;
   final String? sub, penyulang, section, jenis;
+
+  /// 8 Des 2026 (Ketua): ketuk satu temuan = popup foto + tombol unduh. Diisi layar induk yang punya sesi + API.
+  final Future<void> Function(BuildContext, Map<String, dynamic>)? onKetuk;
 
   @override
   State<DaftarTemuanScreen> createState() => _DaftarTemuanScreenState();
@@ -813,6 +824,13 @@ class _DaftarTemuanScreenState extends State<DaftarTemuanScreen> {
     final k = _kata.trim().toLowerCase();
     if (k.isEmpty) return true;
     return ['kodeTemuan', 'jenisTemuan', 'penyulang', 'section', 'nomorTiang', 'noGardu', 'deskripsi'].any((f) => _t(t[f]).contains(k));
+  }
+
+  /// Kartu temuan; bila layar induk memberi [onKetuk], seluruh kartu bisa diketuk (popup foto + unduh).
+  Widget _kartu(BuildContext c, Map<String, dynamic> t) {
+    final kartu = widget.data.kartu(c, t);
+    final buka = widget.onKetuk;
+    return buka == null ? kartu : InkWell(borderRadius: BorderRadius.circular(18), onTap: () => buka(c, t), child: kartu);
   }
 
   @override
@@ -865,7 +883,7 @@ class _DaftarTemuanScreenState extends State<DaftarTemuanScreen> {
           if (tampil.isEmpty)
             const KosongHartek(ikon: Icons.search_off_rounded, judul: 'Tidak ada temuan', petunjuk: 'Ubah pencarian atau pilihan penyulang.')
           else
-            for (final t in tampil) widget.data.kartu(context, t),
+            for (final t in tampil) _kartu(context, t),
         ]),
       ),
     );

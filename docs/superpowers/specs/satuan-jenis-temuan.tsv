@@ -1,0 +1,55 @@
+objek_inspeksi	jenis_temuan	tier	usulan_satuan
+Jaringan	Isolator Tarik Flash	Tier 1	Titik
+Jaringan	Isolator Tarik Gompel	Tier 1	Titik
+Jaringan	Isolator Tarik Iler	Tier 1	Titik
+Jaringan	Isolator Tumpu Flash	Tier 1	Titik
+Jaringan	Isolator Tumpu Gompel	Tier 1	Titik
+Jaringan	Isolator Tumpu Miring	Tier 1	Titik
+Jaringan	Sarang Semut di Isolator	Tier 1	Titik
+Jaringan	1 Arrester Tidak Ada	Tier 1	Titik
+Jaringan	Arrester Rusak	Tier 1	Titik
+Jaringan	Travers Bengkok	Tier 1	Titik
+Jaringan	Travers Miring	Tier 1	Titik
+Jaringan	Top Ties Lepas dari SUTM	Tier 1	Titik
+Jaringan	Joint Panas	Tier 2	Titik
+Jaringan	Suhu Schoen >50°	Tier 2	Titik
+Jaringan	Suhu LBS >40°	Tier 2	Titik
+Jaringan	Suhu LBS >50°	Tier 2	Titik
+Jaringan	Kawat Rantas	Tier 1	Titik
+Jaringan	Layang - Layang	Tier 1	Titik
+Jaringan	SUTM Hampir Lepas	Tier 1	Titik
+Jaringan	Andongan SUTM Kendur (Fasa R)	Tier 1	Titik
+Jaringan	Andongan SUTM Kendur (Fasa S)	Tier 1	Titik
+Jaringan	Andongan SUTM Kendur (Fasa T)	Tier 1	Titik
+Jaringan	Pangkas	Tier 1	Gwg
+Jaringan	Rabas	Tier 1	Gwg
+Jaringan	Rabas / Tebang	Tier 1	Btg
+Jaringan	Akar Merambat	Tier 1	Titik
+Jaringan	Sarang Burung di Jaringan	Tier 1	Titik
+Jaringan	Skur GW Kendur	Tier 1	Titik
+Jaringan	Skur GW Lepas	Tier 1	Titik
+Jaringan	Skur GW Putus	Tier 1	Titik
+Jaringan	Skur HGW Lepas	Tier 1	Titik
+Jaringan	Skur HGW Putus	Tier 1	Titik
+Jaringan	Tiang GSW Miring	Tier 1	Titik
+Jaringan	Tiang HGW Miring	Tier 1	Titik
+Jaringan	Tiang Miring	Tier 1	Titik
+Jaringan	Tiang Retak Mayor	Tier 1	Titik
+Jaringan	Tiang Retak Minor	Tier 1	Titik
+Jaringan	Manset Tiang Pecah	Tier 1	Titik
+Gardu	Arrester Jebol	Tier 1	Titik
+Gardu	Arrester Tidak Ada	Tier 1	Titik
+Gardu	Grounding Arrseter Trafo Tidak Ada	Tier 1	Titik
+Gardu	Grounding Netral Trafo Tidak Ada	Tier 1	Titik
+Gardu	Konstruksi Grounding Arrester dan Grounding Trafo di Gabung	Tier 1	Titik
+Gardu	Tidak Ada Grounding	Tier 1	Titik
+Gardu	Dinding Berlubang	Tier 1	Titik
+Gardu	Lantai Berlubang	Tier 1	Titik
+Gardu	Pintu Copot	Tier 1	Titik
+Gardu	Ampere Oli Berminyak	Tier 1	Titik
+Gardu	Busbar Korona	Tier 1	Titik
+Gardu	Manset Pecah	Tier 1	Titik
+Gardu	Pipa Puding Keropos	Tier 1	Titik
+Gardu	Sepatu Kabel Bushing TM Korona	Tier 1	Titik
+Gardu	Sepatu Kabel Bushing TR Korona	Tier 1	Titik
+Gardu	Trafo Rembes	Tier 1	Titik

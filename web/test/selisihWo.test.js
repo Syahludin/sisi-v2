@@ -41,3 +41,15 @@ test('v1.0.58 saringStatusWo: BARU / TERKIRIM / DIKERJAKAN / SELESAI / AKTIF / S
   const id = (s) => saringStatusWo(d, s).map((t) => t.temuanId).join('');
   assert.deepEqual(['BARU', 'TERKIRIM', 'DIKERJAKAN', 'SELESAI', 'AKTIF', 'SEMUA', ''].map(id), ['ae', 'b', 'c', 'd', 'abce', 'abcde', 'abcde']);
 });
+
+test('WO dihapus (BATAL): selisih membuang baris dari simpanan lokal, ubahTemuanWo membuangnya + ringkas turun, saringStatusWo tidak menampilkannya', () => {
+  const lokal = { kursor: 'k1', ringkas: R({ selesai: 2 }), tim: [], temuan: [T('a', '2026-11-01', 'SELESAI'), T('b', '2026-11-02', 'SELESAI')] };
+  const h = gabungSelisihWo(lokal, { kursor: 'k2', ringkas: R({ selesai: 1 }), tim: [], temuan: [T('a', '2026-11-01', 'BATAL')] });
+  assert.deepEqual(h.temuan.map((t) => t.temuanId), ['b']);
+  assert.equal(lokal.temuan.length, 2, 'argumen tidak diubah');
+  const u = ubahTemuanWo(lokal, T('a', '2026-11-01', 'BATAL'));
+  assert.deepEqual([u.temuan.map((t) => t.temuanId), u.ringkas.selesai], [['b'], 1]);
+  const campur = [T('a', '2026-11-01', 'BATAL'), T('b', '2026-11-02', 'SELESAI'), T('c', '2026-11-03', '')];
+  for (const s of ['SEMUA', 'AKTIF', 'SELESAI', 'BARU', '']) assert.ok(!saringStatusWo(campur, s).some((t) => t.temuanId === 'a'), s);
+  assert.deepEqual(saringStatusWo(campur, 'SEMUA').map((t) => t.temuanId), ['b', 'c']);
+});

@@ -75,7 +75,7 @@ function mimeDariBytes_(b) {
 
 /** v0.80.0: akun Google EAM (Script Property EAM_EMAIL, dipisah koma / spasi). Email tidak valid dilewati. */
 function emailEam_() {
-  return String(PropertiesService.getScriptProperties().getProperty('EAM_EMAIL') || '').split(/[\s,;]+/)
+  return String(propApi_('EAM_EMAIL')).split(/[\s,;]+/)
     .map(function (e) { return e.trim().toLowerCase(); })
     .filter(function (e) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(e); });
 }

@@ -96,14 +96,28 @@ void main() {
 
   test('v0.71.0: ItemBa / HasilPdfBa dari jawaban server, PDF siap hanya SELESAI + link https', () {
     final b = ItemBa.dariJson({
-      'baId': 'b1', 'idBa': 'BA-GRD-TBL-202610-001', 'noBaFull': 'No. 001 / BA - TRF / ULP - TBL / 10 / 2026', 'jenis': 'Pengoperasian Trafo',
-      'noGardu': 'TB0422', 'tanggalBa': '2026-10-09', 'penyulang': 'TB-01', 'statusBa': 'AKTIF', 'statusPdf': 'BELUM', 'urlPdf': '', 'waktuPdf': '',
+      'baId': 'b1',
+      'idBa': 'BA-GRD-TBL-202610-001',
+      'noBaFull': 'No. 001 / BA - TRF / ULP - TBL / 10 / 2026',
+      'jenis': 'Pengoperasian Trafo',
+      'noGardu': 'TB0422',
+      'tanggalBa': '2026-10-09',
+      'penyulang': 'TB-01',
+      'statusBa': 'AKTIF',
+      'statusPdf': 'BELUM',
+      'urlPdf': '',
+      'waktuPdf': '',
       'pdfBisa': true,
     });
     expect(b.adaPdf, isFalse);
     expect(b.pdfBisa, isTrue);
-    final h = HasilPdfBa.dariJson({'statusPdf': 'SELESAI', 'urlPdf': 'https://drive.google.com/file/d/x/view', 'waktuPdf': '2026-10-09 15:30:00',
-      'namaFile': 'BA-Pengoperasian-BA-GRD-TBL-202610-001.pdf', 'fotoHilang': ['Box PHB-TR']});
+    final h = HasilPdfBa.dariJson({
+      'statusPdf': 'SELESAI',
+      'urlPdf': 'https://drive.google.com/file/d/x/view',
+      'waktuPdf': '2026-10-09 15:30:00',
+      'namaFile': 'BA-Pengoperasian-BA-GRD-TBL-202610-001.pdf',
+      'fotoHilang': ['Box PHB-TR']
+    });
     final b2 = b.denganPdf(h);
     expect(b2.adaPdf, isTrue);
     expect(b2.noGardu, 'TB0422');
@@ -115,11 +129,24 @@ void main() {
 
   test('v0.76.0: antrean BA latar belakang: JSON bolak-balik, proses terputus dilanjutkan, gagal tetap gagal', () {
     TugasBa t(TahapBa tahap) => TugasBa(
-          baId: 'b1', userId: 'u1', mode: 'BARU', jenis: 'Pengoperasian Trafo', judul: 'PY0242 · Pengoperasian Trafo',
-          isi: {'baId': 'b1', 'kva': 100}, prefix: 'PY', tahap: tahap, ket: 'Foto 2/4',
+          baId: 'b1',
+          userId: 'u1',
+          mode: 'BARU',
+          jenis: 'Pengoperasian Trafo',
+          judul: 'PY0242 · Pengoperasian Trafo',
+          isi: {'baId': 'b1', 'kva': 100},
+          prefix: 'PY',
+          tahap: tahap,
+          ket: 'Foto 2/4',
           foto: [
-            FotoTugasBa(slot: 'NAMEPLATE', label: 'Nameplate Trafo', path: '/a.jpg', sumber: 'KAMERA', asli: '/a0.jpg',
-                wm: {'ulp': 'Toboali', 'bagian': 'Nameplate Trafo', 'waktu': '2026-10-10T01:00:00.000Z', 'noGardu': 'PY0242'}, shaTerkirim: 'ab'),
+            FotoTugasBa(
+                slot: 'NAMEPLATE',
+                label: 'Nameplate Trafo',
+                path: '/a.jpg',
+                sumber: 'KAMERA',
+                asli: '/a0.jpg',
+                wm: {'ulp': 'Toboali', 'bagian': 'Nameplate Trafo', 'waktu': '2026-10-10T01:00:00.000Z', 'noGardu': 'PY0242'},
+                shaTerkirim: 'ab'),
             FotoTugasBa(slot: 'BOX_PHB', label: 'Box PHB-TR', path: '/b.jpg', sumber: 'GALERI'),
           ],
         );
@@ -128,7 +155,13 @@ void main() {
         ['b1', 'PY', 100, 2, '/a0.jpg', 'PY0242', 'ab', null]);
     expect(b.tahap, TahapBa.antre, reason: 'app ditutup saat kirim = dilanjutkan');
     expect(TugasBa.dariJson(t(TahapBa.gagal).keJson()).tahap, TahapBa.gagal);
-    expect([b.ubah, TugasBa.dariJson({...t(TahapBa.antre).keJson(), 'mode': 'UBAH'}).ubah], [false, true]);
+    expect([
+      b.ubah,
+      TugasBa.dariJson({...t(TahapBa.antre).keJson(), 'mode': 'UBAH'}).ubah
+    ], [
+      false,
+      true
+    ]);
   });
 
   // v0.78.0: BA TTD dipotong per 2 MB, jenis file dari bytes, filter Daftar BA
@@ -155,7 +188,8 @@ void main() {
       expect(g.salin(jenis: () => null).jenis, isNull);
     });
     test('ItemBa tahap + PDF baru sesudah TTD = TTD ulang', () {
-      final b = ItemBa.dariJson({'baId': 'x', 'statusPdf': 'SELESAI', 'urlPdf': 'https://a', 'tahap': 'SELESAI_TTD', 'statusTtd': 'SUDAH TTD', 'adaTtd': true});
+      final b = ItemBa.dariJson(
+          {'baId': 'x', 'statusPdf': 'SELESAI', 'urlPdf': 'https://a', 'tahap': 'SELESAI_TTD', 'statusTtd': 'SUDAH TTD', 'adaTtd': true});
       expect(b.ttdBerlaku, isTrue);
       final c = b.denganPdf(const HasilPdfBa(statusPdf: 'SELESAI', urlPdf: 'https://b', waktuPdf: 'w', namaFile: 'n', fotoHilang: []));
       expect([c.tahap, c.statusTtd, c.ttdBerlaku], ['TTD_ULANG', 'TTD ULANG', false]);

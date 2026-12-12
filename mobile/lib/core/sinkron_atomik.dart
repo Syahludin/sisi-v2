@@ -40,6 +40,14 @@ String _t(Object? v) => v?.toString().trim() ?? '';
 List<Map<String, dynamic>> _daftar(Object? v) =>
     v is List ? [for (final x in v) if (x is Map) Map<String, dynamic>.from(x)] : const <Map<String, dynamic>>[];
 
+/// Header laporan: headers (Inspeksi Jaringan, satu per Tier) atau header tunggal (Hartek, Inspeksi Gardu, dokumen lama).
+List<Map<String, dynamic>> _headerSinkron(Map<String, dynamic>? doc) {
+  final hs = _daftar(doc?['headers']);
+  if (hs.isNotEmpty) return hs;
+  final h = doc?['header'];
+  return h is Map ? [Map<String, dynamic>.from(h)] : const <Map<String, dynamic>>[];
+}
+
 /// Ringkasan laporan dari dokumen (bentuk getHartekHarian / getInsJarHarian / getInsDuHarian, juga dokumen HP).
 Map<String, Object> ringkasSinkron(String modul, Map<String, dynamic>? doc) {
   final r = <String, Object>{for (final k in bagianSinkron[modul]!) if (k != 'sidik') k: 0};
@@ -54,9 +62,9 @@ Map<String, Object> ringkasSinkron(String modul, Map<String, dynamic>? doc) {
     }
   }
 
-  final h = doc?['header'];
-  if (h is Map) {
-    r['header'] = 1;
+  // 4 Des 2026: Inspeksi Jaringan = satu header per Tier (doc['headers']); modul lain satu doc['header']
+  for (final h in _headerSinkron(doc)) {
+    r['header'] = (r['header'] as int) + 1;
     id.add('H:${_t(h['headerId'])}');
   }
   if (modul == 'HARTEK') {
@@ -115,7 +123,7 @@ enum TahapSinkron {
 
 TahapSinkron tahapSinkron(String modul,
     {required Map<String, dynamic>? doc, required int menunggu, required int gagal, required Map<String, dynamic>? segel}) {
-  if (doc == null || doc['header'] is! Map) return TahapSinkron.kosong;
+  if (doc == null || _headerSinkron(doc).isEmpty) return TahapSinkron.kosong;
   if (gagal > 0) return TahapSinkron.ditolak;
   if (menunggu > 0) return TahapSinkron.proses;
   final rk = segel?['ringkas'];
@@ -178,7 +186,7 @@ class PenyegelSinkron extends ChangeNotifier {
   /// Segel laporan [doc] (antrean HARUS sudah kosong; dicek pemanggil). Hasil = segel tersimpan (status LENGKAP /
   /// TIDAK_COCOK). Galat jaringan / sesi diteruskan ke pemanggil.
   Future<Map<String, dynamic>?> segel(Sesi s, String tanggal, Map<String, dynamic> doc) async {
-    if (doc['header'] is! Map || _jalan) return null;
+    if (_headerSinkron(doc).isEmpty || _jalan) return null;
     final rk = ringkasSinkron(modul, doc);
     final lama = await muat(s.userId, tanggal);
     if (_t(lama?['status']) == 'LENGKAP' && lama?['ringkas'] is Map && samaRingkasSinkron(modul, Map<String, dynamic>.from(lama!['ringkas'] as Map), rk)) {

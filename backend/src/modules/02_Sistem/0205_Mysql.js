@@ -12,13 +12,16 @@
  */
 var MYSQL_TIKET_DETIK_ = 15 * 60;
 var MYSQL_TIKET_MOBILE_DETIK_ = 8 * 60 * 60;
-var MYSQL_MENU_TIANG_ = ['OPS_VERIFIKASI_TIANG', 'OPS_MASTER_SWITCHING'];
+var MYSQL_MENU_TIANG_ = ['OPS_VERIFIKASI_TIANG', 'OPS_MASTER_SWITCHING', 'OPS_TIANG_DATA_AWAL'];
+/** Menu inspeksi / hartek / temuan / WO yang dibawa tiket HP ke inspeksi.php (rencana inspeksi-hartek Task 1). */
+var MYSQL_MENU_INSPEKSI_ = ['OPS_HARTEK_INPUT', 'OPS_INSJAR_INPUT', 'OPS_INSDU_INPUT', 'OPS_INPUT_TEMUAN', 'OPS_PETA_TEMUAN', 'OPS_PENERUSAN_WO', 'OPS_PINDAH_TIM_TO',
+  'OPS_WO_TIM', 'OPS_WO_GANDA', 'OPS_KOREKSI_DATA', 'OPS_EKSPOR_FOTO'];
 var MYSQL_TERKIRIM_PROP_ = 'MYSQL_TERKIRIM';
 
 /** { url, rahasia } atau null (belum diatur). Diatur tapi salah = CONFIG_TIDAK_VALID. */
 function konfigMysql_() {
   var p = PropertiesService.getScriptProperties();
-  var url = String(p.getProperty('MYSQL_API_URL') || '').trim().replace(/\/+$/, '');
+  var url = propApi_('MYSQL_API_URL').replace(/\/+$/, '');
   var rahasia = String(p.getProperty('MYSQL_API_SECRET') || '');
   if (!url && !rahasia) return null;
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._-]+)*$/i.test(url)) throw new SisiError_('CONFIG_TIDAK_VALID', 'MYSQL_API_URL');
@@ -38,11 +41,12 @@ function buatTiketMysql_(rahasia, isi) {
 
 /**
  * Tiket API: website (platform WEB) untuk akun Admin / Admin ES / Super (ROLE_WEB_), atau HP (platform MOBILE) untuk akun
- * ADMIN / SUPER (modul tiang di Hostinger, tiket 8 jam). Dicek paling awal.
+ * ADMIN / SUPER (modul tiang di Hostinger, tiket 8 jam), atau PETUGAS yang punya menu OPS_TIANG_DATA_AWAL (data awal tiang, 24 Nov 2026). Dicek paling awal.
  */
 function wajibTiketApi_(sesi, platform) {
   var web = platform === 'WEB' && sesi && ROLE_WEB_().indexOf(sesi.role) !== -1;
-  var hp = platform === 'MOBILE' && sesi && ['ADMIN', 'SUPER'].indexOf(sesi.role) !== -1;
+  var hp = platform === 'MOBILE' && sesi && (['ADMIN', 'SUPER'].indexOf(sesi.role) !== -1 ||
+    (sesi.role === 'PETUGAS' && menuUntuk_(sesi, 'MOBILE').some(function (m) { return m.kode === 'OPS_TIANG_DATA_AWAL' || MYSQL_MENU_INSPEKSI_.indexOf(m.kode) !== -1; })));
   if (!web && !hp) throw new SisiError_('AKSES_DITOLAK', 'tiket API khusus website admin dan HP admin tiang');
 }
 
@@ -60,9 +64,12 @@ function tiketWebMysql_(konf, sesi, menu) {
   var exp = Math.floor(Date.now() / 1000) + MYSQL_TIKET_DETIK_;
   return {
     // role ikut tiket: tiang.php (modul tiang, ADMIN / SUPER) memeriksanya; tiang = TIANG_API_URL terisi (web membaca tiang dari Hostinger)
-    tiket: buatTiketMysql_(konf.rahasia, { u: String(sesi.userId), role: String(sesi.role), m: menu.map(function (m) { return m.kode; }), env: cfg_().ENV, exp: exp }),
+    // t = menu berhak UBAH (24 Nov 2026: admin memverifikasi tiang dari website lewat tiang.php; hanya menu tiang yang diperiksa di sana)
+    tiket: buatTiketMysql_(konf.rahasia, { u: String(sesi.userId), nm: String(sesi.nama || sesi.username || ''), role: String(sesi.role), m: menu.map(function (m) { return m.kode; }),
+      t: menu.filter(function (m) { return m.aksi === 'UBAH'; }).map(function (m) { return m.kode; }), env: cfg_().ENV, exp: exp }),
     sampai: new Date(exp * 1000).toISOString(),
-    tiang: !!infoVersi_().tiangApi
+    tiang: !!infoVersi_().tiangApi,
+    inspeksi: !!infoVersi_().inspeksiApi   // Task 10: layar Koreksi Data hanya ada bila inspeksi.php dipakai
   };
 }
 
@@ -72,14 +79,17 @@ function tiketWebMysql_(konf, sesi, menu) {
  */
 function tiketMobileMysql_(konf, sesi, menu) {
   var exp = Math.floor(Date.now() / 1000) + MYSQL_TIKET_MOBILE_DETIK_;
-  var tiang = menu.filter(function (m) { return MYSQL_MENU_TIANG_.indexOf(m.kode) !== -1; });
+  var tiang = menu.filter(function (m) { return MYSQL_MENU_TIANG_.indexOf(m.kode) !== -1 || MYSQL_MENU_INSPEKSI_.indexOf(m.kode) !== -1; });
+  var isi = {
+    u: String(sesi.userId), nm: String(sesi.nama || sesi.username || ''), role: String(sesi.role),
+    m: tiang.map(function (m) { return m.kode; }),
+    t: tiang.filter(function (m) { return m.aksi === 'UBAH'; }).map(function (m) { return m.kode; }),
+    env: cfg_().ENV, exp: exp
+  };
+  // petugas tim: inspeksi.php membatasi data ke tim ini (tim = id, jt = jenis tim, tn = nama tim)
+  if (sesi.timId) { isi.tim = String(sesi.timId); isi.jt = String(sesi.jenisTim || ''); isi.tn = String(sesi.timNama || ''); isi.dv = String(sesi.deviceId || ''); }
   return {
-    tiket: buatTiketMysql_(konf.rahasia, {
-      u: String(sesi.userId), role: String(sesi.role),
-      m: tiang.map(function (m) { return m.kode; }),
-      t: tiang.filter(function (m) { return m.aksi === 'UBAH'; }).map(function (m) { return m.kode; }),
-      env: cfg_().ENV, exp: exp
-    }),
+    tiket: buatTiketMysql_(konf.rahasia, isi),
     sampai: new Date(exp * 1000).toISOString()
   };
 }

@@ -7,10 +7,12 @@ const { duniaC4A, HARI_INI } = require('./duniaC4A');
 test('skema: kolom c4a_id + uniqueid + keterangan_tindak_lanjut di kanan db_temuan_inspeksi, uiw_* di kanan db_Jenis_Temuan, kolom lama tidak bergeser', () => {
   const x = duniaC4A();
   const t = x.h.TEMUAN_HEADER_.db_temuan_inspeksi;
-  assert.deepStrictEqual(j(t.slice(-3)), ['c4a_id', 'uniqueid', 'keterangan_tindak_lanjut']);
+  // 10 Des 2026: 3 kolom foto tindak lanjut menjadi ujung baru; c4a trio tetap sebelum kolom tiang
+  assert.deepStrictEqual(j(t.slice(-13, -10)), ['c4a_id', 'uniqueid', 'keterangan_tindak_lanjut']);
+  assert.deepStrictEqual(j(t.slice(-3)), ['foto_tl_sebelum_path', 'foto_tl_pekerjaan_path', 'foto_tl_sesudah_path']);
   assert.strictEqual(t.indexOf('temuan_id'), 27, 'temuan_id tetap di posisi lama');
-  assert.strictEqual(t.indexOf('revision'), t.length - 4, 'audit tetap di depan kolom baru');
-  assert.deepStrictEqual(j(x.h.INSJAR_MASTER_HEADER_.db_Jenis_Temuan.slice(-3)), ['uiw_kode', 'uiw_kategori', 'uiw_temuan']);
+  assert.strictEqual(t.indexOf('revision'), t.length - 14, 'audit tetap di depan kolom baru');
+  assert.deepStrictEqual(j(x.h.INSJAR_MASTER_HEADER_.db_Jenis_Temuan.slice(-8, -4)), ['uiw_kode', 'uiw_kategori', 'uiw_temuan', 'satuan']);
   assert.deepStrictEqual(j(x.h.INSJAR_MASTER_HEADER_.db_Jenis_Temuan.slice(0, 7)), ['nomor', 'jenis_temuan', 'objek_inspeksi', 'tier_inspeksi', 'urutan', 'aktif', 'jenis_temuan_id']);
 });
 
@@ -110,6 +112,24 @@ test('buat laporan hari ini saat laporan kemarin masih TERBUKA: kemarin ditutup 
   const b = x.buka();
   assert.strictEqual(b.status, 'TERBUKA');
   assert.deepStrictEqual(x.baris('c4a_laporan').map((r) => r.status), ['SELESAI', 'TERBUKA']);
+});
+
+// Review Minggu 22 Nov 2026: tab temuan (terbesar di SiSi_Temuan) hanya dibaca bila memang dibutuhkan
+test('buat laporan: tanpa laporan hari lalu yang TERBUKA, tab temuan tidak dibaca (di dalam lock)', () => {
+  const x = duniaC4A();
+  x.log.length = 0;
+  x.buka();
+  assert.ok(!x.log.includes('BACA_PENUH:db_temuan_inspeksi'), x.log.join(','));
+});
+
+test('get laporan: akun tanpa laporan hari ini = ringkasan nol tanpa membaca tab temuan', () => {
+  const x = duniaC4A();
+  const a = x.buka({}, x.admin2);
+  x.temuan(a.c4aId, { jenisTemuanId: 'jt-1' }, x.admin2);
+  x.log.length = 0;
+  const g = j(x.h.getLaporanC4A_(x.admin, {}));
+  assert.deepStrictEqual([g.terbuka, g.ringkasan, g.riwayat], [null, { Komponen: 0, Peralatan: 0, Pohon: 0, Lainnya: 0 }, []]);
+  assert.ok(!x.log.includes('BACA_PENUH:db_temuan_inspeksi'), x.log.join(','));
 });
 
 test('tutup admin setelah ditutup otomatis: titik akhir admin menggantikan TEMUAN_TERAKHIR, ditutup_otomatis false, jarak dihitung ulang', () => {
@@ -271,6 +291,18 @@ test('temuan C4A: Keterangan Tindak Lanjut (P0 / Perlu Padam / Tidak Padam) ters
   x.temuan(a.c4aId, { uniqueid: 'bbbb0002' });
   assert.deepStrictEqual(x.baris('db_temuan_inspeksi').map((r) => r.keterangan_tindak_lanjut), ['Perlu Padam', '']);
   assert.throws(() => x.temuan(a.c4aId, { uniqueid: 'bbbb0003', ketTindakLanjut: 'Nanti' }));
+});
+
+// Review Minggu 22 Nov 2026: laporan C4A milik akun (buat / tutup / temuan), ubah temuan juga: pembuat atau SUPER
+test('ubahTemuanInspeksi: admin lain ditolak BUKAN_MILIK_ANDA; SUPER boleh mengoreksi', () => {
+  const x = duniaC4A();
+  const a = x.buka({ c4aId: 'aaaa0001' });
+  x.temuan(a.c4aId, { uniqueid: 'bbbb0001', ketTindakLanjut: 'P0' });
+  const t = x.baris('db_temuan_inspeksi')[0];
+  const isi = { temuanId: t.temuan_id, revision: 1, jenisTemuanId: 'jt-2', ketTindakLanjut: 'Tidak Padam' };
+  assert.strictEqual(kodeError(() => x.h.ubahTemuanInspeksi_(x.admin2, isi)), 'BUKAN_MILIK_ANDA');
+  assert.strictEqual(x.baris('db_temuan_inspeksi')[0].revision, 1, 'tidak ada yang ditulis');
+  assert.strictEqual(x.h.ubahTemuanInspeksi_({ ...x.admin2, role: 'SUPER' }, isi).revision, 2);
 });
 
 test('ubahTemuanInspeksi: admin ubah temuan C4A (tindak lanjut wajib, revision, hanya temuan admin C4A); petugas tidak punya akses pilihan ini', () => {

@@ -8,8 +8,7 @@ import 'package:sisi_row/core/kode_error.dart';
 
 /// v0.62.4: profil akun berubah = sesi habis; ApiClient memberi tahu app dari layar mana pun (termasuk admin).
 void main() {
-  ApiClient klien(String kode) =>
-      ApiClient(client: MockClient((_) async => http.Response(jsonEncode({'ok': false, 'kode': kode}), 200)));
+  ApiClient klien(String kode) => ApiClient(client: MockClient((_) async => http.Response(jsonEncode({'ok': false, 'kode': kode}), 200)));
 
   test('kode profil berubah termasuk sesi habis', () {
     for (final k in ['TIM_NONAKTIF', 'ROLE_TIDAK_VALID', 'PETUGAS_TANPA_TIM', 'SESI_KEDALUWARSA']) {

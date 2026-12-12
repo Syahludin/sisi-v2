@@ -59,8 +59,23 @@ function imporTabel(PDO $pdo, array $d): array
         }
         $terima[] = $b;
     }
+    // 9 Des 2026 (Ketua): kunci kembar dalam satu kiriman = baris salin-tempel (mis. dua baris db_Ukuran_Tiang
+    // dengan ukuran_id sama) yang selama ini saling menimpa tanpa laporan. Sekarang baris kedua ditolak + dilaporkan.
+    $lihatKunci = [];
+    foreach ($terima as $i => $b) {
+        $nilaiKunci = implode('|', array_map(fn ($k) => teks($b[$k] ?? null), $kunci));
+        if (isset($lihatKunci[$nilaiKunci])) {
+            $ditolak[] = ['baris' => $i + 1, 'alasan' => 'kunci kembar (' . implode(', ', $kunci) . ' = ' . $nilaiKunci . '): baris ini akan menimpa baris sebelumnya — beri ' . implode('/', $kunci) . ' yang unik'];
+            unset($terima[$i]);
+            continue;
+        }
+        $lihatKunci[$nilaiKunci] = $i;
+    }
     $urutAwal = max(1, (int)($d['urutAwal'] ?? 1));
-    $ditulis = $terima ? denganTransaksi($pdo, fn () => isiBarisTiang($pdo, $tabel, $terima, $urutAwal)) : 0;
+    $terima = array_values($terima);
+    // mode 'tambah' = hanya menambah baris baru (baris yang sudah ada tidak ditimpa)
+    $timpa = strtolower((string)($d['mode'] ?? '')) !== 'tambah';
+    $ditulis = $terima ? denganTransaksi($pdo, fn () => isiBarisTiang($pdo, $tabel, $terima, $urutAwal, $timpa)) : 0;
     return ['ditulis' => $ditulis, 'ditolak' => $ditolak];
 }
 

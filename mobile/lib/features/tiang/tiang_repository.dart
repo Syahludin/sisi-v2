@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/sesi.dart';
 import 'draf_tiang.dart';
+import '../hartek/foto_lapangan.dart';
 import 'peta_tiang.dart';
 import 'tiang_api.dart';
 import 'tiang_model.dart';
@@ -22,6 +25,16 @@ class TiangRepository implements TiangLokal {
   static const menu = 'OPS_VERIFIKASI_TIANG';
   static bool boleh(Sesi s) => (s.role == 'ADMIN' || s.role == 'SUPER') && s.aksiMenu(menu) != null;
   static bool bolehUbah(Sesi s) => boleh(s) && s.aksiMenu(menu) == 'UBAH';
+
+  /// Data awal tiang (petugas inspeksi jaringan): menu OPS_TIANG_DATA_AWAL dengan hak UBAH.
+  static const menuDataAwal = 'OPS_TIANG_DATA_AWAL';
+  static bool bolehKirimAwal(Sesi s) => s.role == 'PETUGAS' && s.aksiMenu(menuDataAwal) == 'UBAH';
+
+  /// Tombol "Tiang tidak ada di daftar" di layar Inspeksi Tiang (5 Des 2026): petugas data awal ATAU petugas inspeksi jaringan (OPS_INSJAR_INPUT).
+  static bool bolehTambahTiang(Sesi s) => s.role == 'PETUGAS' && (s.aksiMenu(menuDataAwal) == 'UBAH' || s.aksiMenu('OPS_INSJAR_INPUT') == 'UBAH');
+
+  /// Panaskan tiket API (lihat [TiangApi.panaskan]); dipanggil saat layar tiang dibuka.
+  Future<void> panaskan(Sesi s) => _api.panaskan(s);
 
   Future<Map<String, dynamic>> _panggil(Sesi s, String aksi, Map<String, dynamic> data, {int detik = 60}) =>
       _api.panggil(s, aksi, data, timeout: Duration(seconds: detik));
@@ -53,13 +66,13 @@ class TiangRepository implements TiangLokal {
     }
   }
 
-  Future<PilihanTiang?> pilihanLokal(Sesi s) async {
-    final j = await _baca(s, 'pilihan');
+  Future<PilihanTiang?> pilihanLokal(Sesi s, {bool petugas = false}) async {
+    final j = await _baca(s, petugas ? 'pilihan_awal' : 'pilihan');
     return j == null ? null : PilihanTiang.dariJson(j);
   }
 
-  Future<PilihanTiang> pilihan(Sesi s) async {
-    final j = await _panggil(s, 'getVerifikasiTiang', const {});
+  Future<PilihanTiang> pilihan(Sesi s, {bool petugas = false}) async {
+    final j = await _panggil(s, petugas ? 'getPilihanTiang' : 'getVerifikasiTiang', const {});
     await draf.daftar(s.userId);
     // segmen draf yang belum diterima server tetap bisa dipilih di form tiang
     final belum = [for (final x in draf.segmenBelumDiServer(s.userId)) if (x['aktif'] != false) _ringkasSegmen(x)];
@@ -71,8 +84,46 @@ class TiangRepository implements TiangLokal {
         ...belum,
       ];
     }
-    await _tulis(s, 'pilihan', j);
+    await _tulis(s, petugas ? 'pilihan_awal' : 'pilihan', j);
     return PilihanTiang.dariJson(j);
+  }
+
+  /// Antrean verifikasi (admin): data awal petugas + tiang baru yang menunggu, terlama dulu.
+  Future<List<ItemAntrean>> antrean(Sesi s) async {
+    final j = await _panggil(s, 'getAntrianTiang', const {});
+    return [for (final x in (j['tiang'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) ItemAntrean(Map<String, dynamic>.from(x))];
+  }
+
+  /// Usulan nomor tiang dari server: { nomor?, sisip, terdekatId?, jarakM?, peringatan, kodeCabangBerikut? }.
+  Future<Map<String, dynamic>> usulNomor(Sesi s, String tiangId) => _panggil(s, 'getUsulNomorTiang', {'tiangId': tiangId}, detik: 30);
+
+  /// Satu tiang lengkap (sirkuit ikut) untuk mengisi form data awal.
+  Future<Tiang?> tiangLengkap(Sesi s, String tiangId) async {
+    final j = await _panggil(s, 'getTiangDataAwal', {'tiangId': tiangId}, detik: 60);
+    final l = [for (final x in (j['tiang'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) Tiang(Map<String, dynamic>.from(x))];
+    return l.isEmpty ? null : l.first;
+  }
+
+  /// Tiang yang boleh dikirim data awalnya (petugas): getTiangDataAwal, maks 300 baris per pencarian. Tiang Terverifikasi tampil, tidak bisa dikirim.
+  Future<List<Tiang>> dataAwal(Sesi s, {String cari = '', String kode = ''}) async {
+    final j = await _panggil(s, 'getTiangDataAwal', {if (cari.trim().isNotEmpty) 'cari': cari.trim(), if (kode.isNotEmpty) 'kode': kode}, detik: 60);
+    return [for (final x in (j['tiang'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) Tiang(Map<String, dynamic>.from(x))];
+  }
+
+  static List<Tiang> _tiangDari(Map<String, dynamic> j) =>
+      [for (final x in (j['tiang'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) Tiang(Map<String, dynamic>.from(x))];
+
+  /// Seluruh tiang aktif (ringkas, ber-koordinat) untuk daftar berkelompok + peta data awal. Terakhir tersimpan di HP.
+  Future<List<Tiang>?> dataAwalSemuaLokal(Sesi s) async {
+    final j = await _baca(s, 'awal_semua');
+    return j == null ? null : _tiangDari(j);
+  }
+
+  Future<List<Tiang>> dataAwalSemua(Sesi s) async {
+    final j = await _panggil(s, 'getTiangDataAwal', {'semua': true}, detik: 120);
+    // simpanan lokal ditulis sesudah layar tergambar (jsonEncode MB di utas utama membekukan satu frame): tidak ditunggu
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () => _tulis(s, 'awal_semua', j)));
+    return _tiangDari(j);
   }
 
   /// Peta Master Jaringan: tiang Terverifikasi + garis penyulang (menu OPS_MASTER_SWITCHING). Terakhir tersimpan di HP.
@@ -109,6 +160,160 @@ class TiangRepository implements TiangLokal {
     return [for (final x in (j['tiang'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) Tiang(Map<String, dynamic>.from(x))];
   }
 
+  /// 3 Des 2026: satu jalur LENGKAP untuk Inspeksi Tiang (petugas; getTiangJalur khusus admin). Disimpan di HP supaya daftar tiang
+  /// dan Data Tiang tetap terbuka tanpa sinyal (aturan offline H1). Draf tiang yang belum diterima server ditandai di tiangnya.
+  /// Daftar jalur (kode + jumlah tiang) untuk Inspeksi Tiang; tersimpan di HP.
+  Future<List<Jalur>> jalurInspeksi(Sesi s) async {
+    try {
+      final j = await _panggil(s, 'getTiangInspeksi', const {}, detik: 60);
+      await _tulis(s, 'inspeksi_jalur', j);
+      return [for (final x in (j['jalur'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) Jalur(Map<String, dynamic>.from(x))];
+    } catch (_) {
+      final j = await _baca(s, 'inspeksi_jalur');
+      if (j == null) rethrow;
+      return [for (final x in (j['jalur'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) Jalur(Map<String, dynamic>.from(x))];
+    }
+  }
+
+  Future<List<Tiang>?> tiangInspeksiLokal(Sesi s, String kode) async {
+    final j = await _baca(s, 'inspeksi_$kode');
+    return j == null ? null : _gabungDraf(s, _tiangDari(j));
+  }
+
+  /// Daftar penyulang untuk Inspeksi Tiang (getTiangInspeksi tanpa parameter); server lama tanpa kunci `penyulang` = daftar kosong.
+  Future<List<PenyulangInspeksi>> penyulangInspeksi(Sesi s) async {
+    try {
+      final j = await _panggil(s, 'getTiangInspeksi', const {}, detik: 60);
+      await _tulis(s, 'inspeksi_penyulang', j);
+      return _penyulangDari(j);
+    } catch (_) {
+      final j = await _baca(s, 'inspeksi_penyulang');
+      if (j == null) rethrow;
+      return _penyulangDari(j);
+    }
+  }
+
+  static List<PenyulangInspeksi> _penyulangDari(Map<String, dynamic> j) =>
+      [for (final x in (j['penyulang'] as List? ?? const []).whereType<Map<dynamic, dynamic>>()) PenyulangInspeksi(Map<String, dynamic>.from(x))];
+
+  /// Nama berkas cache per penyulang: karakter selain huruf, angka, `_` dan `-` diganti `_`.
+  static String _aman(String nama) => nama.replaceAll(RegExp(r'[^0-9A-Za-z_-]'), '_');
+
+  /// Semua tiang satu penyulang (urut hulu ke hilir dilakukan layar), disimpan di HP per penyulang.
+  Future<List<Tiang>> tiangInspeksiPenyulang(Sesi s, String nama) async {
+    final j = await _panggil(s, 'getTiangInspeksi', {'penyulang': nama}, detik: 90);
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () => _tulis(s, 'inspeksi_pny_${_aman(nama)}', j)));
+    return _gabungDraf(s, _tiangDari(j));
+  }
+
+  Future<List<Tiang>?> tiangInspeksiPenyulangLokal(Sesi s, String nama) async {
+    final j = await _baca(s, 'inspeksi_pny_${_aman(nama)}');
+    return j == null ? null : _gabungDraf(s, _tiangDari(j));
+  }
+
+  /// Simpanan lokal seluruh tiang inspeksi (5 Des 2026); null bila belum pernah diunduh.
+  Future<List<Tiang>?> tiangInspeksiSemuaLokal(Sesi s) async {
+    final j = await _baca(s, 'inspeksi_semua');
+    return j == null ? null : _gabungDraf(s, _tiangDari(j));
+  }
+
+  /// Seluruh tiang aktif (terverifikasi dan belum) untuk simpanan HP. Versi tersimpan dikirim; server menjawab
+  /// `tidakBerubah` bila data di HP masih sama, lalu simpanan lokal dipakai. [paksa] = unduh ulang tanpa versi.
+  /// Server lama (tanpa kunci `semua`) melempar `SERVER_LAMA`.
+  Future<List<Tiang>> tiangInspeksiSemua(Sesi s, {bool paksa = false}) async {
+    final versi = paksa ? null : await _versiSemuaTersimpan(s);
+    final j = await _panggil(s, 'getTiangInspeksi', {'semua': true, if (versi != null) 'versi': versi}, detik: 120);
+    if (j['semua'] != true) throw ApiException('SERVER_LAMA');
+    if (j['tidakBerubah'] == true) {
+      final lokal = await tiangInspeksiSemuaLokal(s);
+      return lokal ?? tiangInspeksiSemua(s, paksa: true);
+    }
+    // simpanan ditulis sesudah layar tergambar (lihat dataAwalSemua); versi ditulis sesudah data agar versi tak mendahului data
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () async {
+      await _tulis(s, 'inspeksi_semua', j);
+      await _tulis(s, 'inspeksi_semua_versi', {'versi': '${j['versi'] ?? ''}'});
+    }));
+    return _gabungDraf(s, _tiangDari(j));
+  }
+
+  /// Versi data tiang yang terakhir diunduh (berkas ringan terpisah, supaya tidak membaca simpanan MB).
+  Future<String?> _versiSemuaTersimpan(Sesi s) async {
+    final v = (await _baca(s, 'inspeksi_semua_versi'))?['versi'];
+    return v is String && v.isNotEmpty ? v : null;
+  }
+
+  /// Waktu simpanan seluruh tiang terakhir ditulis (untuk teks "Data tiang diperbarui ..."); null bila belum ada.
+  Future<DateTime?> tiangInspeksiDiperbarui(Sesi s) async {
+    try {
+      final f = await _berkas(s, 'inspeksi_semua');
+      return f.existsSync() ? f.lastModifiedSync() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Tiang>> tiangInspeksi(Sesi s, String kode) async {
+    final j = await _panggil(s, 'getTiangInspeksi', {'kode': kode}, detik: 90);
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () => _tulis(s, 'inspeksi_$kode', j)));
+    return _gabungDraf(s, _tiangDari(j));
+  }
+
+  /// Draf di HP menandai tiangnya: `draf` (status draf), `drafJenis`, `drafPesan`, dan status server asli (`statusServer`,
+  /// `dataAwalOlehServer`). Data awal (TIANG_AWAL) tampil memakai isian HP (penyulang / peralatan dari form); usulan memakai data server
+  /// (data lama berlaku sampai admin menyetujui).
+  Future<List<Tiang>> _gabungDraf(Sesi s, List<Tiang> l) async {
+    await draf.daftar(s.userId);
+    return [for (final t in l) tandaiDrafSinkron(t, draf.drafTiang(s.userId, t.id))];
+  }
+
+  /// Satu tiang ditandai draf terkini (dipakai layar inspeksi sesudah form Data Tiang ditutup).
+  Future<Tiang> tandaiDraf(Sesi s, Tiang t) async => (await _gabungDraf(s, [t])).first;
+
+  /// Bentuk murni [_gabungDraf] untuk satu tiang (diuji tanpa berkas).
+  static Tiang tandaiDrafSinkron(Tiang t, Map<String, dynamic>? x) {
+    final base = Map<String, dynamic>.from(t.json);
+    // tiang yang sudah pernah ditandai: kembalikan status server aslinya dulu
+    if (base['statusServer'] != null) base['statusVerifikasi'] = base['statusServer'];
+    if (base['dataAwalOlehServer'] != null) base['dataAwalOleh'] = base['dataAwalOlehServer'];
+    for (final k in const ['draf', 'drafJenis', 'drafPesan', 'statusServer', 'dataAwalOlehServer']) {
+      base.remove(k);
+    }
+    if (x == null) return Tiang(base);
+    final jenis = '${x['jenis'] ?? ''}';
+    final tampil = jenis == 'TIANG_AWAL' && x['tampil'] is Map ? Map<String, dynamic>.from(x['tampil'] as Map) : base;
+    return Tiang({
+      ...tampil,
+      'statusServer': base['statusVerifikasi'] ?? 'BELUM',
+      'dataAwalOlehServer': base['dataAwalOleh'] ?? '',
+      'draf': '${x['status'] ?? ''}',
+      'drafJenis': jenis,
+      'drafPesan': '${x['pesan'] ?? ''}',
+    });
+  }
+
+  /// Kirim usulan dari layar Pilih Data yang Dipakai: [data] = payload usulan lengkap (tiangId, alasan, versiHp, isian). Draf data awal
+  /// tiang yang tertahan diganti draf usulan (ref sama), jadi data HP tidak hilang bila usulan juga belum terkirim.
+  Future<HasilKirim> kirimUsulanData(Sesi s, Tiang server, Map<String, dynamic> data) async {
+    final lama = draf.item(s.userId, server.id);
+    final tampil = <String, dynamic>{
+      ...server.json,
+      'usulan': {'oleh': s.nama, 'pada': DateTime.now().toUtc().toIso8601String(), 'alasan': '${data['alasan'] ?? ''}', 'beda': const <String>[], 'data': data},
+    };
+    await draf.simpan(s, jenis: 'TIANG_USULAN', ref: server.id, kode: server.teks('kode'), data: data, tampil: tampil,
+        asal: lama == null ? server.json : (lama['asal'] as Map?)?.cast<String, dynamic>());
+    return draf.kirim(s, server.id);
+  }
+
+  /// Buang draf tiang [ref] (petugas memilih data server seluruhnya).
+  Future<void> buangDraf(Sesi s, String ref) => draf.hapus(s, ref);
+
+  /// Keputusan admin atas usulan perubahan tiang (SETUJU = diterapkan sebagai verifikasi admin, TOLAK = data tetap).
+  Future<Tiang> putuskanUsulan(Sesi s, String tiangId, {required bool setuju, String catatan = ''}) async {
+    final j = await _panggil(s, 'putuskanUsulanTiang',
+        {'opId': DrafTiang.idSementara().replaceFirst('LOKAL-', 'USL-'), 'tiangId': tiangId, 'keputusan': setuju ? 'SETUJU' : 'TOLAK', if (catatan.trim().isNotEmpty) 'catatan': catatan.trim()});
+    return Tiang(Map<String, dynamic>.from(j['tiang'] as Map));
+  }
+
   /// Ganti / tambah / hapus satu tiang di berkas jalur [kode] di HP.
   Future<void> _ubahJalur(Sesi s, String kode, String hapusId, Map<String, dynamic>? baru) async {
     final j = await _baca(s, 'jalur_$kode');
@@ -131,6 +336,18 @@ class TiangRepository implements TiangLokal {
   Future<HasilKirim> simpanTiang(Sesi s, IsianTiang i, Map<String, String> foto, {required String kode}) async {
     final asal = i.tiang?.json;
     final ref = i.tiang?.id ?? DrafTiang.idSementara();
+    if (i.usulan) {
+      // 3 Des 2026: usulan perubahan (draf TIANG_USULAN): tampilan tiang tetap data lama + tanda usulan; foto tidak ikut usulan
+      final lama = draf.item(s.userId, ref);
+      final tampilUsul = <String, dynamic>{
+        ...?asal,
+        'usulan': {'oleh': s.nama, 'pada': DateTime.now().toUtc().toIso8601String(), 'alasan': i.alasan.trim(), 'beda': const <String>[], 'data': i.payload()},
+      };
+      await draf.simpan(s, jenis: 'TIANG_USULAN', ref: ref, kode: i.tiang?.teks('kode') ?? kode, data: i.payload(), tampil: tampilUsul,
+          asal: lama == null ? asal : (lama['asal'] as Map?)?.cast<String, dynamic>());
+      return draf.kirim(s, ref);
+    }
+    final awal = i.petugas;   // data awal petugas: draf jenis TIANG_AWAL, status tampil DATA_AWAL
     final k = uraiKoordinat(i.koordinat);
     final pakaiAset = i.dasarKoordinat == 'TERDAFTAR' && i.tiang?.latAset != null && i.tiang?.lngAset != null;
     final tampil = <String, dynamic>{
@@ -139,7 +356,8 @@ class TiangRepository implements TiangLokal {
       'nama': i.tiang?.nama ?? i.nama.trim(),
       'kode': i.tiang?.teks('kode').isNotEmpty == true ? i.tiang!.teks('kode') : kode,
       'revision': i.tiang?.revision ?? 0,
-      'statusVerifikasi': i.status,
+      'statusVerifikasi': awal ? 'DATA_AWAL' : i.status,
+      if (awal && i.tiangBaru) ...{'kategoriTiang': i.kategori?.kode, 'kategoriLain': i.kategoriLain, 'refSebelumId': i.refSebelumId, 'refSesudahId': i.refSesudahId, 'perluReview': true},
       if (!i.hilang) ...{
         if (pakaiAset) ...{'lat': i.tiang!.latAset, 'lng': i.tiang!.lngAset} else if (k != null) ...{'lat': k.$1, 'lng': k.$2},
         // sumber dicatat agar membuka lagi draf menampilkan koordinat yang tadi diisi
@@ -148,7 +366,7 @@ class TiangRepository implements TiangLokal {
         'ukuranTiang': i.ukuran,
         'sisiJalan': i.sisiJalan,
         'jumlahSirkuit': i.sirkuit.length,
-        'sirkuit': [for (final x in i.sirkuit) {...x.payload(), 'statusVerifikasi': i.status}],
+        'sirkuit': [for (final x in i.sirkuit) {...x.payload(), 'statusVerifikasi': awal ? 'DATA_AWAL' : i.status}],
       },
       'kurang': <String>[],
       'foto': {
@@ -158,7 +376,7 @@ class TiangRepository implements TiangLokal {
     };
     // draf sebelumnya untuk tiang ini (mis. "perlu diperbaiki") menjaga tampilan awal; yang pertama menentukan
     final lama = draf.item(s.userId, ref);
-    await draf.simpan(s, jenis: 'TIANG', ref: ref, kode: '${tampil['kode']}', data: i.payload(), tampil: tampil, asal: lama == null ? asal : (lama['asal'] as Map?)?.cast<String, dynamic>(), foto: foto);
+    await draf.simpan(s, jenis: awal ? 'TIANG_AWAL' : 'TIANG', ref: ref, kode: '${tampil['kode']}', data: i.payload(), tampil: tampil, asal: lama == null ? asal : (lama['asal'] as Map?)?.cast<String, dynamic>(), foto: foto);
     return draf.kirim(s, ref);
   }
 
@@ -167,6 +385,25 @@ class TiangRepository implements TiangLokal {
 
   @override
   Future<void> pulihkan(Sesi s, String ref, Map<String, dynamic>? asal, String kode) => _ubahJalur(s, kode, ref, asal);
+
+  /// 10 Des 2026 (Ketua): form petugas = tiga isian. Foto tiang/konstruksi + titik dikirim langsung ke tiang yang sudah ada;
+  /// server MENGGANTIKAN acuan foto db_Tiang (berkas lama tetap tersimpan) dan mencatat waktu + nama pengganti.
+  Future<Map<String, dynamic>> kirimFotoTiang(Sesi s, {required String tiangId, required String koordinat, double? akurasiM, required Map<String, String> foto}) async {
+    final paket = <String, Map<String, dynamic>>{};
+    for (final e in foto.entries) {
+      final berkas = File(e.value);
+      if (!await berkas.exists()) throw Exception('Foto ${e.key} tidak ditemukan di HP.');
+      paket[e.key] = FotoLapangan.isiKirim(await berkas.readAsBytes());
+    }
+    return _api.panggil(s, 'kirimFotoTiangPetugas', {
+      'opId': 'FOTO-${tiangId.replaceAll(RegExp(r'[^0-9A-Za-z_-]'), '')}-${DateTime.now().millisecondsSinceEpoch}',
+      'tiangId': tiangId,
+      'koordinat': koordinat,
+      if (akurasiM != null) 'akurasiM': double.parse(akurasiM.toStringAsFixed(1)),
+      'sumberKoordinat': 'GPS',
+      'foto': paket,
+    }, timeout: const Duration(seconds: 90));
+  }
 
   /// Thumbnail foto tiang dari server; terakhir berhasil diunduh disimpan di HP supaya tetap tampil tanpa sinyal.
   Future<List<int>> foto(Sesi s, String tiangId, String slot) async {

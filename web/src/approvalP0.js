@@ -172,3 +172,14 @@ export function muatFoto(api, f, ukuran = 'KECIL') {
   }
   return peta.get(k);
 }
+
+/** Baris KPI zona hijau Approval P0 (spec 2026-11-21 §6) dari hitungJumlah; menunggu > 0 = angka perhatian. */
+export function kpiP0(j) {
+  const n = (k) => Number(j[k]) || 0;
+  return [
+    { kunci: 'menunggu', label: 'Menunggu keputusan', nilai: n('Menunggu'), sub: 'perlu disetujui / ditolak', bahaya: n('Menunggu') > 0 },
+    { kunci: 'disetujui', label: 'Disetujui', nilai: n('Approved'), sub: 'pada tanggal ini', bahaya: false },
+    { kunci: 'ditolak', label: 'Ditolak', nilai: n('Rejected'), sub: 'pada tanggal ini', bahaya: false },
+    { kunci: 'total', label: 'Total P0', nilai: n('Menunggu') + n('Approved') + n('Rejected'), sub: 'pada tanggal ini', bahaya: false },
+  ];
+}

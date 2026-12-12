@@ -41,6 +41,12 @@ function endpoints_() {
     getLaporanUp3: { fn: getLaporanUp3_, menu: 'OPS_LAP_UP3', batasMenit: 20 },
     simpanLaporanUp3: { fn: simpanLaporanUp3_, menu: 'OPS_LAP_UP3', tulis: true, batasMenit: 10 },
     getLaporanUiw: { fn: getLaporanUiw_, menu: 'OPS_LAP_UIW', batasMenit: 20 },
+    // 9 Des 2026 (Ketua): menu Rekap Laporan Petugas di Feeder 02 — ROW, Hartek, Inspeksi (laporan + rekap temuan + detail).
+    getRekapLaporanPetugas: { fn: getRekapLaporanPetugas_, menu: 'OPS_REKAP_PETUGAS', batasMenit: 30 },
+    getRekapTemuanPetugas: { fn: getRekapTemuanPetugas_, menu: 'OPS_REKAP_PETUGAS', batasMenit: 30 },
+    getRekapTemuanDetailPetugas: { fn: getRekapTemuanDetailPetugas_, menu: 'OPS_REKAP_PETUGAS', batasMenit: 30 },
+    getRekapTiangJaringanPetugas: { fn: getRekapTiangJaringanPetugas_, menu: 'OPS_REKAP_PETUGAS', batasMenit: 30 },
+    getRekapFotoPetugas: { fn: getRekapFotoPetugas_, menu: 'OPS_REKAP_PETUGAS', batasMenit: 80 },
     // v1.0.36: Laporan UP3 + UIW 7 hari untuk dibaca offline di HP admin (hanya tanggal yang berubah)
     getRingkasanLaporan: { fn: getRingkasanLaporan_, menu: 'OPS_LAP_UP3', batasMenit: 20 },
     // v1.0.44: Laporan GASPOL UP3 (rekap 38 kolom per penyulang + tanggal, kirim ke tab Input TBL)
@@ -48,6 +54,11 @@ function endpoints_() {
     kirimGaspolUp3: { fn: kirimGaspolUp3_, menu: 'OPS_GASPOL_UP3', tulis: true, batasMenit: 10 },
     // v1.0.60: Workplan UP3 (kerangka dari sheet WORKPLAN PRIORITAS PENYULANG + realisasi ROW / Hartek), khusus web admin
     getWorkplanUp3: { fn: getWorkplanUp3_, menu: 'OPS_WORKPLAN_UP3', batasMenit: 20 },
+    // 26 Nov 2026: rincian kegiatan + foto ROW di balik angka Workplan UP3 dan Har (pintu Checkpoint = menu OPS_CHECKPOINT, fungsi sama)
+    getRincianKegiatan: { fn: getRincianKegiatan_, menu: 'OPS_WORKPLAN_UP3', batasMenit: 30 },
+    getRincianKegiatanCp: { fn: getRincianKegiatan_, menu: 'OPS_CHECKPOINT', batasMenit: 30 },
+    getFotoKegiatan: { fn: getFotoKegiatan_, menu: 'OPS_WORKPLAN_UP3', batasMenit: 80 },
+    getFotoKegiatanCp: { fn: getFotoKegiatan_, menu: 'OPS_CHECKPOINT', batasMenit: 80 },
     // v1.0.59: Laporan Gangguan Penyulang H-1 (teks WhatsApp + rekap bulan), khusus web admin
     getLaporanGangguan: { fn: getLaporanGangguan_, menu: 'OPS_LAP_GANGGUAN', batasMenit: 20 },
     simpanLaporanUiw: { fn: simpanLaporanUiw_, menu: 'OPS_LAP_UIW', tulis: true, batasMenit: 10 },
@@ -186,12 +197,34 @@ function endpoints_() {
     getWoPindah: { fn: getWoPindah_, menu: 'OPS_PINDAH_TIM_TO', batasMenit: 30 },
     getFotoWoPindah: { fn: getFotoWoPindah_, menu: 'OPS_PINDAH_TIM_TO', batasMenit: 60 },
     pindahWo: { fn: pindahWo_, menu: 'OPS_PINDAH_TIM_TO', tulis: true, batasMenit: 40 },
+    // 23 Nov 2026: hapus pekerjaan / WO utuh oleh admin (status BATAL). Lihat modules/07_Inspeksi/0711_TindakLanjut_Hapus.js
+    hapusPekerjaanWoAdmin: { fn: hapusPekerjaanWoAdmin_, menu: 'OPS_PENERUSAN_WO', tulis: true, batasMenit: 30 },
+    hapusWo: { fn: hapusWo_, menu: 'OPS_PENERUSAN_WO', tulis: true, batasMenit: 30 },
+    // 9 Des 2026 (Ketua, mockup ubah-wo-web): admin memperbaiki isian temuan / pekerjaan yang sudah ada.
+    // Lihat modules/07_Inspeksi/0716_Wo_Ubah.js
+    ubahTemuanWoAdmin: { fn: ubahTemuanWoAdmin_, menu: 'OPS_PENERUSAN_WO', tulis: true, batasMenit: 30 },
+    ubahPekerjaanWoAdmin: { fn: ubahPekerjaanWoAdmin_, menu: 'OPS_PENERUSAN_WO', tulis: true, batasMenit: 60 },
     getFotoWoAdmin: { fn: getFotoWoAdmin_, menu: 'OPS_PENERUSAN_WO', batasMenit: 60 },   // v1.0.15: foto temuan / tiang di Penerusan WO
     // v1.0.50: peta Temuan Inspeksi (web, baca saja)
     getPetaTemuan: { fn: getPetaTemuan_, menu: 'OPS_PETA_TEMUAN', batasMenit: 30 },
+    // 9 Des 2026 (Ketua): lapisan aset switching di Peta Temuan (baca saja, isian ringkas)
+    getSwitchingPeta: { fn: getSwitchingPeta_, menu: 'OPS_PETA_TEMUAN', batasMenit: 30 },
     // v1.0.51: menu web Checkpoint Jaringan (4 sub-tab seperti v1). Lihat modules/09_Operasional/0901_Checkpoint.js
     getCheckpoint: { fn: getCheckpoint_, cache: true, menu: 'OPS_CHECKPOINT', batasMenit: 30 },
-    getRekapJenisTemuan: { fn: getRekapJenisTemuan_, cache: true, menu: 'OPS_PETA_TEMUAN', batasMenit: 30 },   // v1.0.51 tab Rincian Jenis Temuan
+    getRekapJenisTemuan: { fn: getRekapJenisTemuan_, cache: true, menu: 'OPS_PETA_TEMUAN', batasMenit: 30 },
+    // 1 Des 2026: tombol halaman Pengaturan (web) - bersihkan cache jawaban baca, ganti ADMIN_bersihkanCacheBaca.
+    // Bukan tulis data: revisi cache dinaikkan di dalam fungsinya sendiri.
+    bersihkanCacheBaca: { fn: bersihkanCacheBacaWeb_, batasMenit: 10 },
+    // 11 Des 2026 (Ketua): master data pilihan Jenis Pekerjaan + Jenis Temuan di halaman Pengaturan (ADMIN / SUPER dari web, dicek di fungsi).
+    getMasterPilihan: { fn: getMasterPilihan_, batasMenit: 30 },
+    simpanMasterPilihan: { fn: simpanMasterPilihan_, batasMenit: 30 },
+    aturUrutanMasterPilihan: { fn: aturUrutanMasterPilihan_, batasMenit: 30 },
+    aktifMasterPilihan: { fn: aktifMasterPilihan_, batasMenit: 30 },
+    getRincianTemuan: { fn: getRincianTemuan_, menu: 'OPS_PETA_TEMUAN', batasMenit: 30 },
+    getRincianTemuanCp: { fn: getRincianTemuan_, menu: 'OPS_CHECKPOINT', batasMenit: 30 },   // pintu menu Checkpoint untuk popup Rekap Temuan (admin Checkpoint tanpa menu Peta Temuan)   // 26 Nov 2026 popup rincian Rekap Temuan   // v1.0.51 tab Rincian Jenis Temuan
+    // 26 Nov 2026: menu web Hasil C4A (OPS_C4A): C4A + tim inspeksi vs aset lapangan, temuan + tindak lanjut; popup temuan memakai fungsi rincian yang sama
+    getHasilC4a: { fn: getHasilC4a_, menu: 'OPS_C4A', batasMenit: 20 },
+    getRincianTemuanC4a: { fn: getRincianTemuan_, menu: 'OPS_C4A', batasMenit: 30 },
     getFotoPetaTemuan: { fn: getFotoPetaTemuan_, menu: 'OPS_PETA_TEMUAN', batasMenit: 60 },
     getWoTim: { fn: getWoTim_, menu: 'OPS_WO_TIM', batasMenit: 30 },
     mulaiWo: { fn: mulaiWo_, menu: 'OPS_WO_TIM', tulis: true, batasMenit: 20 },
@@ -227,6 +260,8 @@ function endpoints_() {
     // v1.0.19: lonceng notifikasi header (tanpa menu: isi dibatasi menu sesi di fungsi). Lihat modules/09_Operasional/0907_Lonceng.js
     getNotifikasi: { fn: getNotifikasi_, batasMenit: 30 },
     tandaiNotifikasi: { fn: tandaiNotifikasi_, batasMenit: 30 },
+    // 25 Nov 2026: laporan diagnosis HP (aplikasi keluar sendiri), semua akun bersesi, tanpa menu. Lihat 0111_Diagnosis.js
+    laporDiagnosis: { fn: laporDiagnosis_, batasMenit: 60 },
     // v1.0.19: update APK dari folder Drive (APK_FOLDER_ID), semua akun bersesi. Lihat 0110_Versi.js
     getUpdateApp: { fn: getUpdateApp_, batasMenit: 10 },
     // v1.0.61: update APK dari halaman login (tanpa sesi; rem global di fungsi). Lihat 0110_Versi.js
@@ -283,7 +318,8 @@ function doPost(e) {
     // v0.47: maks 4 MB (foto terbesar 2 MB = ~2,8 MB base64). Dicek sebelum JSON.parse & sebelum sesi.
     if (teks.length > PAYLOAD_MAKS_) throw new SisiError_('PAYLOAD_TERLALU_BESAR');
     try { req = JSON.parse(teks || '{}'); } catch (x) { throw new SisiError_('JSON_TIDAK_VALID'); }
-    hasil = proses_(req, platformDoPost_(req));
+    // jembatan WO dari PHP (bertanda HMAC di tubuh, tanpa sesi): 0712_Inspeksi_Hostinger.js
+    hasil = req && req.action === 'jembatanWo' ? jembatanWoTerima_(req) : proses_(req, platformDoPost_(req));
   } catch (err) {
     hasil = gagal_(err);
   }
@@ -326,6 +362,7 @@ function proses_(req, platform) {
   var nama = String(req.action || '');
   if (!Object.prototype.hasOwnProperty.call(daftar, nama)) throw new SisiError_('AKSI_TIDAK_DIKENAL');
   var ep = daftar[nama];
+  cekBekuInspeksi_(ep, nama, req.data);   // 25 Nov 2026: tulis modul inspeksi yang sudah pindah ke Hostinger = PINDAH_HOSTINGER (INSPEKSI_TULIS_BEKU), sebelum sesi disentuh
   cekVersiHp_(req, platform, nama);   // v0.81.1: app di bawah versi minimum (opsional, WAJIB_VERSI_APP)
   var sesi = ep.publik ? null : guard_(req.token, ep, platform, nama);
   cekBekuTiang_(ep);                  // 11 Nov 2026: tulis tiang dibekukan bila TIANG_TULIS_BEKU = YA (data tiang pindah ke Hostinger)

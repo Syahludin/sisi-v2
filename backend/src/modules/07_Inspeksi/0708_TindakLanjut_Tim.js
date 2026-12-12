@@ -2,6 +2,8 @@
  * WO tindak lanjut, sisi PETUGAS tim (menu OPS_WO_TIM): daftar WO tim, mulai / klaim, catat pekerjaan + foto.
  * Review 8 Nov 2026: dipecah dari 0707_TindakLanjut.js (isi fungsi tidak berubah). Konstanta WO_*, peran, dan helper
  * bersama tetap di 0707_TindakLanjut.js; Apps Script memuat semua file ke satu ruang global.
+ * 30 Nov 2026: ubah pekerjaan WO boleh sampai WO Selesai + pesan FIELD_WAJIB menyebut isian.
+ * Rancangan: docs/superpowers/specs (2026-11-30, wo ubah sebelum selesai).
  */
 
 /* ===== PETUGAS tim tindak lanjut ===== */
@@ -58,10 +60,34 @@ function masterPekerjaanWo_(sesi, rowsWo) {
   }).map(function (r) { return { jenisId: String(r.jenis_id), nama: teksWo_(r.nama) }; }) };
 }
 
-/** WO tim sesi: TERKIRIM + DIKERJAKAN + SELESAI 7 hari terakhir, dengan rincian pekerjaan dan pilihan isian. */
+/**
+ * WO tim sesi: TERKIRIM + DIKERJAKAN + SELESAI 7 hari terakhir, dengan rincian pekerjaan dan pilihan isian.
+ * Review Minggu 22 Nov 2026: isi per tim lewat cache (denganCacheTim_, revisi WO_REV); laporanUtamaAda dihitung di luarnya.
+ */
 function getWoTim_(sesi, data, platform) {
   wajibPetugasWo_(sesi, platform);
   validasi_(data, {});
+  var isi = denganCacheTim_('getWoTim', WO_REV_PROP_, sesi, WO_TIM_CACHE_DETIK_, function () { return isiWoTim_(sesi); });
+  isi.laporanUtamaAda = laporanUtamaAdaWo_(sesi);
+  return isi;
+}
+
+/**
+ * Laporan Utama hari ini (info HP; selesaiWo_ memeriksa sendiri). Sekali ada, diingat sampai akhir hari (ROW / HARTEK per tim)
+ * atau 2 menit (YANDAL: bergantung shift sesi); belum ada = dibaca ulang tiap panggilan.
+ */
+function laporanUtamaAdaWo_(sesi) {
+  var yandal = sesi.jenisTim === 'YANDAL';
+  var kunci = 'wolu:' + sesi.jenisTim + ':' + (yandal ? sesi.userId : sesi.timId) + ':' + tanggalHariIniHartek_();
+  var cache = null;
+  try { cache = CacheService.getScriptCache(); if (cache.get(kunci)) return true; } catch (e) { cache = null; }
+  var ada = siapRealisasiWo_(sesi);
+  if (ada && cache) { try { cache.put(kunci, '1', yandal ? 120 : 21600); } catch (e2) { /* abaikan */ } }
+  return ada;
+}
+
+/** Isi getWoTim yang sama untuk semua anggota tim (tanpa laporanUtamaAda). */
+function isiWoTim_(sesi) {
   var batas = tglJakarta_(new Date(Date.now() - WO_SELESAI_HARI_ * 864e5));
   var rowsTl = tabelTlWo_().rows, rowsG = rowsGandaWo_();
   // v1.0.16: klaim WO ganda tim ini (aktif + keputusan 7 hari terakhir) supaya HP tahu status verifikasinya
@@ -81,7 +107,7 @@ function getWoTim_(sesi, data, platform) {
   });
   var tlPer = perTemuanWo_(rowsTl), gPer = perTemuanWo_(rowsG);
   return {
-    jenisTim: sesi.jenisTim, laporanUtamaAda: siapRealisasiWo_(sesi), slotWajib: WO_SLOT_WAJIB_[sesi.jenisTim].slice(),
+    jenisTim: sesi.jenisTim, slotWajib: WO_SLOT_WAJIB_[sesi.jenisTim].slice(),
     master: masterPekerjaanWo_(sesi, rows), wo: rows.map(function (t) {
       var o = woKeHp_(t, tlPer[String(t.temuan_id)], sesi.timId);
       var g = klaim[String(t.temuan_id)];
@@ -284,12 +310,14 @@ function isiPekerjaanWo_(sesi, d, t) {
     if (sesi.jenisTim === 'ROW') {
       var m = masterRow_();
       var jenis = klasifikasiJenis_(d.diameter, m.jenis);
-      var secId = d.sectionId || teksWo_(t.section_id);
+      // 30 Nov 2026: temuan migrasi / impor hanya menyimpan NAMA section (section_id kosong). Id dicari dari master
+      // lewat nama + penyulang, supaya WO-nya tidak ditolak FIELD_WAJIB 'sectionId'.
+      var secTemuan = teksWo_(t.section_id) || sectionIdWo_(m, t.penyulang, t.section);
+      var secId = d.sectionId || secTemuan;
       if (!secId) throw new SisiError_('FIELD_WAJIB', 'sectionId');
       var sec = m.jaringan[secId];
       if (!sec || !sec.aktif || sec.penyulang.toLowerCase() !== teksWo_(t.penyulang).toLowerCase()) throw new SisiError_('SECTION_TIDAK_COCOK', secId);
       // v1.0.17: section + nomor tiang yang sudah diinput petugas inspeksi terkunci (integritas audit)
-      var secTemuan = teksWo_(t.section_id);
       if (secTemuan && m.jaringan[secTemuan] && m.jaringan[secTemuan].aktif && secId !== secTemuan) throw new SisiError_('SECTION_TERKUNCI', secId);
       var tiangTemuan = teksWo_(t.nomor_tiang).toUpperCase();
       if (tiangTemuan && d.nomorTiang && d.nomorTiang.toUpperCase() !== tiangTemuan) throw new SisiError_('TIANG_TERKUNCI', d.nomorTiang);
@@ -310,8 +338,11 @@ function isiPekerjaanWo_(sesi, d, t) {
 }
 
 /**
- * v1.0.26 (permintaan Master Guswan 23 Okt 2026): ubah pekerjaan WO (ROW / Hartek / Yandal) yang masih DRAFT, sesudah foto
- * Sebelum dan SEBELUM foto Sesudah diambil. Isian sama dengan simpanPekerjaanWo + tlId + revision. Foto tetap.
+ * v1.0.26 (permintaan Master Guswan 23 Okt 2026): ubah pekerjaan WO (ROW / Hartek / Yandal) yang masih DRAFT.
+ * 30 Nov 2026 (pendekatan B): syarat foto Sebelum / Sesudah DILEPAS. Petugas boleh memperbaiki isian sampai WO
+ * benar-benar Selesai (pekerjaan DRAFT = belum masuk realisasi tim). Foto tidak berubah; isian yang diubah boleh
+ * tidak cocok dengan stempel foto lama — pengganti foto = hapus pekerjaan lalu catat ulang.
+ * Isian sama dengan simpanPekerjaanWo + tlId + revision.
  */
 function ubahPekerjaanWo_(sesi, data, platform) {
   wajibPetugasWo_(sesi, platform);
@@ -327,8 +358,7 @@ function ubahPekerjaanWo_(sesi, data, platform) {
     if (!r) throw new SisiError_('DATA_TIDAK_DITEMUKAN', 'pekerjaan');
     if (String(r.tim_id) !== String(sesi.timId) || String(r.temuan_id) !== String(d.temuanId)) throw new SisiError_('BUKAN_MILIK_TIM', 'pekerjaan');
     if (teksWo_(r.status) !== WO_TL_STATUS_.draft) throw new SisiError_('WO_SUDAH_SELESAI', teksWo_(r.kode_tl));
-    if (!teksWo_(r[WO_SLOT_.SEBELUM + '_link'])) throw new SisiError_('FOTO_SEBELUM_BELUM_ADA', teksWo_(r.kode_tl));
-    if (teksWo_(r[WO_SLOT_.SESUDAH + '_link'])) throw new SisiError_('FOTO_SESUDAH_SUDAH_ADA', teksWo_(r.kode_tl));
+    // 30 Nov 2026 (pendekatan B): tidak lagi menuntut foto Sebelum ada / menolak saat foto Sesudah sudah ada.
     var a = aksesWo_(tabelTemuanWo_().rows, d.temuanId, sesi, rowsGandaWo_());
     wajibBolehKerjaWo_(a);
     var k = d.koordinat;
@@ -339,24 +369,6 @@ function ubahPekerjaanWo_(sesi, data, platform) {
     var rev = ubahBaris_(tTl, 'tl_id', d.tlId, isi, d.revision);
     auditLog_(sesi, 'WO_PEKERJAAN_UBAH', teksWo_(r.kode_tl), isi.pekerjaan, platform, headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
     return { tlId: String(d.tlId), kodeTl: teksWo_(r.kode_tl), revision: rev, pekerjaan: tlKeHpWo_(Object.assign({}, r, isi, { revision: rev })) };
-  }, 20000);
-}
-
-/** Hapus pekerjaan DRAFT (WO masih dikerjakan). Baris jadi BATAL. */
-function hapusPekerjaanWo_(sesi, data, platform) {
-  wajibPetugasWo_(sesi, platform);
-  var d = validasi_(data, { tlId: { tipe: 'uuid', wajib: true }, revision: { tipe: 'angka', wajib: true, bulat: true, min: 0 } });
-  return denganLock_(function () {
-    var tTl = tabelTlWo_();
-    var r = tTl.rows.filter(function (x) { return String(x.tl_id) === String(d.tlId); })[0];
-    if (!r) throw new SisiError_('DATA_TIDAK_DITEMUKAN', 'pekerjaan');
-    if (String(r.tim_id) !== String(sesi.timId)) throw new SisiError_('BUKAN_MILIK_TIM', 'pekerjaan');
-    if (teksWo_(r.status) === WO_TL_STATUS_.batal) return { tlId: String(d.tlId), duplikat: true };
-    if (teksWo_(r.status) !== WO_TL_STATUS_.draft) throw new SisiError_('WO_SUDAH_SELESAI', teksWo_(r.kode_tl));
-    wajibBolehKerjaWo_(aksesWo_(tabelTemuanWo_().rows, r.temuan_id, sesi, rowsGandaWo_()));
-    var rev = ubahBaris_(tTl, 'tl_id', d.tlId, { status: WO_TL_STATUS_.batal, timestamp_update: sekarangIso_(), diubah_oleh: sesi.userId }, d.revision);
-    auditLog_(sesi, 'WO_PEKERJAAN_HAPUS', teksWo_(r.kode_tl), teksWo_(r.pekerjaan), platform, headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
-    return { tlId: String(d.tlId), revision: rev };
   }, 20000);
 }
 
@@ -415,3 +427,135 @@ function pekerjaanDariWo_(id) {
   });
 }
 
+/**
+ * 9 Des 2026 (diagnosa Ketua: "foto WO tim tidak tampil"): cetak kolom foto baris temuan + tiap pekerjaan
+ * (file_id, link, status) dan apakah berkas Drive-nya bisa dibuka. BACA SAJA — jalankan dari editor:
+ * ADMIN_cekFotoWo('PEG-...-TJR.005') atau ADMIN_cekFotoWo('<temuan_id>').
+ */
+/**
+ * Pembungkus TANPA argumen: tombol Run di editor tidak bisa mengirim parameter. Ubah nilai KODE di bawah, lalu Run
+ * fungsi ADMIN_cekFotoWoHariIni dan baca Execution log.
+ */
+function ADMIN_cekFotoWoHariIni() {
+  pastikanPemilik_();
+  var KODE = 'PEG-16130261208001-PNY.001-TJR.005';   // <- ganti dengan kode temuan / temuan_id yang mau dicek
+  ADMIN_cekFotoWo(KODE);
+}
+
+/** Alasan satu temuan tampil / tidak tampil di getWoTim tim (isiWoTim_: id tim + status + 7 hari sesudah selesai). */
+function tampilWoUntukTim_(t) {
+  var s = teksWo_(t.status_wo), id = teksWo_(t.tim_tindak_lanjut_id);
+  if (!s) return 'TIDAK TAMPIL - status_wo kosong (WO belum diteruskan)';
+  if (!id) return 'TIDAK TAMPIL - tim_tindak_lanjut_id kosong (HP mencocokkan ID tim, bukan nama); jalankan ADMIN_isiTimWo()';
+  if (s === 'TERKIRIM' || s === 'DIKERJAKAN') return 'TAMPIL untuk tim dengan tim_id ' + id + ' (jejas ' + teksWo_(t.jenis_tim_tindak_lanjut) + ')';
+  if (s === 'SELESAI') {
+    var batas = tglJakarta_(new Date(Date.now() - WO_SELESAI_HARI_ * 864e5));
+    var selesai = teksWo_(t.waktu_selesai).slice(0, 10);
+    return selesai >= batas ? 'TAMPIL s.d. 7 hari sesudah selesai (' + selesai + ')'
+      : 'TIDAK TAMPIL - selesai ' + (selesai || '(kosong)') + ' lebih dari ' + WO_SELESAI_HARI_ + ' hari yang lalu';
+  }
+  return 'TIDAK TAMPIL - status_wo "' + s + '" bukan TERKIRIM / DIKERJAKAN / SELESAI';
+}
+
+/**
+ * 10 Des 2026 (Ketua): jejak baris realisasi modul tim untuk satu pekerjaan WO (ROW -> row_Eksekusi,
+ * HARTEK -> db_Hartek_Pekerjaan, YANDAL -> yan_P0). Kosong = pekerjaan TERCATAT di WO tetapi tidak ada di realisasi.
+ */
+function modulRealisasiWo_(tl) {
+  var id = teksWo_(tl.tl_id), jenis = teksWo_(tl.jenis_tim).toUpperCase(), hasil = [];
+  var cari = function (prop, tab, kolId, kolKode, label) {
+    try {
+      var n = 0;
+      tabel_(prop, tab).rows.forEach(function (r) {
+        if (String(r[kolId]) !== id) return;
+        n++;
+        var tgl = teksWo_(r.tanggal || r.Tanggal), tim = teksWo_(r.tim || r.Tim || r['Sub-Tim']);
+        hasil.push(label + ': ' + teksWo_(r[kolKode]) + ' | tanggal ' + tgl + ' | tim ' + tim);
+      });
+      if (!n) hasil.push(label + ': TIDAK ADA baris untuk pekerjaan ini');
+    } catch (e) { hasil.push(label + ': tidak bisa dibaca (' + (e && (e.kode || e.message)) + ')'); }
+  };
+  if (jenis === 'ROW') cari('ROW_SHEET_ID', ROW_SHEET_.eksekusi, 'eksekusi_id', 'Kode Eksekusi', 'row_Eksekusi');
+  else if (jenis === 'HARTEK') cari('HARTEK_SHEET_ID', 'db_Hartek_Pekerjaan', 'pekerjaan_id', 'kode_pekerjaan', 'db_Hartek_Pekerjaan');
+  else if (jenis === 'YANDAL') cari('YANDAL_SHEET_ID', 'yan_P0', 'p0_id', 'Kode P0', 'yan_P0');
+  else hasil.push('jenis_tim "' + jenis + '" tidak dikenal: baris realisasi tidak bisa dicari');
+  return hasil;
+}
+
+/**
+ * 10 Des 2026 (Ketua): "realisasi kurang di laporan" -> lacak baris realisasi modul milik SATU temuan WO.
+ * Baris ROW ditandai temuan_id + sumber TEMUAN; kalau tidak ketemu, ditampilkan hitungan baris tim itu pada rentang
+ * tanggal WO s.d. hari ini supaya kelihatan apakah pekerjaan itu masuk di tanggal lain.
+ */
+function jejakRealisasiTemuanWo_(t) {
+  var kode = teksWo_(t.kode_temuan), hasil = [];
+  try {
+    var ek = tabel_('ROW_SHEET_ID', ROW_SHEET_.eksekusi).rows;
+    var milik = ek.filter(function (r) { return String(r.temuan_id || '') === String(t.temuan_id || 'x'); });
+    hasil.push('row_Eksekusi dengan temuan_id temuan ini: ' + milik.length);
+    milik.slice(0, 10).forEach(function (r) {
+      hasil.push('  ' + teksWo_(r['Kode Eksekusi']) + ' | tanggal ' + teksWo_(r.Tanggal || r.tanggal) + ' | tim ' + teksWo_(r.Tim || r.tim) +
+        ' | eksekusi_id ' + teksWo_(r.eksekusi_id) + ' | sumber ' + teksWo_(r.sumber) + ' | kode pekerjaan ' + teksWo_(r['Kode Pekerjaan']));
+    });
+    if (!milik.length) {
+      var tim = teksWo_(t.tim_tindak_lanjut).toLowerCase(), dari = teksWo_(t.tanggal) || teksWo_(t.waktu_diteruskan).slice(0, 10);
+      var timIni = ek.filter(function (r) {
+        var tg = teksWo_(r.Tanggal || r.tanggal);
+        return String(r.Tim || r.tim || '').toLowerCase() === tim && tg >= dari;
+      });
+      hasil.push('baris tim "' + teksWo_(t.tim_tindak_lanjut) + '" sejak ' + dari + ': ' + timIni.length +
+        ' (sumber TEMUAN: ' + timIni.filter(function (r) { return teksWo_(r.sumber) === 'TEMUAN'; }).length + ')');
+    }
+  } catch (e) { hasil.push('row_Eksekusi tidak bisa dibaca (' + (e && (e.kode || e.message)) + ')'); }
+  hasil.forEach(function (x) { console.log('  JEJAK ' + kode + ': ' + x); });
+  return hasil;
+}
+
+function ADMIN_cekFotoWo(kode) {
+  pastikanPemilik_();
+  var k = String(kode || '').trim();
+  if (!k) { console.log('Pakai: ADMIN_cekFotoWo(\'<kode temuan>\')'); return; }
+  var t = tabelTemuanWo_().rows.filter(function (x) { return String(x.kode_temuan) === k || String(x.temuan_id) === k; })[0];
+  if (!t) { console.log('Temuan tidak ada: ' + k); return; }
+  console.log('TEMUAN ' + teksWo_(t.kode_temuan));
+  ['foto_temuan', 'foto_tiang'].forEach(function (c) {
+    console.log('  ' + c + '.file_id=' + teksWo_(t[c + '_file_id']) + ' | link=' + teksWo_(t[c + '_link']));
+  });
+  // 10 Des 2026 (Ketua): WO hilang dari tim -> tampilkan semua yang menentukan tampil/tidaknya di getWoTim
+  console.log('  status_wo=' + teksWo_(t.status_wo) + ' | tim_id=' + teksWo_(t.tim_tindak_lanjut_id));
+  console.log('  tim_tindak_lanjut="' + teksWo_(t.tim_tindak_lanjut) + '" | jenis=' + teksWo_(t.jenis_tim_tindak_lanjut) + ' | diteruskan_oleh=' + teksWo_(t.diteruskan_oleh));
+  console.log('  waktu_diteruskan=' + teksWo_(t.waktu_diteruskan) + ' | waktu_mulai=' + teksWo_(t.waktu_mulai) + ' | waktu_selesai=' + teksWo_(t.waktu_selesai));
+  console.log('  lokasi: ' + teksWo_(t.penyulang) + ' / ' + teksWo_(t.section) + ' (section_id=' + teksWo_(t.section_id) + ') | ' + teksWo_(t.objek_inspeksi) +
+    (teksWo_(t.no_gardu) ? ' gardu ' + teksWo_(t.no_gardu) : '') + (teksWo_(t.nomor_tiang) ? ' tiang ' + teksWo_(t.nomor_tiang) : ''));
+  console.log('  TAMPIL/TIDAK: ' + tampilWoUntukTim_(t));
+  var tl = tabelTlWo_().rows.filter(function (x) { return String(x.temuan_id) === String(t.temuan_id); });
+  console.log('PEKERJAAN: ' + tl.length);
+  tl.forEach(function (r) {
+    console.log('  ' + teksWo_(r.kode_tl) + ' | status=' + teksWo_(r.status) + ' | tim_id=' + teksWo_(r.tim_id) +
+      ' | jenis_id=' + teksWo_(r.jenis_id) + ' | section_id=' + teksWo_(r.section_id) +
+      ' | modul=' + teksWo_(r.kode_realisasi_modul) + ' id=' + teksWo_(r.realisasi_modul_id));
+    Object.keys(WO_SLOT_).forEach(function (sl) {
+      var c = WO_SLOT_[sl], id = teksWo_(r[c + '_file_id']), cek = '';
+      if (id) { try { DriveApp.getFileById(id).getName(); cek = 'bisa-dibuka'; } catch (e) { cek = 'GAGAL:' + e; } }
+      console.log('    ' + sl + ' file_id=' + id + ' | link=' + teksWo_(r[c + '_link']) + ' | ' + cek);
+    });
+    // 9 Des 2026: yang BENAR-BENAR dikirim ke HP (bentuk tlKeHpWo_) — kalau ini kosong, masalah di pengirim bukan di Sheet
+    console.log('    -> dikirim ke HP: foto=' + JSON.stringify(tlKeHpWo_(r).foto));
+    // 10 Des 2026: bukti masuk / tidak masuk realisasi modul tim
+    modulRealisasiWo_(r).forEach(function (x) { console.log('    realisasi -> ' + x); });
+  });
+  jejakRealisasiTemuanWo_(t);
+  console.log('revisi cache WO (' + WO_REV_PROP_ + ') = ' + revTabel_(WO_REV_PROP_));
+  console.log('tanggal hari ini (kunci cache) = ' + tanggalHariIniHartek_());
+}
+
+/**
+ * 9 Des 2026: paksa cache getWoTim dianggap basi (naikkan revisi tabel WO) supaya HP menerima daftar WO terbaru —
+ * dipakai bila foto/pekerjaan baru tidak muncul di HP padahal sudah ada di Sheet. BACA/TULIS kecil: hanya properti revisi.
+ */
+function ADMIN_bersihkanCacheWo() {
+  pastikanPemilik_();
+  var sebelum = revTabel_(WO_REV_PROP_);
+  try { PropertiesService.getScriptProperties().setProperty(WO_REV_PROP_, revBaruCacheBaca_()); } catch (e) { throw new SisiError_('GAGAL_SIMPAN', String(e)); }
+  console.log('Revisi cache WO: ' + sebelum + ' -> ' + revTabel_(WO_REV_PROP_) + '. Minta petugas menekan Segarkan di layar WO.');
+}

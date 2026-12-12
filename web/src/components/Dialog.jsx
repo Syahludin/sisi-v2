@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef } from 'react';
 
+import Ikon from './Ikon.jsx';
 import SisiLoader from './SisiLoader.jsx';
 
 /**
  * Dialog modal dari elemen <dialog> bawaan browser (fokus terkunci di dalam, Esc / klik latar = tutup).
- * kunci = sedang menyimpan: Esc dan klik latar diabaikan. Isi hanya dirender selama buka.
+ * kunci = sedang menyimpan: Esc dan klik latar diabaikan. tombolTutup = ikon X di sudut kartu (nonaktif selama kunci). Isi hanya dirender selama buka.
  */
-export default function Dialog({ buka, judul, sub, onTutup, kunci = false, lebar, children }) {
+export default function Dialog({ buka, judul, sub, onTutup, kunci = false, lebar, tombolTutup = false, children }) {
   const ref = useRef(null);
   const idJudul = useId();
 
@@ -24,6 +25,7 @@ export default function Dialog({ buka, judul, sub, onTutup, kunci = false, lebar
       onClick={(e) => { if (e.target === ref.current && !kunci) onTutup(); }}>
       {buka && (
         <div className="k-dialog-isi">
+          {tombolTutup && <button type="button" className="k-dialog-x" aria-label="Tutup" onClick={onTutup} disabled={kunci}><Ikon nama="tutup" ukuran={18} /></button>}
           <h2 id={idJudul} className="k-dialog-judul">{judul}</h2>
           {sub && <p className="k-dialog-sub">{sub}</p>}
           {children}

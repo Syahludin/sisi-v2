@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Inspeksi Tiang (foto + titik, satu halaman)</title>
+<style>
+  @font-face{font-family:'Fraunces';src:url('file:///D:/vscode/sisi-v2/web/public/fonts/fraunces-latin-opsz-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
+  @font-face{font-family:'Source Sans 3';src:url('file:///D:/vscode/sisi-v2/web/public/fonts/source-sans-3-latin-wght-normal.woff2') format('woff2');font-weight:200 900;font-display:swap}
+  :root{
+    --hijau:#153f2c; --hijau-tua:#0f2f21; --gading:#f6f1e4; --gading-2:#fffdf7;
+    --emas:#c9a227; --hijau-redup:#b9cfc1; --garis:#d8cdb0;
+    --teks:#121c17; --redup:#5c6f65; --hijau-600:#28804f;
+    --biru:#1c4a7a; --biru-bg:#dde8f4;
+    --merah:#a63a3a; --merah-bg:#fae4e4;
+    --ungu:#6b3fa0; --ungu-bg:#ece2f6;
+    --amber:#a86b18; --amber-bg:#f7ead2;
+    --teal:#127570; --teal-bg:#d9eeec;
+    --kuning:#ffd21e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#e8e3d5;font-family:'Source Sans 3',system-ui,sans-serif;color:var(--teks)}
+  .panggung{max-width:1050px;margin:0 auto;padding:18px}
+  .kepala-mock{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .kepala-mock h1{margin:0;font-size:14px;color:var(--hijau-tua)}
+  .kepala-mock p{margin:0;font-size:12px;color:var(--redup)}
+  .pilih{margin-left:auto;display:flex;gap:6px;background:#fff;border:1px solid var(--garis);padding:4px;border-radius:999px}
+  .pilih button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:700;color:var(--hijau);padding:6px 12px;border-radius:999px;cursor:pointer}
+  .pilih button.aktif{background:var(--hijau);color:#fff}
+  .layar{display:none}.layar.aktif{display:block}
+  .baris{display:flex;gap:22px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+
+  /* HP */
+  .hp{width:390px;border-radius:36px;background:#0b1f16;padding:9px;box-shadow:0 24px 60px rgba(13,42,29,.32)}
+  .hp-dalam{height:812px;border-radius:28px;overflow:hidden;background:var(--gading);display:flex;flex-direction:column;position:relative}
+
+  /* header ala inspeksi (kicker emas, judul serif, tombol kembali kotak) */
+  .zona{position:relative;padding:36px 14px 12px 16px;color:#fff;
+    background:
+      radial-gradient(120% 140% at 90% -30%, rgba(255,255,255,.10), transparent 60%),
+      repeating-linear-gradient(115deg, rgba(201,162,39,.07) 0 1px, transparent 1px 11px),
+      linear-gradient(160deg,#1a4a32,var(--hijau));}
+  .zona .baris-atas{display:flex;align-items:flex-start;gap:10px}
+  .zona .kiri{flex:1;min-width:0}
+  .zona .kicker{font-size:11.5px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--emas)}
+  .zona h2{margin:4px 0 0;font-family:'Fraunces',Georgia,serif;font-weight:500;font-size:32px;line-height:1.06;color:#f4efdd;letter-spacing:.5px}
+  .zona .sub{margin-top:6px;font-size:13px;color:var(--hijau-redup)}
+  .zona .kembali{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:22px;color:#fff;
+    background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.28);flex:none}
+  .pita{height:44px;padding:0 16px;display:flex;align-items:center;background:linear-gradient(to bottom,#153f2c,#50674e 34%,#889279 62%,#c0c0ac 85%,var(--gading))}
+  .pita i{flex:1;height:1.5px;background:linear-gradient(90deg,rgba(201,162,39,0),rgba(201,162,39,.75))}
+  .pita i.kiri{background:linear-gradient(90deg,rgba(201,162,39,.75),rgba(201,162,39,0))}
+  .pita b{width:8px;height:8px;background:var(--emas);transform:rotate(45deg);margin:0 9px}
+
+  .isi{flex:1;overflow:auto;padding:10px 14px 96px}
+  .kartu{background:var(--gading-2);border:1px solid rgba(21,63,44,.20);border-radius:18px;margin-bottom:12px;overflow:hidden}
+  .kartu-h{display:flex;align-items:center;gap:10px;padding:13px 12px 13px 13px;cursor:pointer}
+  .kartu-h .nomor{width:30px;height:30px;border-radius:50%;background:var(--hijau);color:#fff;font-size:14px;font-weight:900;display:grid;place-items:center;flex:none}
+  .kartu-h .teks{flex:1;min-width:0}
+  .kartu-h b{display:block;font-size:15px;font-weight:800;line-height:1.2}
+  .kartu-h .ket{display:block;font-size:12px;font-weight:700;color:var(--hijau-600);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kartu-h .panah{font-size:18px;color:var(--redup)}
+  .kartu-isi{padding:0 12px 13px}
+  .kartu.tutup .kartu-isi{display:none}
+
+  .foto-dua{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+  .ubin-foto{position:relative;aspect-ratio:1/1.06;border-radius:14px;background:#eee5cf;border:1.5px dashed #cbbc9b;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;overflow:hidden}
+  .ubin-foto .ikon{font-size:26px;color:#8a7a55}
+  .ubin-foto small{font-size:11px;font-weight:700;color:#8a7a55}
+  .ubin-foto .cap-kiri{position:absolute;left:8px;bottom:8px;font-size:10.5px;font-weight:800;color:#5f5a45;background:rgba(255,253,247,.85);border-radius:8px;padding:2px 6px}
+  .ubin-foto.isi{background:linear-gradient(160deg,#c3d3c7,#9db8a6);border:1.5px solid var(--hijau-600)}
+  .ubin-foto.isi .ikon{color:#0f2f21}
+  .ubin-foto.isi small{color:#0f2f21}
+  .ubin-foto .jarak{position:absolute;left:8px;top:8px;background:#2f5f45;color:#f4efdd;font-size:10.5px;font-weight:800;border-radius:12px;padding:3px 8px}
+
+  .titik-kotak{border:1px solid var(--garis);border-radius:14px;padding:11px 12px;background:#fffdf7}
+  .titik-kotak .atas{display:flex;align-items:center;gap:8px}
+  .titik-kotak .atas b{font-size:13px;font-weight:800;flex:1}
+  .titik-kotak .status{font-size:10.5px;font-weight:800;color:#1d6b45;background:#e0efe4;border-radius:20px;padding:3px 9px}
+  .titik-kotak .nilai{margin-top:6px;font-family:"Consolas",monospace;font-size:14px;font-weight:700;color:var(--teks)}
+  .titik-kotak .kecil{margin-top:2px;font-size:11px;color:var(--redup)}
+
+  /* diagram kepala tiang */
+  .diagram{background:linear-gradient(170deg,#17462f,#0f2f21);border-radius:16px;padding:12px 10px 10px;color:#e9e1c9}
+  .diagram .atas{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .diagram .atas b{font-size:11.5px;font-weight:900;letter-spacing:.6px;color:#f0e7cd;flex:1}
+  .diagram .atas span{font-size:10.5px;color:#a9c7b8;font-weight:700}
+  .legenda{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:9.5px;color:#cfe0d6;margin-top:6px}
+  .legenda i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+  .ringkas-angka{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--garis);border-radius:14px;background:#fffdf7;margin-top:10px;padding:10px 4px}
+  .ringkas-angka div{text-align:center;border-right:1px solid #ece3cc}
+  .ringkas-angka div:last-child{border:0}
+  .ringkas-angka b{display:block;font-size:20px;font-weight:900}
+  .ringkas-angka span{font-size:10.5px;font-weight:700;color:var(--redup)}
+
+  .bawah{position:absolute;left:0;right:0;bottom:56px;background:#fffdf7;border-top:1px solid #e3d9c2;padding:8px 14px 10px}
+  .bawah .baris-info{display:flex;gap:12px;font-size:12px;color:var(--redup);margin-bottom:7px}
+  .bawah .baris-info b{color:var(--teks);font-weight:800}
+  .tombol{width:100%;height:52px;border-radius:15px;border:0;background:#12603a;color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+  .tombol:disabled{background:#8fa698;color:#eef5ef}
+  .nav{position:absolute;left:0;right:0;bottom:0;height:56px;background:#123c2a;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;border-top:1px solid rgba(255,255,255,.08)}
+  .nav div{text-align:center;font-size:9.5px;color:#cfe0d6;font-weight:700}
+  .nav div b{display:block;font-size:17px;line-height:1.1}
+  .nav div.aktif{color:var(--kuning)}
+  .nav div.aktif b{color:var(--kuning)}
+
+  .versi{text-align:center;font-size:11px;color:#8b8271;margin-top:14px}
+  .catatan{max-width:780px;margin:14px auto 0;font-size:12px;line-height:1.55;color:var(--redup);background:#fffdf7;border:1px dashed #cfc7b2;border-radius:12px;padding:12px 14px}
+</style>
+</head>
+<body>
+<div class="panggung">
+  <div class="kepala-mock">
+    <div>
+      <h1>Satu halaman: Data Tiang (3 isian) + Data Inspeksi</h1>
+      <p>Versi mockup: 10 Des 2026 · 02:10 · klik kotak foto; titik bergerak sendiri</p>
+    </div>
+    <div class="pilih" role="tablist">
+      <button class="aktif" data-layar="hp">HP · Form Inspeksi</button>
+      <button data-layar="web">Web · Verifikasi</button>
+    </div>
+  </div>
+
+  <section class="layar aktif" id="hp">
+    <div class="baris">
+      <div class="hp">
+        <div class="hp-dalam">
+          <div class="zona">
+            <div class="baris-atas">
+              <div class="kiri">
+                <div class="kicker">Inspeksi Tier 1 · Visual</div>
+                <h2>PLS0002</h2>
+                <div class="sub">Palas · PMT Palas - ACR Palas</div>
+              </div>
+              <div class="kembali">←</div>
+            </div>
+          </div>
+          <div class="pita"><i class="kiri"></i><b></b><i></i></div>
+
+          <div class="isi">
+            <div class="kartu" id="kartuData">
+              <div class="kartu-h">
+                <span class="nomor">1</span>
+                <span class="teks"><b>Data Tiang</b><span class="ket" id="ketData">Belum lengkap · 0 dari 3 isian</span></span>
+                <span class="panah">⌃</span>
+              </div>
+              <div class="kartu-isi">
+                <div class="foto-dua">
+                  <div class="ubin-foto" id="fTiang"><span class="ikon">📷</span><small>Foto Tiang</small><div class="cap-kiri">ketuk untuk foto</div></div>
+                  <div class="ubin-foto" id="fKonstruksi"><span class="ikon">📷</span><small>Foto Konstruksi</small><div class="cap-kiri">ketuk untuk foto</div></div>
+                </div>
+                <div class="titik-kotak">
+                  <div class="atas"><b>Titik Tiang</b><span class="status" id="statusTitik">GPS aktif</span></div>
+                  <div class="nilai" id="nilaiTitik">-2,90123 ; 106,50321</div>
+                  <div class="kecil" id="kecilTitik">akurasi ±6 m · diperbarui --:--:--</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="kartu" id="kartuInspeksi">
+              <div class="kartu-h">
+                <span class="nomor">2</span>
+                <span class="teks"><b>Data Inspeksi</b><span class="ket" style="color:var(--redup)">Tier 1 · Visual</span></span>
+                <span class="panah">⌃</span>
+              </div>
+              <div class="kartu-isi">
+                <div class="diagram">
+                  <div class="atas"><b>KEPALA TIANG PLS0002</b><span>0/16 diperiksa</span></div>
+                  <svg viewBox="0 0 300 196" width="100%" height="176" role="img" aria-label="Diagram kepala tiang">
+                    <g stroke="#8fb3a0" stroke-width="3" fill="none" stroke-linecap="round">
+                      <path d="M20 34 C60 20 100 48 140 30"/>
+                      <path d="M160 30 C200 12 240 44 280 30"/>
+                      <path d="M40 58 C80 44 110 66 140 58"/>
+                    </g>
+                    <g fill="#7d9f8c">
+                      <rect x="46" y="40" width="16" height="10" rx="3"/><rect x="86" y="46" width="16" height="10" rx="3"/><rect x="196" y="38" width="16" height="10" rx="3"/><rect x="236" y="46" width="16" height="10" rx="3"/>
+                    </g>
+                    <rect x="18" y="66" width="264" height="10" rx="4" fill="#93af9d"/>
+                    <rect x="142" y="76" width="16" height="96" fill="#a9bfae"/>
+                    <path d="M150 150 C168 136 186 140 190 158" stroke="#93af9d" stroke-width="4" fill="none"/>
+                    <g fill="#eadfba" font-size="13" font-weight="900" font-family="Source Sans 3">
+                      <text x="76" y="112">R</text><text x="146" y="112">S</text><text x="216" y="112">T</text>
+                    </g>
+                    <g fill="#b9cfc1" font-size="9.5" font-weight="700" font-family="Source Sans 3">
+                      <text x="70" y="126">Jalan</text><text x="138" y="126">Tengah</text><text x="210" y="126">Hutan</text>
+                      <text x="206" y="70">Travers</text><text x="176" y="150">Skur</text><text x="170" y="182">ROW</text>
+                      <text x="126" y="186">Tiang</text>
+                    </g>
+                  </svg>
+                  <div class="legenda">
+                    <span><i style="background:#2c8a5a"></i>Baik</span>
+                    <span><i style="background:#c04a4a"></i>Temuan</span>
+                    <span><i style="background:#5c6f65"></i>Tidak dicek</span>
+                    <span><i style="background:#8a9a91"></i>Belum</span>
+                  </div>
+                </div>
+                <div class="ringkas-angka">
+                  <div><b style="color:#1d6b45">0</b><span>Baik</span></div>
+                  <div><b style="color:#a63a3a">0</b><span>Temuan</span></div>
+                  <div><b style="color:#3d4f46">0</b><span>Tidak dicek</span></div>
+                  <div><b style="color:#a86b18">16</b><span>Belum</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bawah">
+            <div class="baris-info"><b>Periksa 0/16</b><span>0 temuan baru</span></div>
+            <button class="tombol" id="simpan" disabled>Simpan Tier 1 (16 belum lengkap)</button>
+          </div>
+          <div class="nav">
+            <div class="aktif"><b>▣</b>Inspeksi</div>
+            <div><b>⌂</b>Beranda</div>
+            <div><b>◎</b>Kamera</div>
+            <div><b>⚙</b>Pengaturan</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="catatan">
+        <b>Yang berubah:</b> form dibuat satu halaman — kartu <b>1 Data Tiang</b> kini hanya berisi Foto Tiang, Foto
+        Konstruksi, dan Titik Tiang (mengikuti GPS selama halaman terbuka, tidak dapat diedit, tidak memblokir isian lain);
+        kartu <b>2 Data Inspeksi</b> tetap seperti terpasang (diagram kepala tiang, legenda, ringkasan angka). Header, pita,
+        bar bawah, dan navigasi tidak berubah dari tampilan yang berjalan.
+      </div>
+    </div>
+  </section>
+
+  <section class="layar" id="web">
+    <div class="baris">
+      <div style="width:820px;background:#fff;border:1px solid #cfc7b2;border-radius:14px;overflow:hidden">
+        <div style="padding:9px 12px;background:#efe9d8;border-bottom:1px solid #ded6bf;font-size:11.5px;color:#5c6f65">sisi-ulp-toboali.com/sisi-web-staging/verifikasi-tiang</div>
+        <div style="margin:16px;border:1px solid #d8cdb0;border-radius:16px;overflow:hidden">
+          <div style="padding:14px 16px;background:linear-gradient(90deg,#eef5ef,#fffdf7);border-bottom:1px solid #d6e9da">
+            <b style="font-size:15px;color:#0d2a1d">PLS0002</b>
+            <div style="font-size:11.5px;color:#5c6f65;margin-top:2px">Penyulang PALAS · data lapangan petugas 10 Des 2026 02:05</div>
+          </div>
+          <div style="padding:14px 16px 18px;display:grid;gap:14px">
+            <div style="border:1px solid #efe7d2;border-radius:12px;padding:12px 13px">
+              <h3 style="margin:0 0 9px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#5c6f65">Foto lapangan petugas</h3>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <div style="width:150px;border:1px solid #d8cdb0;border-radius:10px;overflow:hidden">
+                  <div style="height:104px;background:linear-gradient(150deg,#c3d3c7,#9db8a6);display:grid;place-items:center;color:#123424;font-size:11px;font-weight:700">FOTO TIANG · 02:05</div>
+                  <div style="padding:6px 8px;font-size:11px;color:#3d4f46">Foto tiang</div>
+                </div>
+                <div style="width:150px;border:1px solid #d8cdb0;border-radius:10px;overflow:hidden">
+                  <div style="height:104px;background:linear-gradient(150deg,#c3d3c7,#9db8a6);display:grid;place-items:center;color:#123424;font-size:11px;font-weight:700">FOTO KONSTRUKSI · 02:05</div>
+                  <div style="padding:6px 8px;font-size:11px;color:#3d4f46">Foto konstruksi</div>
+                </div>
+                <div style="width:210px;border:1px solid #d8cdb0;border-radius:10px;overflow:hidden">
+                  <div style="height:104px;background:linear-gradient(150deg,#dce8dc,#b8cdbb);display:grid;place-items:center;color:#123424;font-size:11px;font-weight:700">PETA</div>
+                  <div style="padding:6px 8px;font-size:11px;color:#3d4f46">-2,90123 ; 106,50321 · ±4 m</div>
+                </div>
+              </div>
+            </div>
+            <div style="border:1px solid #efe7d2;border-radius:12px;padding:12px 13px">
+              <h3 style="margin:0 0 9px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#5c6f65">Data tiang (wajib admin)</h3>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px">
+                <div><span style="font-size:10.5px;color:#5c6f65;font-weight:600">Fisik</span><div style="border-bottom:1px dashed #b3c1b9;padding:4px 0 6px;font-size:12.5px;font-weight:600;background:#fae4e4;color:#c04a4a;border-radius:6px;padding:4px 6px">belum diisi</div></div>
+                <div><span style="font-size:10.5px;color:#5c6f65;font-weight:600">Ukuran</span><div style="border-bottom:1px dashed #b3c1b9;padding:4px 0 6px;font-size:12.5px;font-weight:600;background:#fae4e4;color:#c04a4a;border-radius:6px;padding:4px 6px">belum diisi</div></div>
+                <div><span style="font-size:10.5px;color:#5c6f65;font-weight:600">Sisi</span><div style="padding:6px 0;font-size:12.5px;font-weight:600">KANAN</div></div>
+                <div><span style="font-size:10.5px;color:#5c6f65;font-weight:600">Penyulang</span><div style="padding:6px 0;font-size:12.5px;font-weight:600">PALAS · ATAS · TM1</div></div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;padding:0 16px 16px">
+            <button style="height:38px;padding:0 16px;border-radius:10px;border:1px solid #d8cdb0;background:#fff;font:inherit;font-size:12.5px;font-weight:700;color:#153f2c">Batal</button>
+            <button style="height:38px;padding:0 16px;border-radius:10px;border:1px solid #153f2c;background:#153f2c;color:#fff;font:inherit;font-size:12.5px;font-weight:700">Simpan Verifikasi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="versi">Versi mockup: 10 Des 2026 · 02:10</div>
+</div>
+
+<script>
+  document.querySelectorAll('.pilih button').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.pilih button').forEach((x) => x.classList.remove('aktif'));
+      b.classList.add('aktif');
+      document.querySelectorAll('.layar').forEach((s) => s.classList.toggle('aktif', s.id === b.dataset.layar));
+    });
+  });
+  document.querySelectorAll('.kartu-h').forEach((h) => h.addEventListener('click', () => h.parentElement.classList.toggle('tutup')));
+
+  const fTiang = document.getElementById('fTiang');
+  const fKonstruksi = document.getElementById('fKonstruksi');
+  const ketData = document.getElementById('ketData');
+  const simpan = document.getElementById('simpan');
+  const nilai = document.getElementById('nilaiTitik');
+  const kecil = document.getElementById('kecilTitik');
+  let lat = -2.90123, lng = 106.50321, akurasi = 6, titikSiap = false;
+
+  function gambar() {
+    const jam = new Date().toLocaleTimeString('id-ID', { hour12: false });
+    nilai.textContent = lat.toFixed(5).replace('.', ',') + ' ; ' + lng.toFixed(5).replace('.', ',');
+    kecil.textContent = 'akurasi ±' + akurasi + ' m · diperbarui ' + jam;
+  }
+  function gps() {
+    lat += (Math.random() - 0.5) * 0.00006;
+    lng += (Math.random() - 0.5) * 0.00006;
+    akurasi = Math.max(3, Math.min(15, Math.round(akurasi + (Math.random() - 0.5) * 3)));
+    titikSiap = true; gambar(); cek();
+  }
+  gps(); setInterval(gps, 4000);
+
+  function isiFoto(el, label) {
+    if (el.classList.contains('isi')) return;
+    el.classList.add('isi');
+    el.innerHTML = '<div class="jarak">31,0 m dari Anda</div><span class="ikon">✓</span><small>' + label + '</small><div class="cap-kiri">ada · 02:05</div>';
+    cek();
+  }
+  fTiang.addEventListener('click', () => isiFoto(fTiang, 'Foto Tiang'));
+  fKonstruksi.addEventListener('click', () => isiFoto(fKonstruksi, 'Foto Konstruksi'));
+
+  function cek() {
+    const foto = fTiang.classList.contains('isi') && fKonstruksi.classList.contains('isi');
+    const n = (foto ? 2 : 0) + (titikSiap ? 1 : 0);
+    ketData.textContent = n === 3 ? 'Lengkap · 2 foto + titik' : 'Belum lengkap · ' + n + ' dari 3 isian';
+    simpan.disabled = !(foto && titikSiap);
+    simpan.textContent = 'Simpan Tier 1 (16 belum lengkap)';
+  }
+</script>
+</body>
+</html>

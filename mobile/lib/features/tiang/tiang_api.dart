@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:http/http.dart' as http;
 
 import '../../core/api_client.dart';
@@ -23,16 +24,17 @@ class GalatValidasi extends ApiException {
 /// Alamat API tiang (`ping` -> versi.tiangApi) yang diingat di HP: tanpa sinyal pun HP tahu harus memakai Hostinger (atau jalur lama).
 /// Kosong = jalur Apps Script lama (jalur mundur). Info dari server selalu menang; disimpan agar start tanpa sinyal tidak keliru.
 class AlamatTiang {
-  AlamatTiang(this._gudang);
+  AlamatTiang(this._gudang, {String kunciSimpan = kunci}) : _kunci = kunciSimpan;
   final GudangHartek _gudang;
   static const kunci = 'tiang_api_url';
+  final String _kunci;
   String _nilai = '';
 
   String get nilai => _nilai;
 
   Future<void> muat() async {
     try {
-      final r = await _gudang.bacaMaster(kunci);
+      final r = await _gudang.bacaMaster(_kunci);
       if (r != null) _nilai = _bersih(jsonDecode(r.json));
     } catch (_) {
       _nilai = '';
@@ -46,7 +48,7 @@ class AlamatTiang {
     if (baru == _nilai) return;
     _nilai = baru;
     try {
-      await _gudang.tulisMaster(kunci, jsonEncode(baru));
+      await _gudang.tulisMaster(_kunci, jsonEncode(baru));
     } catch (_) {/* hanya pengingat: server tetap sumber */}
   }
 
@@ -61,12 +63,14 @@ class AlamatTiang {
 /// - Tiket kedaluwarsa / ditolak = minta tiket baru SEKALI lalu ulangi.
 /// - 422 -> [GalatValidasi]; galat lain -> ApiException(kode). Galat jaringan / waktu habis dilempar apa adanya (pemanggil menyimpan draf).
 class TiangApi {
-  TiangApi({required String Function() alamat, required TiketTiang tiket, required ApiClient lama, http.Client? client})
+  TiangApi({required String Function() alamat, required TiketTiang tiket, required ApiClient lama, this.berkas = 'tiang.php', http.Client? client})
       : _alamat = alamat,
         _tiket = tiket,
         _lama = lama,
         _klien = client ?? http.Client();
 
+  /// Berkas PHP di alamat itu: `tiang.php` (modul tiang) atau `inspeksi.php` (modul inspeksi, lewat InspeksiApi).
+  final String berkas;
   final String Function() _alamat;
   final TiketTiang _tiket;
   final ApiClient _lama;
@@ -74,6 +78,15 @@ class TiangApi {
 
   /// true = HP memakai Hostinger.
   bool get aktif => _alamat().isNotEmpty;
+
+  /// Minta tiket lebih awal (layar tiang dibuka) supaya ketukan pertama tidak menunggu `getTiketApi` ke Apps Script (3-5 detik; tiket
+  /// hanya disimpan di memori, jadi setiap app dibuka ulang ketukan pertama membayarnya). Gagal = diabaikan, panggilan biasa meminta lagi.
+  Future<void> panaskan(Sesi s) async {
+    if (!aktif) return;
+    try {
+      await _tiket.tiket(s);
+    } catch (_) {/* tanpa sinyal: tidak apa-apa */}
+  }
 
   Future<Map<String, dynamic>> panggil(Sesi s, String aksi, Map<String, dynamic> data, {Duration timeout = const Duration(seconds: 30)}) async {
     // aplikasi wajib update dan kartu update ditutup = tulis tidak dikirim (sama dengan ApiClient)
@@ -83,12 +96,24 @@ class TiangApi {
     for (var coba = 0;; coba++) {
       final tiket = await _tiket.tiket(s, paksa: coba > 0);
       final res = await _klien
-          .post(Uri.parse('$dasar/tiang.php'), headers: {'Content-Type': 'application/json', 'X-SiSi-Tiket': tiket}, body: jsonEncode({'action': aksi, 'data': data}))
+          .post(Uri.parse('$dasar/$berkas'), headers: {'Content-Type': 'application/json', 'X-SiSi-Tiket': tiket}, body: jsonEncode({'action': aksi, 'data': data}))
           .timeout(timeout);
-      final json = _urai(res);
+      final json = res.bodyBytes.length > _batasUraiTerpisah ? await compute(_uraiBody, res.body) : _urai(res);
       final kode = json == null ? null : '${json['kode'] ?? ''}';
       if (res.statusCode == 401 && coba == 0 && (kode == 'TIKET_KEDALUWARSA' || kode == 'TIKET_TIDAK_VALID')) continue;
       return _selesai(res.statusCode, json);
+    }
+  }
+
+  /// Respons lebih besar dari ini (daftar seluruh tiang ±MB) diurai di isolate lain: di utas utama membekukan layar beberapa ratus ms.
+  static const _batasUraiTerpisah = 150000;
+
+  static Map<String, dynamic>? _uraiBody(String body) {
+    try {
+      final j = jsonDecode(body);
+      return j is Map<String, dynamic> ? j : null;
+    } catch (_) {
+      return null;
     }
   }
 

@@ -10,17 +10,44 @@ void main() {
   FotoP0 f(int menit, {double? lat = -3.0005, double? lng = 106.5}) =>
       FotoP0(path: '/x/g$menit.jpg', waktu: t0.add(Duration(minutes: menit)), sumber: 'KAMERA', lat: lat, lng: lng, terkunci: true);
   const nilai = <String, double>{
-    'bebanR': 80, 'bebanS': 60, 'bebanT': 70, 'bebanN': 12,
-    'teganganRS': 395, 'teganganRT': 398, 'teganganST': 396, 'teganganRN': 228, 'teganganSN': 230, 'teganganTN': 229,
+    'bebanR': 80,
+    'bebanS': 60,
+    'bebanT': 70,
+    'bebanN': 12,
+    'teganganRS': 395,
+    'teganganRT': 398,
+    'teganganST': 396,
+    'teganganRN': 228,
+    'teganganSN': 230,
+    'teganganTN': 229,
   };
   GarduUkurLokal ukur({Map<String, FotoP0> foto = const {}, Map<String, Object>? terkirim, double? kva = 100, bool disimpan = true}) =>
       GarduUkurLokal(
-          id: 'g1', garduId: 'gd1', noGardu: 'TB0101', alamat: 'Jl. Sangkar', section: 'FCO Jar', kapasitas: kva,
-          garduLat: -3.0, garduLng: 106.5, nilai: nilai, catatan: 'NH kendor', dibuat: t0, foto: foto, terkirim: terkirim,
+          id: 'g1',
+          garduId: 'gd1',
+          noGardu: 'TB0101',
+          alamat: 'Jl. Sangkar',
+          section: 'FCO Jar',
+          kapasitas: kva,
+          garduLat: -3.0,
+          garduLng: 106.5,
+          nilai: nilai,
+          catatan: 'NH kendor',
+          dibuat: t0,
+          foto: foto,
+          terkirim: terkirim,
           disimpan: disimpan);
   P0Lokal p0({Map<String, FotoP0> foto = const {}, GarduUkurLokal? g}) => P0Lokal(
-      id: 'p1', userId: 'u', shiftId: 's1', kodeShift: 'Y13-SHF1.001', no: 1, namaPekerjaan: 'Pengecekan Gardu',
-      penyulang: 'Tanjung Labu', dibuat: t0, foto: foto, ukurGardu: g);
+      id: 'p1',
+      userId: 'u',
+      shiftId: 's1',
+      kodeShift: 'Y13-SHF1.001',
+      no: 1,
+      namaPekerjaan: 'Pengecekan Gardu',
+      penyulang: 'Tanjung Labu',
+      dibuat: t0,
+      foto: foto,
+      ukurGardu: g);
 
   test('v0.74.0: 10 nilai + slot foto, hasil ukur sama dengan server, WBP / LWBP', () {
     expect(nilaiGardu.length, 10);
@@ -95,15 +122,23 @@ void main() {
     final g = ukur();
     expect([g.perluKirimData, g.perluKirim], [true, true]);
     final dikirim = g.isiKirim;
-    final s = g.denganServer({'kodeUkur': 'P0.001-GRD.001', 'fotoServer': <String>[], 'hasil': {'kva': 48.07}, 'diterapkan': ''},
-        dikirim: dikirim);
+    final s = g.denganServer({
+      'kodeUkur': 'P0.001-GRD.001',
+      'fotoServer': <String>[],
+      'hasil': {'kva': 48.07},
+      'diterapkan': ''
+    }, dikirim: dikirim);
     expect([s.perluKirimData, s.kodeResmi, s.server['kva']], [false, 'P0.001-GRD.001', 48.07]);
     final koreksi = s.denganNilai({...nilai, 'bebanR': 160}, 'NH kendor');
     expect(koreksi.perluKirimData, isTrue);
     expect(s.denganNilai(nilai, 'catatan lain').perluKirimData, isTrue);
     final foto = s.denganFoto('BEBAN_R', f(6));
     expect([foto.perluKirimData, foto.perluKirim], [false, true]);
-    final terima = foto.denganServer({'kodeUkur': 'P0.001-GRD.001', 'fotoServer': ['BEBAN_R'], 'diterapkan': ''}, dikirim: foto.terkirim);
+    final terima = foto.denganServer({
+      'kodeUkur': 'P0.001-GRD.001',
+      'fotoServer': ['BEBAN_R'],
+      'diterapkan': ''
+    }, dikirim: foto.terkirim);
     expect([terima.foto['BEBAN_R']!.terkirim, terima.perluKirim], [true, false]);
     final x = p0(foto: {'SEBELUM': f(0)}, g: terima);
     final balik = P0Lokal.dariJson(x.keJson());
@@ -127,6 +162,12 @@ void main() {
     expect(k.diukur2Hari.map((g) => g.no), ['TB0101', 'TB0102'], reason: 'TB0101 (hari ini) & TB0102 (kemarin) masuk 2 hari terakhir');
     expect(k.siapDiukur.map((g) => g.no), ['TB0103'], reason: 'TB0103 belum diukur 2 hari terakhir -> siap diukur');
     final kPny = kelompokHistoryGardu(gabungan, '2026-10-16', penyulang: 'Kejaksaan');
-    expect([kPny.diukur2Hari.length, kPny.siapDiukur.map((g) => g.no)], [0, ['TB0103']]);
+    expect([
+      kPny.diukur2Hari.length,
+      kPny.siapDiukur.map((g) => g.no)
+    ], [
+      0,
+      ['TB0103']
+    ]);
   });
 }

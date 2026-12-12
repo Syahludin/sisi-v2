@@ -96,7 +96,8 @@ void main() {
     final f = FotoP0(path: '/a.jpg', waktu: w.waktu, sumber: 'KAMERA', waktuHp: w.waktuHp, sumberWaktu: 'SERVER');
     final g = FotoP0.dariJson(f.keJson());
     expect([g.waktuHp, g.sumberWaktu], [w.waktuHp, 'SERVER']);
-    final p = P0Lokal(id: 'i', userId: 'u', shiftId: 's', kodeShift: '', no: 1, namaPekerjaan: 'X', dibuat: w.waktu, sumberWaktu: 'SERVER', foto: {'SEBELUM': g});
+    final p = P0Lokal(
+        id: 'i', userId: 'u', shiftId: 's', kodeShift: '', no: 1, namaPekerjaan: 'X', dibuat: w.waktu, sumberWaktu: 'SERVER', foto: {'SEBELUM': g});
     expect(p.adaWaktuHp, isFalse);
     expect(P0Lokal.dariJson(p.keJson()).sumberWaktu, 'SERVER');
     expect(P0Lokal(id: 'i', userId: 'u', shiftId: 's', kodeShift: '', no: 1, namaPekerjaan: 'X', dibuat: w.waktu).adaWaktuHp, isTrue);

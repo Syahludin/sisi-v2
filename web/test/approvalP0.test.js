@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { GalatApi } from '../src/api.js';
 import {
-  aksiP0, bacaBobot, bolehUbahP0, cocokP0, daftarPekerjaan, dataPutuskan, dataUbahJenis, galatAlasan, hitungJumlah,
+  aksiP0, kpiP0, bacaBobot, bolehUbahP0, cocokP0, daftarPekerjaan, dataPutuskan, dataUbahJenis, galatAlasan, hitungJumlah,
   muatFoto, namaTampil, pilihBerikutnya, tautanPeta, teksMenit,
 } from '../src/approvalP0.js';
 
@@ -101,4 +101,13 @@ test('foto: data URL, sekali per foto+ukuran, PENUH memakai batas waktu panjang,
   const s = { p0Id: 'p1', jenis: 'P0', slot: 'SESUDAH' };
   await assert.rejects(muatFoto(api, s));
   assert.equal(await muatFoto(api, s), 'data:image/jpeg;base64,QUJD');
+});
+
+test('kpiP0: menunggu / disetujui / ditolak / total per tanggal, menunggu > 0 = perhatian', () => {
+  const k = kpiP0({ Menunggu: 2, Approved: 5, Rejected: 1 });
+  assert.deepEqual(k.map((x) => x.kunci), ['menunggu', 'disetujui', 'ditolak', 'total']);
+  assert.deepEqual(k.map((x) => x.nilai), [2, 5, 1, 8]);
+  assert.equal(k[0].bahaya, true);
+  assert.equal(k[0].sub, 'perlu disetujui / ditolak');
+  assert.deepEqual(kpiP0({ Menunggu: 0, Approved: 5, Rejected: 1 }).map((x) => x.bahaya), [false, false, false, false]);
 });

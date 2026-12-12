@@ -65,7 +65,9 @@ function catatRealisasiRowWo_(sesi, t, tls) {
   tls.forEach(function (tl) {
     var ada = ctx.byId.eksekusi[String(tl.tl_id)];
     if (ada) { hasil.push({ tl: tl, kode: String(ada['Kode Eksekusi']), id: String(tl.tl_id) }); return; }
-    var sec = master.jaringan[String(tl.section_id)];
+    // 30 Nov 2026: temuan migrasi / impor bisa hanya menyimpan NAMA section; id dicari dari master lewat nama.
+    var secId = String(tl.section_id || '') || sectionIdWo_(master, tl.penyulang, tl.section);
+    var sec = secId ? master.jaringan[secId] : null;
     if (!sec || !sec.aktif || sec.penyulang.toLowerCase() !== cari) throw new SisiError_('SECTION_TIDAK_COCOK', teksWo_(tl.kode_tl));
     var jenis = klasifikasiJenis_(Number(tl.diameter), master.jenis);
     var meta = metaFotoWo_(tl), sb = meta.SEBELUM || {};
@@ -81,7 +83,7 @@ function catatRealisasiRowWo_(sesi, t, tls) {
       'Koordinat Tiang': '', 'Lat Tiang': '', 'Long Tiang': '',
       'Koordinat Pekerjaan': kp.teks, 'Lat Pekerjaan': kp.lat, 'Long Pekerjaan': kp.lng,
       'Diameter': Number(tl.diameter), 'Jenis Pekerjaan': jenis.nama,
-      eksekusi_id: String(tl.tl_id), realisasi_id: real.realisasi_id, section_id: String(tl.section_id), jenis_id: jenis.jenis_id,
+      eksekusi_id: String(tl.tl_id), realisasi_id: real.realisasi_id, section_id: secId, jenis_id: jenis.jenis_id,
       foto_lengkap: true, sumber: 'TEMUAN', temuan_id: String(t.temuan_id), waktu_perangkat: ''
     };
     Object.keys(SLOT_FOTO_).forEach(function (slot) {
@@ -216,7 +218,7 @@ function catatRealisasiYandalWo_(sesi, t, tls) {
   var s = sh.r, sekarangMs = sekarangMsYandal_(), iso = new Date(sekarangMs).toISOString();
   var p0Shift = tb.yan_P0.rows.filter(function (r) { return String(r.shift_id) === String(s.shift_id); });
   var lokasi;
-  try { lokasi = lokasiP0_(teksWo_(t.penyulang), teksWo_(t.section_id)); } catch (eL) {
+  try { lokasi = lokasiP0_(teksWo_(t.penyulang), teksWo_(t.section_id) || sectionIdWo_(null, t.penyulang, t.section)); } catch (eL) {
     if (!eL || !eL.kode) throw eL;
     lokasi = { penyulang: '', section: '', sectionId: '' };
   }

@@ -121,3 +121,44 @@
 }
 .pw-wa { margin-top: 10px; }
 .pw-wa-tombol { color: var(--brand-700); border-color: var(--brand-500); }
+
+/* Percontohan "Hijau Mengalir" (spec 2026-11-21 §7): isi langsung di gading tanpa kartu; daftar = baris bergaris, rincian = panel samping bergaris kiri. */
+.pw .pw-filter { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--garis-gading); border-radius: 0; background: transparent; }
+.pw .pw-daftar { gap: 0; padding: 0; }
+.pw .pw-item { border: 0; border-bottom: 1px solid var(--garis-gading); border-left: 4px solid var(--pw-w, var(--neutral-200)); border-radius: 0; background: var(--gading-terang); }
+.pw .pw-item:hover { box-shadow: none; background: var(--garis-gading-halus); }
+.pw .pw-item--pilih, .pw .pw-item--pilih:hover { background: var(--brand-100); box-shadow: inset 0 -2px 0 var(--emas); }
+.pw .pw-detail { padding: 0 0 0 20px; border: 0; border-left: 1px solid var(--garis-gading); border-radius: 0; background: transparent; }
+.pw .pw-kosong { border: 0; border-top: 1px solid var(--emas); border-radius: 0; background: var(--gading-terang); }
+@media (max-width: 1000px) { .pw .pw-detail { padding-left: 0; border-left: 0; } }
+
+.pw-hapus { margin-top: 6px; color: var(--teks-bahaya, #b42318); }
+
+/* 9 Des 2026 (Ketua): tombol unduh tiap foto pekerjaan WO */
+.pw-foto { position: relative; }
+.pw-unduh {
+  position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: 3px;
+  border: 0; border-radius: 99px; padding: 3px 7px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.92); color: #1F6B45; font: 800 10px/1 'Segoe UI', sans-serif;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.pw-unduh:hover { background: #fff; }
+
+/* 9 Des 2026 (Ketua, mockup ubah-wo-web): tombol + dialog ubah temuan / pekerjaan */
+.pw-kepala-kanan { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pw-ubah-tombol { white-space: nowrap; }
+.pw-pekerjaan-aksi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pw-ubah { display: grid; gap: 12px; }
+.pw-ubah-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.pw-ubah label { display: grid; gap: 4px; min-width: 0; font-size: 11.5px; font-weight: 800; color: var(--neutral-500); }
+.pw-ubah .k-input { width: 100%; font-weight: 600; }
+.pw-ubah-lebar { display: grid; gap: 4px; font-size: 11.5px; font-weight: 800; color: var(--neutral-500); }
+.pw-ubah-rincian { display: grid; gap: 10px; }
+.pw-ubah-pk { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--neutral-150); border-radius: 12px; }
+.pw-ubah-pk legend { display: flex; align-items: center; gap: 10px; padding: 0 6px; font-size: 11.5px; font-weight: 800; color: var(--brand-700); }
+.pw-ubah-buang, .pw-ubah-hapus-bahan { font-weight: 700; color: var(--red-700); }
+.pw-ubah-hapus-bahan { align-self: end; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--neutral-150); border-radius: 9px; background: var(--putih); color: var(--red-700); }
+.pw-ubah-hapus-bahan:hover { border-color: var(--red-700); }
+.pw-ubah-bahan { display: grid; grid-template-columns: minmax(0, 2fr) 90px 100px 150px 34px; gap: 8px; align-items: end; margin-top: 8px; }
+.pw-ubah-tambah { justify-self: start; margin-top: 8px; }
+@media (max-width: 640px) { .pw-ubah-bahan { grid-template-columns: 1fr 1fr; } }

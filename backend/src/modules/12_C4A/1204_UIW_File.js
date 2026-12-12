@@ -86,6 +86,56 @@ function tulisFileUiw_(perubahan) {
   }
 }
 
+/**
+ * Semua 'Temuan ID' yang sudah ada di file UIW (huruf kecil) -> { id: true }. Hanya membaca: salinan sementara dibaca lalu dibuang,
+ * file asli tidak disentuh. Dipakai migrasi C4A supaya temuan yang sudah ada di wilayah tidak dikirim lagi.
+ */
+function bacaIdTemuanUiw_() {
+  var tmp = Drive.Files.copy({ name: 'sisi_uiw_baca', mimeType: UIW_MIME_SHEET_ }, cfg_().UIW_FILE_ID, { supportsAllDrives: true, fields: 'id' });
+  try {
+    var sh = sheetUiw_(SpreadsheetApp.openById(tmp.id), 'Temuan'), hasil = {}, akhir = sh.getLastRow();
+    var judul = sh.getRange(1, 1, 1, UIW_KOLOM_.Temuan.length).getValues()[0].map(function (v) { return String(v === null || v === undefined ? '' : v).trim(); });
+    var beda = bedaStruktur_(judul, UIW_KOLOM_.Temuan);
+    if (beda.length) throw new SisiError_('STRUKTUR_UIW_BERUBAH', 'Temuan: ' + beda.slice(0, 2).join('; '));
+    if (akhir < 2) return hasil;
+    var col = UIW_KOLOM_.Temuan.indexOf(UIW_KUNCI_.Temuan) + 1;
+    sh.getRange(2, col, akhir - 1, 1).getValues().forEach(function (r) { var k = String(r[0]).replace(/^'/, '').trim().toLowerCase(); if (k) hasil[k] = true; });
+    return hasil;
+  } finally {
+    try { Drive.Files.remove(tmp.id, { supportsAllDrives: true }); } catch (e) { console.warn('UIW: gagal hapus sementara ' + tmp.id); }
+  }
+}
+
+/**
+ * Isi file UIW yang diperlukan pembanding migrasi, dibaca SEKALI dari salinan sementara (file asli tidak disentuh).
+ * Hasil: { temuan: {[uniqueid]: inspeksiId}, inspeksi: {[c4aId]: true}, kms: {[c4aId]: jarak} }.
+ * Kunci dinormalkan: awalan kutip teks dibuang, huruf kecil. Judul kolom diperiksa (beda = STRUKTUR_UIW_BERUBAH).
+ */
+function bacaWilayahUiw_() {
+  var tmp = Drive.Files.copy({ name: 'sisi_uiw_banding', mimeType: UIW_MIME_SHEET_ }, cfg_().UIW_FILE_ID, { supportsAllDrives: true, fields: 'id' });
+  try {
+    var ss = SpreadsheetApp.openById(tmp.id);
+    var kunci = function (v) { return String(v === null || v === undefined ? '' : v).trim().replace(/^'+|'+$/g, '').trim().toLowerCase(); };
+    // [nama] -> baris nilai mulai kolom [kunci] sampai [nilai] (kosong = kunci saja)
+    var baca = function (nama, kolomKunci, kolomNilai) {
+      var sh = sheetUiw_(ss, nama), akhir = sh.getLastRow(), judulKol = UIW_KOLOM_[nama];
+      var judul = sh.getRange(1, 1, 1, judulKol.length).getValues()[0].map(function (v) { return String(v === null || v === undefined ? '' : v).trim(); });
+      var beda = bedaStruktur_(judul, judulKol);
+      if (beda.length) throw new SisiError_('STRUKTUR_UIW_BERUBAH', nama + ': ' + beda.slice(0, 2).join('; '));
+      if (akhir < 2) return [];
+      var iK = judulKol.indexOf(kolomKunci) + 1, iN = kolomNilai ? judulKol.indexOf(kolomNilai) : -1;
+      return sh.getRange(2, iK, akhir - 1, iN < 0 ? 1 : iN - iK + 2).getValues();
+    };
+    var hasil = { temuan: {}, inspeksi: {}, kms: {} };
+    baca('Temuan', 'Temuan ID', 'Inspeksi ID').forEach(function (r) { var k = kunci(r[0]); if (k) hasil.temuan[k] = kunci(r[1]); });
+    baca('Inspeksi', 'InspeksiID').forEach(function (r) { var k = kunci(r[0]); if (k) hasil.inspeksi[k] = true; });
+    baca('KMS', 'Id', 'Panjang').forEach(function (r) { var k = kunci(r[0]); if (k) hasil.kms[k] = r[r.length - 1]; });
+    return hasil;
+  } finally {
+    try { Drive.Files.remove(tmp.id, { supportsAllDrives: true }); } catch (e) { console.warn('UIW: gagal hapus sementara ' + e); }
+  }
+}
+
 /** Nomor versi file Drive (naik tiap isi / metadata berubah). */
 function versiFileUiw_(fileId) {
   var f = Drive.Files.get(fileId, { fields: 'version', supportsAllDrives: true });

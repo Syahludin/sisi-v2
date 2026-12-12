@@ -105,6 +105,10 @@ class KatalogOperasi {
     ModulOperasi(
         kode: 'OPS_VERIFIKASI_TIANG', nama: 'Verifikasi Tiang', desc: 'Verifikasi tiang TM di lapangan sepanjang jalur',
         ikon: Icons.cell_tower_outlined, warna: AppColors.success700, grup: 'Jaringan & Gardu', siap: true),
+    // 24 Nov 2026: data awal tiang oleh petugas inspeksi jaringan; admin memverifikasi lewat Verifikasi Tiang
+    ModulOperasi(
+        kode: 'OPS_TIANG_DATA_AWAL', nama: 'Data Awal Tiang', desc: 'Kirim data awal tiang dari lapangan untuk diverifikasi admin',
+        ikon: Icons.add_location_alt_outlined, warna: AppColors.success700, grup: 'Jaringan & Gardu', siap: true),
     // 1.0.63: Master Switching (ADMIN / SUPER): pendataan + verifikasi switching lapangan di peta OpenStreetMap
     ModulOperasi(
         kode: 'OPS_MASTER_SWITCHING', nama: 'Master Jaringan', desc: 'Switching di peta, penyulang + section, dan segmen: tambah, ubah, aktifkan / nonaktifkan',

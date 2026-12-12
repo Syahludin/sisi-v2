@@ -4,6 +4,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+import 'diagnosis.dart';
+import 'jeda_panggil.dart';
 import 'sesi.dart';
 import 'sync_controller.dart';
 
@@ -103,10 +105,14 @@ class SinkronLatar with WidgetsBindingObserver {
     await _matikan();
   }
 
+  final _jedaResume = JedaPanggil(const Duration(seconds: 15));
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_sesi == null) return;
+    Diagnosis.catat('app ${state.name}');
     if (state == AppLifecycleState.resumed) {
+      if (!_jedaResume.boleh()) return; // kedipan inactive<->resumed (Samsung S): jangan cek jaringan / sinkron tiap beberapa detik
       unawaited(_sync.cekOnline());
       unawaited(_sync.sinkron());
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
@@ -134,10 +140,12 @@ class SinkronLatar with WidgetsBindingObserver {
     }
   }
 
+  /// Saklar diagnosis: layanan latar bisa dimatikan dari menu Diagnosis (Pengaturan, ketuk versi 5x) di HP yang bermasalah.
   Future<void> _nyalakan(int n) async {
     if (_sedangAtur) return;
     _sedangAtur = true;
     try {
+      if (!await Diagnosis.aktif.layananLatarAktif()) return;
       // v1.0.17: teks notifikasi baru (permintaan Master Guswan 22 Okt 2026)
       final judul = teksNotifSinkron.judul;
       final teks = teksNotifSinkron.isi(n);
@@ -155,9 +163,11 @@ class SinkronLatar with WidgetsBindingObserver {
           callback: mulaiLayananSinkron,
         );
         _layanan = true;
+        Diagnosis.catat('layanan latar mulai ($n antrean)');
       }
       _terakhir = n;
-    } catch (_) {
+    } catch (e) {
+      Diagnosis.catat('layanan latar gagal: ${e.runtimeType}');
       // Android menolak (mis. dimulai dari latar tanpa izin baterai): dicoba lagi saat app kembali ke depan
       _layanan = false;
     } finally {

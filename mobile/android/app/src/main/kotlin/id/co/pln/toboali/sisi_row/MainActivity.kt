@@ -4,6 +4,7 @@
 // mobile\android\app\src\main\kotlin\id\co\pln\toboali\sisi_row\MainActivity.kt
 package id.co.pln.toboali.sisi_row
 
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
@@ -38,8 +39,36 @@ class MainActivity : FlutterActivity() {
         ))
     }
 
+    /** Sepuluh alasan terakhir proses app berhenti (Android 11+; sebelumnya kosong). Gagal = daftar kosong. */
+    private fun riwayatKeluar(): List<Map<String, Any?>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        return try {
+            val am = getSystemService(ActivityManager::class.java) ?: return emptyList()
+            am.getHistoricalProcessExitReasons(packageName, 0, 10).map {
+                mapOf(
+                    "alasan" to it.reason,
+                    "waktuMs" to it.timestamp,
+                    "pid" to it.pid,
+                    "pentingnya" to it.importance,
+                    "keterangan" to (it.description ?: ""),
+                )
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // 25 Nov 2026 (diagnosis): kanal "sisi/diagnosis" -> riwayat alasan proses app dimatikan (Android 11+), model HP, versi Android.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sisi/diagnosis").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "riwayatKeluar" -> result.success(mapOf(
+                    "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                    "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                    "keluar" to riwayatKeluar(),
+                ))
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sisi/jam").setMethodCallHandler { call, result ->
             when (call.method) {
                 "monoton" -> {

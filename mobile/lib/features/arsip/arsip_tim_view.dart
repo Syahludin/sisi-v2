@@ -40,11 +40,9 @@ class _LaporanTimDenganArsipState extends State<LaporanTimDenganArsip> {
   Widget build(BuildContext context) => TabArsipScope(
         tab: _tab,
         pilih: (i) => setState(() => _tab = i),
-        child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: IndexedStack(index: _tab, children: [widget.hariIni, widget.arsip]),
-        ),
+        // v1.0.95: removeTop dihapus — pil tab sudah pindah ke HalamanHeaderTetap,
+        // dan removeTop menyebabkan atasAman = 0 di ZonaHijau (header tumpang tindih status bar).
+        child: IndexedStack(index: _tab, children: [widget.hariIni, widget.arsip]),
       );
 }
 

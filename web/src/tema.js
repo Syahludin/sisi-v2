@@ -1,6 +1,6 @@
 /**
  * Tema terang / gelap. Pilihan tersimpan di localStorage (per browser); belum memilih = ikut pengaturan sistem.
- * <html data-tema="terang|gelap"> selalu terisi hasil akhirnya (index.html mengisinya lebih dulu agar tidak berkedip).
+ * <html data-tema="terang|gelap"> selalu terisi hasil akhirnya (public/tema-awal.js mengisinya lebih dulu agar tidak berkedip).
  */
 import { useCallback, useEffect, useState } from 'react';
 

@@ -31,3 +31,11 @@
   .cp-har-grup { display: none; }
   .cp-har-krit { left: 0; }
 }
+
+/* 26 Nov 2026: angka minggu Har bisa diklik (rincian harian). */
+.cp-har-klik { border: 0; background: none; font: inherit; color: #0b63c5; text-decoration: underline; cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+.cp-har-klik:hover { background: #dcebfb; }
+
+/* 26 Nov 2026: angka yang membuka kartu = pil berpembungkus */
+.cp-har-klik { display: inline-block; min-width: 34px; border: 1px solid #b9d2f3; background: #e3eefb; color: #0b4a95; border-radius: 12px; padding: 2px 11px; font: 700 14px var(--font-teks); text-decoration: none; cursor: pointer; }
+.cp-har-klik:hover { background: #cfe2fa; border-color: #0b63c5; }

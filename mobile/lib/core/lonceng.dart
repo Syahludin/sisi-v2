@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import 'api_client.dart';
+import 'jeda_panggil.dart';
 import 'sesi.dart';
 
 /// v1.0.19 (permintaan Master Guswan 23 Okt 2026): lonceng notifikasi di header (bukan notifikasi latar belakang).
@@ -78,9 +79,11 @@ class Lonceng extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  final _jedaResume = JedaPanggil(const Duration(seconds: 30)); // kedipan inactive<->resumed (Samsung S) jangan memicu panggilan tiap beberapa detik
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(segarkan());
+    if (state == AppLifecycleState.resumed && _jedaResume.boleh()) unawaited(segarkan());
   }
 
   /// Ambil daftar dari server. Tanpa sinyal = angka terakhir tetap tampil.

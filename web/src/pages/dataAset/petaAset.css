@@ -1,0 +1,28 @@
+.pa { display: grid; gap: 12px; }
+.pa-kpi { display: flex; flex-wrap: wrap; gap: 10px; }
+.pa-kpi-kartu { min-width: 160px; flex: 1 1 160px; background: #fff; border: 1px solid #e2e0d6; border-radius: 12px; padding: 10px 14px; }
+.pa-kpi-kartu small { display: block; color: #6b7069; font-size: 12px; }
+.pa-kpi-kartu b { font-size: 22px; color: #153f2c; }
+.pa-kpi--merah b { color: #b3261e; }
+.pa-kpi--titik b { color: #16a34a; }
+.pa-alat { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; background: #fff; border: 1px solid #e2e0d6; border-radius: 12px; padding: 10px 12px; }
+.pa-alat label { display: grid; gap: 4px; font-size: 12px; color: #5c625c; }
+.pa-cari input { min-width: 220px; }
+.pa-centang { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.pa-latar { display: inline-flex; border: 1px solid #cfd6cd; border-radius: 10px; overflow: hidden; }
+.pa-latar button { border: 0; background: #fff; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+.pa-latar button.aktif { background: #153f2c; color: #fff; }
+.pa-ket { margin: 0; color: #5c625c; font-size: 13px; }
+.pa-isi { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.pa-peta { height: min(68vh, 620px); min-height: 380px; border-radius: 12px; border: 1px solid #e2e0d6; overflow: hidden; background: #eef1ea; }
+.pa-rincian { background: #fff; border: 1px solid #e2e0d6; border-radius: 12px; padding: 12px 14px; }
+.pa-rincian.kosong { color: #5c625c; }
+.pa-rincian header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pa-rincian h3 { margin: 0 0 8px; font-size: 16px; color: #153f2c; }
+.pa-tutup { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: #6b7069; }
+.pa-rincian dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; margin: 0 0 10px; font-size: 13px; }
+.pa-rincian dt { color: #6b7069; }
+.pa-rincian dd { margin: 0; color: #1f241f; overflow-wrap: anywhere; }
+.pa-rincian-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+.pa-rincian-aksi .k-tombol { text-decoration: none; }
+@media (max-width: 900px) { .pa-isi { grid-template-columns: 1fr; } }

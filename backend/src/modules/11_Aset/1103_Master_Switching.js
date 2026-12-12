@@ -157,6 +157,41 @@ function getMasterSwitching_(sesi, data) {
   };
 }
 
+/**
+ * Koordinat switching untuk peta: kolom lat/lng; bila isinya teks gabungan ("-2.55, 105.77", mis. hasil impor data lama)
+ * atau kosong, diurai dari teks itu. 0,0 dianggap tidak ada.
+ */
+function koordinatSwc_(r) {
+  var lat = angkaSwc_(r.lat), lng = angkaSwc_(r.lng);
+  if (lat === null || lng === null) {
+    var tLat = teksSwc_(r.lat), tLng = teksSwc_(r.lng);
+    var teks = tLat.indexOf(',') !== -1 ? tLat : (tLat + ',' + tLng);
+    var m = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(teks);
+    if (m) { lat = Number(m[1]); lng = Number(m[2]); }
+  }
+  if (lat === null || lng === null || (lat === 0 && lng === 0) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { lat: null, lng: null };
+  return { lat: lat, lng: lng };
+}
+
+/**
+ * 9 Des 2026 (Ketua, mockup peta-temuan-switching): aset switching untuk LAPISAN PETA TEMUAN — hanya titik yang punya
+ * koordinat, isian ringkas (jenis, nama, penyulang, section, status verifikasi) supaya admin Peta Temuan tidak perlu
+ * akses menu Master Switching. Tulis tetap lewat menu Master Switching.
+ */
+function getSwitchingPeta_(sesi, data) {
+  wajibAdminWo_(sesi);   // peran admin sama seperti Penerusan/Peta Temuan (guard_ sudah memeriksa menu OPS_PETA_TEMUAN)
+  validasi_(data || {}, {});
+  var sec = {};
+  jaringanSwitching_().daftar.forEach(function (x) { sec[String(x.sectionId)] = x.section; });
+  var titik = tabelSwitching_().rows.filter(function (r) { return teksSwc_(r.switching_id); }).map(function (r) {
+    var k = koordinatSwc_(r), lat = k.lat, lng = k.lng;
+    return { switchingId: teksSwc_(r.switching_id), jenis: teksSwc_(r.jenis), nama: teksSwc_(r.nama),
+      penyulang: teksSwc_(r.penyulang), section: sec[String(r.section_id)] || '', sectionId: teksSwc_(r.section_id),
+      lat: lat, lng: lng, statusVerifikasi: teksSwc_(r.status_verifikasi) || 'BELUM', aktif: isAktif_(r.aktif) };
+  }).filter(function (x) { return x.aktif && x.lat !== null && x.lng !== null && !(x.lat === 0 && x.lng === 0); });
+  return { switching: titik, waktu: sekarangIso_() };
+}
+
 /** Nomor berikutnya SWC-nnnn (4 digit, lebih panjang bila lewat 9999). */
 function idSwitchingBaru_(rows) {
   var maks = 0;

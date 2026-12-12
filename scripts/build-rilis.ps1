@@ -115,6 +115,15 @@ if ($shaHarus -and $sha -ne $shaHarus) { Remove-Item $apk; throw "SHA-256 APK ($
 Write-Host "`nAPK rilis OK: $apk" -ForegroundColor Green
 Write-Host "Tanda tangan SiSi SHA-256: $sha" -ForegroundColor Cyan
 
+# Aturan Master (3 Des 2026): nama APK langsung memuat versi. staging = SiSi-STG-<versi>+<build>.apk, production = SiSi-<versi>+<build>.apk (disalin di folder yang sama).
+$ver = ((Get-Content (Join-Path $mobile "pubspec.yaml")) | Where-Object { $_ -match '^version:\s*(\S+)' } | Select-Object -First 1) -replace '^version:\s*', ''
+$awalan = @{ staging = "SiSi-STG-"; production = "SiSi-" }[$Target]
+if ($awalan -and $ver) {
+  $bernama = Join-Path (Split-Path $apk) ($awalan + $ver + ".apk")
+  Copy-Item $apk $bernama -Force
+  Write-Host "APK bernama versi: $bernama" -ForegroundColor Green
+}
+
 if ($Pasang) {
   $adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
   if (-not $adb) { $adb = Join-Path $sdk "platform-tools\adb.exe" }

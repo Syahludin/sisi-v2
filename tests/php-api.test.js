@@ -37,7 +37,7 @@ test('v1.0.38 API PHP: sinkron bertanda + tiket + jawaban sama dengan getHistori
       return { getResponseCode: () => Number(out.slice(i + 1)), getContentText: () => out.slice(0, i) };
     } };
     const tahun = gx.tglJakarta_(new Date()).slice(0, 4);
-    const baris = { ggn_Penyulang: [], ggn_AR: [], ggn_PickUp: [] };
+    const baris = { ggn_Penyulang: [], ggn_AR: [], ggn_PickUp: [], ggn_Penyulang_SiMonLang: [], ggn_AR_SiMonLang: [] };   // sumber SiMonLang (penyulang_sl / ar_sl) ikut disinkronkan
     for (let i = 0; i < 14; i++) baris.ggn_Penyulang.push({ penyulang: 'P' + String(i).padStart(2, '0'), waktu_padam: tahun + '-01-0' + (1 + (i % 9)) + ' 10:00', kode_fgtm: '', penyebab: 'Pohon "besar" ✓', durasi_menit: 30 + i });
     baris.ggn_Penyulang.push({ penyulang: 'P00', waktu_padam: tahun + '-01-02', kode_fgtm: 'Pohon - E1', nyala_bertahap: '[{"tahap":1,"jam":"10:00"}]' });
     baris.ggn_Penyulang.push({ penyulang: 'LAMA', waktu_padam: '2020-05-05 10:00' });
@@ -47,7 +47,7 @@ test('v1.0.38 API PHP: sinkron bertanda + tiket + jawaban sama dengan getHistori
     const info = { waktu: '2026-10-27T11:00:00.000Z', sumber: 'UJI', jumlah: { penyulang: 16, ar: 1, pickup: 1 }, sidik: { penyulang: 'a', ar: 'b', pickup: 'c' } };
     gx.bacaInfoSinkronGgn_ = () => info;
     const h = gx.sinkronMysqlGgn_(info, false);
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(h.data.jumlah)), { penyulang: 16, ar: 1, pickup: 1 });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(h.data.jumlah)), { penyulang: 16, ar: 1, pickup: 1, penyulang_sl: 0, ar_sl: 0 });
 
     // tanda salah / kedaluwarsa ditolak
     const kirimMentah = (body, waktu, tanda) => fetch(DASAR + '/sinkron.php', { method: 'POST', body, headers: { 'X-SiSi-Waktu': waktu, 'X-SiSi-Tanda': tanda } });

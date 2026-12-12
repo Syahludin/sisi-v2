@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Pengaturan · Master data dropdown</title>
+<style>
+  :root{
+    --bar:#153f2c; --gading:#f6f1e4; --kartu:#fffdf7; --aksen:#ffd21e;
+    --brand-950:#0f2e21; --neutral-700:#39443b; --neutral-500:#6b766d; --neutral-150:#dfe5de; --neutral-100:#eef1ec; --neutral-50:#f5f8f4;
+    --hijau:#137a4b; --merah:#b42318; --radius:12px;
+    --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --judul:"Fraunces",Georgia,serif; --kode:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--gading);color:var(--neutral-700);font:14px/1.5 var(--font)}
+  header.bilah{height:56px;background:var(--bar);color:#fff;display:flex;align-items:center;gap:10px;padding:0 18px}
+  header.bilah b{font:700 15px var(--judul);letter-spacing:.2px}
+  header.bilah span{font-size:12px;opacity:.75}
+  main{max-width:1120px;margin:0 auto;padding:22px 18px 48px}
+  .judul h1{font:900 22px var(--judul);color:var(--brand-950);margin:0 0 4px}
+  .judul p{margin:0 0 18px;font-size:13px;color:var(--neutral-500)}
+  .kartu{background:var(--kartu);border:1px solid var(--neutral-150);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px}
+  .kartu > h2{font:800 15px var(--font);color:var(--brand-950);margin:0 0 6px}
+  .teks{font-size:12.5px;color:var(--neutral-500);margin:0 0 12px}
+  /* --- master data --- */
+  .md{display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px}
+  @media (max-width:840px){ .md{grid-template-columns:1fr} }
+  .md-daftar{border:1px solid var(--neutral-150);border-radius:10px;overflow:hidden;background:var(--neutral-50)}
+  .md-daftar header{padding:10px 12px;font:800 12px var(--font);text-transform:uppercase;letter-spacing:.04em;color:var(--neutral-500);border-bottom:1px solid var(--neutral-150)}
+  .md-daftar button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:0;border-bottom:1px solid var(--neutral-150);background:none;text-align:left;cursor:pointer;font:600 13px var(--font);color:var(--brand-950)}
+  .md-daftar button:hover{background:var(--neutral-100)}
+  .md-daftar button[aria-current="true"]{background:var(--bar);color:#fff}
+  .md-daftar button small{font:600 11px var(--font);color:inherit;opacity:.7}
+  .md-panel{border:1px solid var(--neutral-150);border-radius:10px;background:#fff;padding:14px}
+  .md-kepala{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+  .md-kepala h3{margin:0;font:800 15px var(--font);color:var(--brand-950)}
+  .md-kepala p{margin:2px 0 0;font-size:12px;color:var(--neutral-500)}
+  .tombol{border:1px solid transparent;border-radius:9px;padding:8px 12px;font:800 12.5px var(--font);cursor:pointer;background:var(--bar);color:#fff;display:inline-flex;align-items:center;gap:6px}
+  .tombol--garis{background:#fff;border-color:var(--neutral-150);color:var(--brand-950)}
+  .tombol--bahaya{background:#fff;border-color:#f0c9c4;color:var(--merah)}
+  .alat{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .alat input[type="search"]{flex:1;min-width:180px;border:1px solid var(--neutral-150);border-radius:9px;padding:8px 10px;font:13px var(--font)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{text-align:left;padding:8px;background:var(--neutral-50);border-bottom:1px solid var(--neutral-150);font:800 11.5px var(--font);text-transform:uppercase;letter-spacing:.03em;color:var(--neutral-500);white-space:nowrap}
+  tbody td{padding:8px;border-bottom:1px solid var(--neutral-100);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  .kode{font-family:var(--kode);font-size:11.5px;color:var(--neutral-500)}
+  .pil{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font:800 11px var(--font)}
+  .pil--on{background:#e3f4ea;color:var(--hijau)}
+  .pil--off{background:#f6e7e5;color:var(--merah)}
+  .urut{display:inline-flex;gap:4px}
+  .urut button{width:24px;height:24px;border:1px solid var(--neutral-150);background:#fff;border-radius:6px;cursor:pointer;font:800 11px var(--font);color:var(--brand-950)}
+  .aksi-baris{display:inline-flex;gap:6px}
+  .aksi-baris button{border:1px solid var(--neutral-150);background:#fff;border-radius:7px;padding:4px 8px;font:700 11.5px var(--font);cursor:pointer;color:var(--brand-950)}
+  form.tambah{margin-top:14px;border:1px dashed var(--neutral-150);border-radius:10px;padding:12px;background:var(--neutral-50)}
+  form.tambah h4{margin:0 0 8px;font:800 13px var(--font);color:var(--brand-950)}
+  .kisi{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  label.medan{display:grid;gap:4px;font:800 11px var(--font);text-transform:uppercase;letter-spacing:.03em;color:var(--neutral-500)}
+  label.medan input,label.medan select{border:1px solid var(--neutral-150);border-radius:8px;padding:8px 9px;font:13px var(--font);color:var(--brand-950);background:#fff}
+  .medan--lebar{grid-column:1/-1}
+  .bantu{font:500 11px var(--font);text-transform:none;letter-spacing:0;color:var(--neutral-500)}
+  .kaki{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+  .catatan{font-size:11.5px;color:var(--neutral-500);margin:10px 0 0}
+  .catatan b{color:var(--brand-950)}
+  .daftar-putus{margin:6px 0 0 18px;padding:0;font-size:12px;color:var(--neutral-500)}
+  .daftar-putus li{margin:3px 0}
+  /* --- keputusan terbuka --- */
+  .keputusan{background:#fff8dc;border:1px solid #f0e2ac;border-radius:var(--radius);padding:14px 18px}
+  .keputusan h2{font:800 14px var(--font);color:#6b5300;margin:0 0 8px}
+  .keputusan ol{margin:0 0 0 18px;padding:0;font-size:12.5px;color:#5c4a00}
+  .keputusan li{margin:5px 0}
+  .keputusan code{font-family:var(--kode);font-size:11.5px;background:#fffdf0;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<header class="bilah"><b>SiSi</b><span>ULP Toboali · Pengaturan</span></header>
+<main>
+  <div class="judul">
+    <h1>Pengaturan</h1>
+    <p>Fungsi pemeliharaan data yang bisa dijalankan langsung dari website. Perubahan di sini berlaku untuk semua pengguna web.</p>
+  </div>
+
+  <section class="kartu">
+    <h2>Bersihkan cache data</h2>
+    <p class="teks">Jawaban baca website disimpan 5 menit di server. Data yang diubah tidak otomatis menggugurkannya.</p>
+    <button class="tombol" type="button">↻ Bersihkan cache</button>
+  </section>
+
+  <section class="kartu" aria-label="Master data dropdown">
+    <h2>Master data pilihan (dropdown)</h2>
+    <p class="teks">Isi daftar yang muncul di form Verifikasi Tiang. Dulu harus diedit di spreadsheet; sekarang cukup di sini. Baris yang dinonaktifkan tidak hilang — data tiang lama tetap menunjuk ke sana.</p>
+
+    <div class="md">
+      <nav class="md-daftar" aria-label="Daftar master">
+        <header>Jenis master</header>
+        <button type="button" aria-current="true">Ukuran tiang <small>6</small></button>
+        <button type="button">Konstruksi <small>5</small></button>
+        <button type="button">Peralatan jaringan <small>23</small></button>
+        <button type="button">Section / penyulang <small>17</small></button>
+        <button type="button" disabled style="opacity:.5;cursor:not-allowed">Jenis kabel <small>nanti</small></button>
+        <button type="button" disabled style="opacity:.5;cursor:not-allowed">Ukuran mm² <small>nanti</small></button>
+      </nav>
+
+      <div class="md-panel">
+        <div class="md-kepala">
+          <div>
+            <h3>Ukuran tiang</h3>
+            <p>Dipakai di medan "Ukuran tiang" pada form verifikasi dan tambah tiang. Urut tampil mengikuti kolom Urutan.</p>
+          </div>
+          <div class="aksi-baris">
+            <button class="tombol tombol--garis" type="button">Muat ulang</button>
+            <button class="tombol" type="button">+ Tambah ukuran</button>
+          </div>
+        </div>
+
+        <div class="alat">
+          <input type="search" placeholder="Cari nama ukuran…" aria-label="Cari ukuran">
+          <label class="bantu"><input type="checkbox" checked> Tampilkan yang nonaktif</label>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Urutan</th><th>Nama</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 1</td><td>9 Meter 100 daN</td><td class="kode">—</td><td><span class="pil pil--on">Aktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Nonaktifkan</button></span></td></tr>
+            <tr><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 2</td><td>9 Meter 200 daN</td><td class="kode">—</td><td><span class="pil pil--on">Aktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Nonaktifkan</button></span></td></tr>
+            <tr><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 3</td><td>11 Meter 200 daN</td><td class="kode">—</td><td><span class="pil pil--on">Aktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Nonaktifkan</button></span></td></tr>
+            <tr><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 4</td><td>11 Meter 350 daN</td><td class="kode">—</td><td><span class="pil pil--on">Aktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Nonaktifkan</button></span></td></tr>
+            <tr style="background:#eaf7ef"><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 5</td><td>12 Meter 200 daN <span class="pil pil--on" style="margin-left:6px">baru</span></td><td class="kode">—</td><td><span class="pil pil--on">Aktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Nonaktifkan</button></span></td></tr>
+            <tr><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 6</td><td>12 Meter 350 daN</td><td class="kode">—</td><td><span class="pil pil--on">Aktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Nonaktifkan</button></span></td></tr>
+            <tr><td><span class="urut"><button type="button">↑</button><button type="button">↓</button></span> 7</td><td>13 Meter 350 daN</td><td class="kode">sudah tidak dipakai</td><td><span class="pil pil--off">Nonaktif</span></td><td><span class="aksi-baris"><button type="button">Ubah</button><button type="button">Aktifkan</button></span></td></tr>
+          </tbody>
+        </table>
+
+        <form class="tambah" onsubmit="return false">
+          <h4>Tambah ukuran tiang</h4>
+          <div class="kisi">
+            <label class="medan medan--lebar">Nama <span class="bantu">Contoh: 12 Meter 200 daN — tulis persis seperti yang ingin muncul di form.</span><input value="12 Meter 200 daN"></label>
+            <label class="medan">Urutan <input value="5" type="number" min="0"></label>
+            <label class="medan">Keterangan <input placeholder="boleh kosong"></label>
+            <label class="medan">Aktif <select><option>Ya</option><option>Tidak</option></select></label>
+          </div>
+          <div class="kaki"><button class="tombol tombol--garis" type="button">Batalkan</button><button class="tombol" type="button">Simpan ukuran</button></div>
+          <p class="catatan">Kode baris dibuat server (contoh <b>U0007</b>) — tidak perlu diisi. Nama yang sama persis tidak bisa dobel; kalau sudah ada, gunakan baris yang itu.</p>
+        </form>
+
+        <p class="catatan">
+          <b>Peralatan jaringan</b> memakai kolom tambahan: Tingkat (GARDU / PENYULANG / TIANG) dan Dipakai (INSJAR / HARTEK / KEDUANYA) —
+          chip peralatan di form hanya menampilkan yang INSJAR atau KEDUANYA.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="keputusan">
+    <h2>Keputusan yang masih terbuka (mohon dipilih Ketua)</h2>
+    <ol>
+      <li><b>Sumber kebenaran.</b> Pilihan A: MySQL jadi sumber untuk master dropdown, dan impor spreadsheet diubah jadi <i>hanya menambah baris yang belum ada</i> (tidak menimpa editan web). Pilihan B: web menulis ke spreadsheet lewat Apps Script (butuh <code>clasp login</code> ulang; setiap simpan lebih lambat). <b>Saran: A.</b></li>
+      <li><b>Cakupan fase 1.</b> Ukuran tiang + Konstruksi + Peralatan jaringan + Section/penyulang. Fase 2 (bila perlu): Segmen, Switching (itu data aset, bukan master dropdown), Pemetaan kolom ITB, Awalan penyulang.</li>
+      <li><b>Hapus = nonaktifkan.</b> Tidak ada hapus permanen dari web; baris nonaktif tetap terbaca untuk tiang lama. Setuju?</li>
+      <li><b>Jenis kabel &amp; Ukuran mm²</b> sekarang masih daftar di dalam aplikasi (bukan tabel). Mau ikut dipindah ke master? (butuh tabel baru + migrasi nilai lama)</li>
+      <li><b>Hak akses &amp; audit.</b> Usul: ADMIN / ADMIN_ES / SUPER saja, setiap simpan dicatat di <code>tiang_audit</code> (aksi <code>MASTER_UBAH</code>, isi: tabel, id, sebelum → sesudah).</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

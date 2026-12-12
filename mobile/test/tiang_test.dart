@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sisi_row/core/api_client.dart';
 import 'package:sisi_row/core/sesi.dart';
 import 'package:sisi_row/features/hartek/hartek_store.dart' show GudangHartek;
@@ -16,7 +20,8 @@ import 'package:sisi_row/features/tiang/tiket_tiang.dart';
 class _GudangUji implements GudangHartek {
   final Map<String, String> isi = {};
   @override
-  Future<({String json, DateTime diambil})?> bacaMaster(String kunci) async => isi[kunci] == null ? null : (json: isi[kunci]!, diambil: DateTime.now());
+  Future<({String json, DateTime diambil})?> bacaMaster(String kunci) async =>
+      isi[kunci] == null ? null : (json: isi[kunci]!, diambil: DateTime.now());
   @override
   Future<void> tulisMaster(String kunci, String json) async => isi[kunci] = json;
   @override
@@ -24,17 +29,36 @@ class _GudangUji implements GudangHartek {
 }
 
 Tiang _t(String id, String nama, String induk, {String status = 'BELUM', Map<String, dynamic> sirkuit = const {}}) => Tiang({
-      'tiangId': id, 'nama': nama, 'kode': 'PLS', 'statusVerifikasi': status, 'revision': 1, 'latAset': -3.0, 'lngAset': 106.5,
-      'sirkuit': [{'sirkuitId': 's$id', 'indukTiangId': induk, ...sirkuit}],
+      'tiangId': id,
+      'nama': nama,
+      'kode': 'PLS',
+      'statusVerifikasi': status,
+      'revision': 1,
+      'latAset': -3.0,
+      'lngAset': 106.5,
+      'sirkuit': [
+        {'sirkuitId': 's$id', 'indukTiangId': induk, ...sirkuit}
+      ],
     });
 
 final _pilihan = PilihanTiang.dariJson({
-  'jalur': [{'kode': 'PLS', 'jumlah': 4, 'terverifikasi': 1}],
-  'konstruksi': [{'konstruksiId': 'k1', 'kode': 'TM1'}],
+  'jalur': [
+    {'kode': 'PLS', 'jumlah': 4, 'terverifikasi': 1}
+  ],
+  'konstruksi': [
+    {'konstruksiId': 'k1', 'kode': 'TM1'}
+  ],
   'ukuran': ['11 Meter 350 daN', ' ', '13 Meter 500 daN'],
-  'jaringan': [{'sectionId': 's1', 'penyulang': 'TOBOALI 1', 'section': 'PMT TOBOALI 1'}, {'sectionId': 's3', 'penyulang': 'PAYUNG', 'section': 'PMT PAYUNG'}],
-  'segmen': [{'segmenId': 'SGM-0001', 'nama': 'LBS A - TB01', 'penyulang': 'TOBOALI 1', 'sectionId': 's1'}],
-  'switching': [{'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'LBS A', 'penyulang': 'TOBOALI 1'}],
+  'jaringan': [
+    {'sectionId': 's1', 'penyulang': 'TOBOALI 1', 'section': 'PMT TOBOALI 1'},
+    {'sectionId': 's3', 'penyulang': 'PAYUNG', 'section': 'PMT PAYUNG'}
+  ],
+  'segmen': [
+    {'segmenId': 'SGM-0001', 'nama': 'LBS A - TB01', 'penyulang': 'TOBOALI 1', 'sectionId': 's1'}
+  ],
+  'switching': [
+    {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'LBS A', 'penyulang': 'TOBOALI 1'}
+  ],
 });
 
 void main() {
@@ -44,8 +68,12 @@ void main() {
   });
   test('tiang: urutan jalur = induk lalu anak; jalur utama sejajar, cabang menjorok; tiang berikutnya yang belum', () {
     final daftar = [
-      _t('3', 'PLS0003', '2', status: 'TERVERIFIKASI'), _t('1', 'PLS0001', ''), _t('2', 'PLS0002', '1', status: 'TERVERIFIKASI'),
-      _t('5', 'PLS0002.C0001', '2'), _t('4', 'PLS0004', '3', status: 'TIDAK_DITEMUKAN'), _t('9', 'PLS0009', 'luar-jalur'),
+      _t('3', 'PLS0003', '2', status: 'TERVERIFIKASI'),
+      _t('1', 'PLS0001', ''),
+      _t('2', 'PLS0002', '1', status: 'TERVERIFIKASI'),
+      _t('5', 'PLS0002.C0001', '2'),
+      _t('4', 'PLS0004', '3', status: 'TIDAK_DITEMUKAN'),
+      _t('9', 'PLS0009', 'luar-jalur'),
     ];
     final u = urutanJalur(daftar);
     expect([for (final b in u) '${b.tiang.id}:${b.dalam}${b.cabang ? 'c' : ''}'], ['1:0', '2:0', '5:1c', '3:0', '4:0', '9:0']);
@@ -56,13 +84,35 @@ void main() {
   });
 
   test('tiang: isian = sirkuit kosong diusulkan dari tiang sebelumnya (induk tetap), payload rapi, cek wajib', () {
-    final contoh = [IsianSirkuit.dari(Sirkuit({'sirkuitId': 'x', 'penyulang': 'TOBOALI 1', 'segmenId': 'SGM-0001', 'jenisKabel': 'AAAC', 'ukuranMm2': 150, 'switchingDiTiang': 'SWC-0001'}))];
+    final contoh = [
+      IsianSirkuit.dari(Sirkuit({
+        'sirkuitId': 'x',
+        'penyulang': 'TOBOALI 1',
+        'segmenId': 'SGM-0001',
+        'jenisKabel': 'AAAC',
+        'ukuranMm2': 150,
+        'switchingDiTiang': 'SWC-0001'
+      }))
+    ];
     final i = IsianTiang(_t('2', 'PLS0002', '1'), contoh: contoh);
-    expect([i.sirkuit.first.id, i.sirkuit.first.t['penyulang'], i.sirkuit.first.t['indukTiangId'], i.sirkuit.first.t['switchingDiTiang'], i.sirkuit.first.ukuranMm2],
-        ['s2', 'TOBOALI 1', '1', '', 150]);
-    expect(i.cek(_pilihan.penyulang).keys.toSet(), {'status', 'koordinat', 'foto', 'jenis', 'ukuran', 'sisi', 'sirkuit0'}, reason: 'status belum dipilih + semua isian wajib kosong');
+    expect([
+      i.sirkuit.first.id,
+      i.sirkuit.first.t['penyulang'],
+      i.sirkuit.first.t['indukTiangId'],
+      i.sirkuit.first.t['switchingDiTiang'],
+      i.sirkuit.first.ukuranMm2
+    ], [
+      's2',
+      'TOBOALI 1',
+      '1',
+      '',
+      150
+    ]);
+    expect(i.cek(_pilihan.penyulang).keys.toSet(), {'status', 'koordinat', 'foto', 'jenis', 'ukuran', 'sisi', 'sirkuit0'},
+        reason: 'status belum dipilih + semua isian wajib kosong');
     i.status = 'PERLU_PERBAIKAN';
-    expect(i.cek(_pilihan.penyulang).keys.toSet(), {'koordinat', 'foto', 'jenis', 'ukuran', 'sisi', 'sirkuit0'}, reason: 'Perlu Perbaikan juga wajib lengkap');
+    expect(i.cek(_pilihan.penyulang).keys.toSet(), {'koordinat', 'foto', 'jenis', 'ukuran', 'sisi', 'sirkuit0'},
+        reason: 'Perlu Perbaikan juga wajib lengkap');
     i.status = 'TIDAK_DITEMUKAN';
     expect(i.cek(_pilihan.penyulang), isEmpty, reason: 'Tidak Ditemukan hanya butuh status');
     i.status = 'TERVERIFIKASI';
@@ -91,7 +141,8 @@ void main() {
       ..ukuran = '12 Meter 200 daN'
       ..sisiJalan = 'KIRI';
     final s = i.sirkuit.first;
-    s.t.addAll({'penyulang': 'TOBOALI 1', 'sectionId': 's1', 'segmenId': 'SGM-0001', 'konstruksiId': 'k1', 'peranTitik': 'biasa', 'jenisKabel': 'AAAC'});
+    s.t.addAll(
+        {'penyulang': 'TOBOALI 1', 'sectionId': 's1', 'segmenId': 'SGM-0001', 'konstruksiId': 'k1', 'peranTitik': 'biasa', 'jenisKabel': 'AAAC'});
     s.ukuranMm2 = 150;
     final foto = {'TIANG', 'KEPALA'};
     expect(i.kurang({'TIANG'}), ['Foto Konstruksi SUTM', 'Konfirmasi Tiang Hulu', 'Switching Hulu atau Keterangan Tanpa Switching']);
@@ -150,11 +201,24 @@ void main() {
   test('tiang: hijau hanya bila Terverifikasi dan tidak ada kekurangan; foto terkirim menggugurkan kekurangannya', () {
     Tiang t(Map<String, dynamic> d) => Tiang({'tiangId': '2', 'nama': 'PLS0002', 'sirkuit': [], ...d});
     expect(t({'statusVerifikasi': 'TERVERIFIKASI'}).statusTampil, 'TERVERIFIKASI');
-    final kurang = t({'statusVerifikasi': 'TERVERIFIKASI', 'foto': {}, 'kurang': ['Jenis Tiang', 'Foto Full Tiang', 'Foto Konstruksi SUTM']});
+    final kurang = t({
+      'statusVerifikasi': 'TERVERIFIKASI',
+      'foto': {},
+      'kurang': ['Jenis Tiang', 'Foto Full Tiang', 'Foto Konstruksi SUTM']
+    });
     expect([kurang.statusTampil, kurang.selesai, infoStatusTiang(kurang.statusTampil).$1], ['PERLU_DILENGKAPI', false, 'Perlu Dilengkapi']);
-    final foto = t({'statusVerifikasi': 'TERVERIFIKASI', 'foto': {}, 'kurang': ['Foto Full Tiang', 'Foto Konstruksi SUTM']}).denganFoto({'TIANG', 'KEPALA'});
+    final foto = t({
+      'statusVerifikasi': 'TERVERIFIKASI',
+      'foto': {},
+      'kurang': ['Foto Full Tiang', 'Foto Konstruksi SUTM']
+    }).denganFoto({'TIANG', 'KEPALA'});
     expect([foto.statusTampil, foto.selesai, foto.adaFoto('TIANG')], ['TERVERIFIKASI', true, true]);
-    expect(t({'statusVerifikasi': 'PERLU_PERBAIKAN', 'kurang': ['x']}).statusTampil, 'PERLU_PERBAIKAN');
+    expect(
+        t({
+          'statusVerifikasi': 'PERLU_PERBAIKAN',
+          'kurang': ['x']
+        }).statusTampil,
+        'PERLU_PERBAIKAN');
   });
 
   test('tiang: selisih GPS dari koordinat terdaftar > 10 m wajib memilih dasar koordinat', () {
@@ -196,7 +260,17 @@ void main() {
     i.urutan = 'x';
     expect(i.cek(['TOBOALI 1']).keys, ['urutan']);
     i.urutan = '30';
-    expect(i.payload(), {'nama': 'A - B', 'jenisSegmen': 'UDARA', 'penyulang': 'TOBOALI 1', 'sectionId': 's1', 'awalJenis': 'SWITCHING', 'awalNama': 'LBS A', 'akhirJenis': 'GARDU', 'akhirNama': 'TB01', 'urutan': 30});
+    expect(i.payload(), {
+      'nama': 'A - B',
+      'jenisSegmen': 'UDARA',
+      'penyulang': 'TOBOALI 1',
+      'sectionId': 's1',
+      'awalJenis': 'SWITCHING',
+      'awalNama': 'LBS A',
+      'akhirJenis': 'GARDU',
+      'akhirNama': 'TB01',
+      'urutan': 30
+    });
     final ubah = IsianSegmen(Segmen({'segmenId': 'SGM-0002', 'revision': 3, 'aktif': true, 'nama': 'X'}))..aktif = false;
     expect([ubah.payload()['segmenId'], ubah.payload()['revision'], ubah.payload()['aktif']], ['SGM-0002', 3, false]);
   });
@@ -204,7 +278,9 @@ void main() {
   Sesi sesi() => Sesi(
       token: 't',
       profil: {'userId': 'u', 'username': 'a', 'nama': 'Admin', 'role': 'ADMIN'},
-      menu: const [{'kode': 'OPS_VERIFIKASI_TIANG', 'aksi': 'UBAH'}],
+      menu: const [
+        {'kode': 'OPS_VERIFIKASI_TIANG', 'aksi': 'UBAH'}
+      ],
       offlineSampai: DateTime.now().add(const Duration(days: 1)));
 
   testWidgets('tiang: form verifikasi + form segmen tampil tanpa galat tata letak', (t) async {
@@ -228,14 +304,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Hanya status yang dicatat'), findsOneWidget);
     await t.pumpWidget(MaterialApp(
-        home: SegmenFormScreen(
-            key: const ValueKey('sg'),
-            sesi: sesi(),
-            repo: repo,
-            isian: IsianSegmen(),
-            jaringan: const [JaringanSwitching('s1', 'TOBOALI 1', 'PMT TOBOALI 1')],
-            switching: const [{'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'LBS A', 'penyulang': 'TOBOALI 1'}],
-            segmen: const [])));
+        home: SegmenFormScreen(key: const ValueKey('sg'), sesi: sesi(), repo: repo, isian: IsianSegmen(), jaringan: const [
+      JaringanSwitching('s1', 'TOBOALI 1', 'PMT TOBOALI 1')
+    ], switching: const [
+      {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'LBS A', 'penyulang': 'TOBOALI 1'}
+    ], segmen: const [])));
     await t.pumpAndSettle();
     expect(find.text('Switching Awal'), findsOneWidget, reason: 'jenis awal SWITCHING memunculkan pilihan switching');
   });
@@ -251,11 +324,13 @@ void main() {
       ..t['ukuranMm2'] = '240'
       ..t['panjangKabelM'] = '212,5';
     expect(i.t['jenisSegmen'], 'UDARA');
-    expect(i.payload().keys.where((k) => k == 'jenisKabel' || k == 'ukuranMm2' || k == 'panjangKabelM'), isEmpty, reason: 'udara tidak mengirim data kabel');
+    expect(i.payload().keys.where((k) => k == 'jenisKabel' || k == 'ukuranMm2' || k == 'panjangKabelM'), isEmpty,
+        reason: 'udara tidak mengirim data kabel');
     i.t['jenisSegmen'] = 'KABEL_TANAH';
     expect(i.cek(['TOBOALI 1']), isEmpty);
     final p = i.payload();
-    expect([p['jenisSegmen'], p['jenisKabel'], p['ukuranMm2'], p['panjangKabelM'], p['akhirJenis']], ['KABEL_TANAH', 'N2XSEBY - 1 CORE', 240.0, 212.5, 'UJUNG_KABEL']);
+    expect([p['jenisSegmen'], p['jenisKabel'], p['ukuranMm2'], p['panjangKabelM'], p['akhirJenis']],
+        ['KABEL_TANAH', 'N2XSEBY - 1 CORE', 240.0, 212.5, 'UJUNG_KABEL']);
     i.t['ukuranMm2'] = 'x';
     i.t['panjangKabelM'] = '0';
     expect(i.cek(['TOBOALI 1']).keys.toSet(), {'ukuranMm2', 'panjangKabelM'});
@@ -284,9 +359,11 @@ void main() {
 
   test('tiang: kolom wajib penyulang yang kosong ditandai per kunci; posisi hanya wajib bila ganda', () {
     final s = IsianSirkuit();
-    expect(s.kunciKosong(false), {'penyulang', 'sectionId', 'segmenId', 'konstruksiId', 'peranTitik', 'jenisKabel', 'ukuranMm2', 'induk', 'switching'});
+    expect(
+        s.kunciKosong(false), {'penyulang', 'sectionId', 'segmenId', 'konstruksiId', 'peranTitik', 'jenisKabel', 'ukuranMm2', 'induk', 'switching'});
     expect(s.kunciKosong(true).contains('posisi'), isTrue);
-    s.t.addAll({'penyulang': 'TOBOALI 1', 'sectionId': 's1', 'segmenId': 'SGM-0001', 'konstruksiId': 'k1', 'peranTitik': 'biasa', 'jenisKabel': 'AAAC'});
+    s.t.addAll(
+        {'penyulang': 'TOBOALI 1', 'sectionId': 's1', 'segmenId': 'SGM-0001', 'konstruksiId': 'k1', 'peranTitik': 'biasa', 'jenisKabel': 'AAAC'});
     s
       ..ukuranMm2 = 150
       ..jadikanTiangAwal()
@@ -296,7 +373,174 @@ void main() {
 
   test('tiang: foto terkirim menggugurkan kekurangan, juga untuk nama foto lama di cache HP', () {
     final lama = _t('2', 'PLS0002', '1', status: 'TERVERIFIKASI');
-    final t = Tiang({...lama.d, 'foto': {}, 'kurang': ['Foto Tiang Utuh', 'Foto Konstruksi SUTM']});
+    final t = Tiang({
+      ...lama.d,
+      'foto': {},
+      'kurang': ['Foto Tiang Utuh', 'Foto Konstruksi SUTM']
+    });
     expect(t.denganFoto({'TIANG', 'KEPALA'}).kurang, isEmpty);
+  });
+
+  test('data awal petugas: kategori, payload tanpa nomor / status, tiang baru wajib kategori + referensi, LAINNYA wajib isian', () {
+    expect([for (final k in KategoriTiang.values) '${k.kode}:${k.label}'],
+        ['SISIP:Tiang Sisip', 'DOUBLE_GARDU:Tiang Double (Gardu)', 'DOUBLE_KOOI:Tiang Double (Kooi)', 'LAINNYA:Lain-lain']);
+    expect(KategoriTiang.dariKode('DOUBLE_KOOI'), KategoriTiang.doubleKooi);
+    expect(KategoriTiang.dariKode('X'), isNull);
+    final i = IsianTiang(_t('2', 'PLS0002', '1'), petugas: true);
+    i
+      ..koordinat = '-3.0001, 106.5005'
+      ..jenis = 'BETON'
+      ..ukuran = '12 Meter 200 daN'
+      ..sisiJalan = 'KIRI';
+    final p = i.payload();
+    expect(p.containsKey('nomorTiang'), isFalse);
+    expect(p.containsKey('kategoriTiang'), isFalse, reason: 'tiang ITB tidak punya kategori');
+    expect(i.cek(_pilihan.penyulang, {'TIANG', 'KEPALA'}).containsKey('status'), isFalse, reason: 'petugas tidak memilih hasil verifikasi');
+    final baru = IsianTiang(null, petugas: true);
+    expect(baru.cek(_pilihan.penyulang).keys, containsAll(['kategori', 'refSebelum', 'refSesudah']));
+    expect(baru.cek(_pilihan.penyulang).containsKey('nama'), isFalse, reason: 'nomor dibuat admin, bukan nama dari petugas');
+    baru
+      ..kategori = KategoriTiang.lainnya
+      ..refSebelumId = 'A'
+      ..refSesudahId = 'B';
+    expect(baru.cek(_pilihan.penyulang).keys, contains('kategoriLain'));
+    baru.kategoriLain = 'Tiang kooi ganda';
+    final b = baru.payload();
+    expect([b['kategoriTiang'], b['kategoriLain'], b['refSebelumId'], b['refSesudahId'], b.containsKey('nama')],
+        ['LAINNYA', 'Tiang kooi ganda', 'A', 'B', false]);
+    baru.kategori = KategoriTiang.sisip;
+    expect(baru.payload().containsKey('kategoriLain'), isFalse);
+  });
+
+  test('data awal petugas: tiang terverifikasi terkunci; nomor tiang dibaca dari server', () {
+    final t = Tiang({..._t('2', 'PLS0002', '1', status: 'TERVERIFIKASI').d, 'nomorTiang': 'PLS0001.C0215.B0071A', 'terkunci': true});
+    expect([t.terkunci, t.dataAwal, t.nomorTiang, t.nama], [true, false, 'PLS0001.C0215.B0071A', 'PLS0002']);
+    expect(_t('3', 'PLS0003', '2', status: 'DATA_AWAL').dataAwal, isTrue);
+  });
+
+  testWidgets('data awal petugas: nomor tiang tampil tidak bisa diisi, tanpa hasil verifikasi, tombol Kirim Data Awal', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 0.5;
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    final api = TiangApi(alamat: () => '', tiket: TiketTiang((s) async => throw ApiException('X')), lama: ApiClient());
+    final repo = TiangRepository(api, draf: DrafTiang(_GudangUji(), api));
+    await t.pumpWidget(
+        MaterialApp(home: TiangFormScreen(sesi: sesi(), repo: repo, pilihan: _pilihan, kode: '', tiang: _t('2', 'PLS0002', '1'), modePetugas: true)));
+    await t.pumpAndSettle();
+    expect(find.text('Hasil Verifikasi *'), findsNothing);
+    expect(find.text('Kirim Data Awal'), findsOneWidget);
+    // 10 Des 2026 (Ketua): form petugas = tiga isian saja — nomor & kategori tiang tidak lagi ditampilkan.
+    expect(find.text('Titik Tiang'), findsOneWidget);
+    expect(find.text('Foto Tiang & Konstruksi *'), findsOneWidget);
+    expect(find.text('Fisik Tiang *'), findsNothing);
+    expect(find.text('Jumlah Penyulang *'), findsNothing);
+    await t.pumpWidget(
+        MaterialApp(home: TiangFormScreen(key: const ValueKey('baru'), sesi: sesi(), repo: repo, pilihan: _pilihan, kode: '', modePetugas: true)));
+    await t.pumpAndSettle();
+    expect(find.text('Kategori Tiang *'), findsNothing);
+    expect(find.text('Nama Tiang *'), findsNothing);
+  });
+
+  test('admin: nomor tiang wajib berpola, kosong = tidak diubah, petugas tidak mengirim nomor', () {
+    final i = IsianTiang(_t('2', 'PLS0002', '1'));
+    i
+      ..koordinat = '-3.0001, 106.5005'
+      ..jenis = 'BETON'
+      ..ukuran = '12 Meter 200 daN'
+      ..sisiJalan = 'KIRI';
+    expect(i.payload().containsKey('nomorTiang'), isFalse);
+    i.nomorTiang = 'tb 397';
+    expect(i.cek(_pilihan.penyulang, {'TIANG', 'KEPALA'}).keys, contains('nomor'));
+    i.nomorTiang = 'pls0001.c0215.b0071a';
+    expect(i.cek(_pilihan.penyulang, {'TIANG', 'KEPALA'}).containsKey('nomor'), isFalse);
+    expect(i.payload()['nomorTiang'], 'PLS0001.C0215.B0071A');
+    final p = IsianTiang(_t('2', 'PLS0002', '1'), petugas: true)..nomorTiang = 'PLS0001.C0215.B0071';
+    expect(p.payload().containsKey('nomorTiang'), isFalse);
+    expect(ItemAntrean({'tiangId': 'BARU-0001', 'nomorUsulan': 'PLS0001.C0215.B0071A', 'perluReview': true, 'kategoriTiang': 'SISIP'}).kategori,
+        KategoriTiang.sisip);
+    expect(ItemAntrean({'tiangId': 'T1', 'nama': 'PLS0002'}).judul, 'PLS0002');
+    expect(ItemAntrean({'tiangId': 'T1'}).kode, 'LAINNYA');
+  });
+
+  testWidgets('admin: tiang terverifikasi dibuka baca-saja, Edit membuka isian; nomor usulan server mengisi kolom nomor tiang yang belum bernomor',
+      (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 0.5;
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    final tiket = TiketTiang((s) async => (tiket: 'tiket', sampai: DateTime.now().toUtc().add(const Duration(hours: 8))));
+    final api = TiangApi(
+      alamat: () => 'https://contoh.id/sisi-api',
+      tiket: tiket,
+      lama: ApiClient(),
+      client: MockClient((req) async {
+        final b = jsonDecode(req.body) as Map<String, dynamic>;
+        final data = b['action'] == 'getUsulNomorTiang'
+            ? {'nomor': 'PLS0001.C0215.B0071A', 'sisip': true, 'peringatan': 'awalan PLS0001 belum dipetakan ke penyulang'}
+            : <String, dynamic>{};
+        return http.Response(jsonEncode({'ok': true, 'data': data}), 200);
+      }),
+    );
+    final repo = TiangRepository(api, draf: DrafTiang(_GudangUji(), api));
+    await t.pumpWidget(MaterialApp(
+        home: TiangFormScreen(sesi: sesi(), repo: repo, pilihan: _pilihan, kode: 'PLS', tiang: _t('2', 'PLS0002', '1', status: 'TERVERIFIKASI'))));
+    await t.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Simpan Verifikasi'), findsNothing, reason: 'baca-saja: tombol simpan tidak ada');
+    await t.tap(find.text('Edit'));
+    await t.pumpAndSettle();
+    expect(find.text('Simpan Verifikasi'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    final nomor = t.widget<TextFormField>(find.widgetWithText(TextFormField, 'PLS0001.C0215.B0071A'));
+    expect(nomor.enabled, isNot(false));
+    expect(find.textContaining('belum dipetakan'), findsOneWidget);
+  });
+
+  test('data awal petugas: draf dikirim latar untuk petugas data awal juga; daftar draf data awal terpisah dari draf admin', () async {
+    Sesi akun(String role, List<Map<String, String>> menu) => Sesi(
+        token: 't',
+        profil: {'userId': 'p1', 'username': 'p', 'nama': 'P', 'role': role},
+        menu: menu,
+        offlineSampai: DateTime.now().add(const Duration(days: 1)));
+    expect(
+        DrafTiang.bolehKirim(akun('PETUGAS', [
+          {'kode': 'OPS_TIANG_DATA_AWAL', 'aksi': 'UBAH'}
+        ])),
+        isTrue);
+    expect(
+        DrafTiang.bolehKirim(akun('ADMIN', [
+          {'kode': 'OPS_VERIFIKASI_TIANG', 'aksi': 'UBAH'}
+        ])),
+        isTrue);
+    expect(
+        DrafTiang.bolehKirim(akun('PETUGAS', [
+          {'kode': 'OPS_INSJAR_INPUT', 'aksi': 'UBAH'}
+        ])),
+        isFalse);
+    final api = TiangApi(alamat: () => '', tiket: TiketTiang((s) async => throw ApiException('X')), lama: ApiClient());
+    final draf = DrafTiang(_GudangUji(), api);
+    draf.pasangLokal(TiangRepository(api, draf: draf));
+    final s = akun('PETUGAS', [
+      {'kode': 'OPS_TIANG_DATA_AWAL', 'aksi': 'UBAH'}
+    ]);
+    await draf.simpan(s,
+        jenis: 'TIANG_AWAL',
+        ref: 'LOKAL-1',
+        kode: '',
+        data: {'koordinat': '-3, 106'},
+        tampil: {'tiangId': 'LOKAL-1', 'statusVerifikasi': 'DATA_AWAL'},
+        asal: null);
+    await draf.simpan(s, jenis: 'TIANG', ref: 'T9', kode: 'PLS', data: {'tiangId': 'T9'}, tampil: {'tiangId': 'T9'}, asal: null);
+    expect([for (final x in draf.drafAwal('p1')) x['tiangId']], ['LOKAL-1']);
+    expect(draf.drafAwal('lain'), isEmpty);
+  });
+
+  test('data awal petugas: tiang hulu boleh dipilih dari tiang yang belum terverifikasi; admin hanya dari tiang terverifikasi', () {
+    final daftar = [_t('1', 'PLS0001', ''), _t('2', 'PLS0002', '1', status: 'TERVERIFIKASI'), _t('3', 'PLS0003', '2', status: 'DATA_AWAL')];
+    expect([for (final (t, _) in kandidatInduk(daftar, diri: '3', ini: null, semua: true)) t.id], ['1', '2']);
+    expect([for (final (t, _) in kandidatInduk(daftar, diri: '3', ini: null, semua: false)) t.id], ['2']);
   });
 }

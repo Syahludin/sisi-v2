@@ -69,7 +69,8 @@ class _RepoPalsu extends GudangRepository {
   Future<List<SelisihStok>> selisih(Sesi s, {String? status}) async => selisihData;
 
   @override
-  Future<Map<String, dynamic>> selisihLengkap(Sesi s, {String? status}) async => {'selisih': <dynamic>[], 'susulan': <dynamic>[], 'dikoreksi': <dynamic>[]};
+  Future<Map<String, dynamic>> selisihLengkap(Sesi s, {String? status}) async =>
+      {'selisih': <dynamic>[], 'susulan': <dynamic>[], 'dikoreksi': <dynamic>[]};
 
   @override
   Future<Map<String, dynamic>> selesaikanSelisih(Sesi s, Map<String, dynamic> isi) async {
@@ -201,9 +202,22 @@ void main() {
   });
 
   testWidgets('tab Pemakaian: batalkan butuh alasan lalu dikirim dengan revision', (t) async {
-    final repo = await pasang(t, atur: (r) => r.pemakaianData = [
-          {'pemakaianId': 'p1', 'nomorPemakaian': 'Y13-SHF1-MCB.001', 'tanggal': '2026-11-03', 'shift': 1, 'nomorMeter': '145', 'daya': '2A', 'merk': 'Schneider', 'statusMcb': 'Baru', 'keperluan': 'Ganti', 'jenisCatatan': 'NORMAL', 'revision': 3}
-        ]);
+    final repo = await pasang(t,
+        atur: (r) => r.pemakaianData = [
+              {
+                'pemakaianId': 'p1',
+                'nomorPemakaian': 'Y13-SHF1-MCB.001',
+                'tanggal': '2026-11-03',
+                'shift': 1,
+                'nomorMeter': '145',
+                'daya': '2A',
+                'merk': 'Schneider',
+                'statusMcb': 'Baru',
+                'keperluan': 'Ganti',
+                'jenisCatatan': 'NORMAL',
+                'revision': 3
+              }
+            ]);
     await bukaTab(t, 'Pemakaian');
     expect(find.text('Y13-SHF1-MCB.001'), findsOneWidget);
     await t.tap(find.byKey(const Key('batal-p1')));

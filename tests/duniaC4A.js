@@ -19,8 +19,8 @@ function duniaC4A({ props = {} } = {}) {
     ['j3', 'PNY-B', 'GH Toboali', '', 1, true, 1, '', '']]);
   // jt-1 dan jt-2 sudah dipetakan ke Daftar Kategori UIW, jt-3 belum
   sheets.m.db_Jenis_Temuan = buat('db_Jenis_Temuan', [h.INSJAR_MASTER_HEADER_.db_Jenis_Temuan.slice(),
-    [1, 'Isolator retak', 'Jaringan', '', 2, true, 'jt-1', 1, '', '', 'A3', 'Komponen', 'Isolator Tumpu'],
-    [2, 'Pohon dekat jaringan', 'Jaringan', '', 1, true, 'jt-2', 1, '', '', 'C1', 'Pohon', 'Rabas'],
+    [1, 'Isolator retak', 'Jaringan', '', 2, true, 'jt-1', 1, '', '', 'A3', 'Komponen', 'Isolator Tumpu', 'Titik'],
+    [2, 'Pohon dekat jaringan', 'Jaringan', '', 1, true, 'jt-2', 1, '', '', 'C1', 'Pohon', 'Rabas', 'Gwg'],
     [3, 'Bentang kendur', 'Jaringan', '', 3, true, 'jt-3', 1, '', '', '', '', '']]);
   h.SpreadsheetApp = { openById: (id) => { const bag = sheets[id]; return { getSheetByName: (n) => bag[n] || null, insertSheet: (n) => { bag[n] = buat(n, [[]]); return bag[n]; } }; } };
   const jam = { ms: Date.parse(HARI_INI + 'T09:00:00+07:00') };

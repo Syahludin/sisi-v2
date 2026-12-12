@@ -130,7 +130,7 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.data[:300])
         self.assertEqual(r.mimetype, "application/pdf")
         self.assertTrue(r.data.startswith(b"%PDF"))
-        self.assertEqual(r.data.count(b"/Type /Page\n") + r.data.count(b"/Type /Page "), 3)
+        self.assertEqual(r.data.count(b"/Type /Page\n") + r.data.count(b"/Type /Page "), 2)   # 23 Nov 2026: format Pengoperasian, isi 1 halaman + 1 lampiran
 
     def test_render_pemeriksaan(self):
         data = {**DATA, "jenisPekerjaan": "Pemeriksaan Trafo",

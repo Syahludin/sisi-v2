@@ -51,8 +51,9 @@ function kosongUiw_(v) { return v === '' || v === null || v === undefined; }
 /** Satu kali baca semua sumber untuk satu putaran. */
 function bacaKonteksUiw_() {
   var c = cfg_();
-  var lap = tabelInsJar_('c4a_laporan'), tem = tabelInsJar_(INSJAR_SHEET_.TEMUAN), tl = tabelInsJar_('db_temuan_tindak_lanjut');
-  var ctx = { lap: lap, tem: tem, an: tabelInsJar_('uiw_antrean'), up3: c.UIW_UP3, lapBy: {}, temBy: {}, tlBy: {}, nama: {}, peta: {}, nowMs: Date.now() };
+  var lap = tabelInsJar_('c4a_laporan'), tem = { rows: barisInspeksi_(INSJAR_SHEET_.TEMUAN) }, tl = { rows: barisInspeksi_('db_temuan_tindak_lanjut') };   // temuan + tindak lanjut: Hostinger
+  var ctx = { lap: lap, tem: tem, an: tabelInsJar_('uiw_antrean'), up3: c.UIW_UP3, lapBy: {}, temBy: {}, tlBy: {}, nama: {}, peta: {}, nowMs: Date.now(),
+    realBy: null };   // 29 Nov 2026: tim realisasi per kelompok, dibaca malas (hanya kalau ada laporan tanpa nama)
   lap.rows.forEach(function (r) { if (r.c4a_id) ctx.lapBy[String(r.c4a_id)] = r; });
   tem.rows.forEach(function (t) { if (t.c4a_id && t.uniqueid) ctx.temBy[String(t.uniqueid)] = t; });
   tl.rows.forEach(function (r) { var k = String(r.temuan_id); (ctx.tlBy[k] = ctx.tlBy[k] || []).push(r); });
@@ -82,7 +83,9 @@ function sidikSumberUiw_(ent, ctx) {
         return [r.pekerjaan, r.tim, r.lat, r.lng, r.catatan, r.foto_sesudah_file_id, String(r.timestamp || '')];
       })];
   } else {
-    isi = [ent.jenis, tglTeksC4A_(s.tanggal), s.ulp, s.penyulang, s.section, ctx.nama[String(s.user_id)], ctx.up3, s.jarak_km, s.status_jarak];
+    // Petugas ikut sidik: perubahan nama pemilik / tim (atau UIW_PETUGAS_BAWAAN) mengirim ulang baris Inspeksi
+    isi = [ent.jenis, tglTeksC4A_(s.tanggal), s.ulp, s.penyulang, s.section,
+      ent.jenis === 'INSPEKSI' ? petugasInspeksiUiw_(s, ctx) : ctx.nama[String(s.user_id)], ctx.up3, s.jarak_km, s.status_jarak];
   }
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(isi)).map(function (b) {
     return ('0' + (b & 0xff).toString(16)).slice(-2);
@@ -98,6 +101,38 @@ function fileAdaUiw_(id) {
 
 function perluDataUiw_(bantu) { return { ok: false, status: 'PERLU_DATA', bantu: bantu }; }
 function menungguUiw_(bantu) { return { ok: false, status: 'MENUNGGU', bantu: bantu }; }
+
+/**
+ * Petugas baris Inspeksi UIW (permintaan Master Guswan 29 Nov 2026, cara B): nama pemilik laporan -> tim dominan kelompok
+ * (insjar_realisasi: tanggal + penyulang + section, tim dengan total tiang terbanyak) -> Script Property UIW_PETUGAS_BAWAAN -> ''.
+ * Laporan migrasi lama pemiliknya penanda MIGRASI (bukan user), jadi Petugas jatuh ke nama tim seperti isi file UIW.
+ */
+function petugasInspeksiUiw_(lap, ctx) {
+  var nama = String(ctx.nama[String(lap.user_id)] || '').trim();
+  if (nama) return nama;
+  var tim = timKelompokUiw_(lap, ctx);
+  if (tim) return tim;
+  return String(cfg_().UIW_PETUGAS_BAWAAN || '').trim();
+}
+
+/** Tim dominan satu kelompok realisasi (tanggal + penyulang + section). Bacaan insjar_realisasi dilakukan sekali per putaran. */
+function timKelompokUiw_(lap, ctx) {
+  if (!ctx.realBy) {
+    ctx.realBy = {};
+    barisInspeksi_(INSJAR_SHEET_.REALISASI).forEach(function (r) {
+      var tim = String(r.tim || '').trim();
+      if (!tim) return;
+      var k = [tglInsJar_(r), hcNorm_(r.penyulang), hcNorm_(r.section)].join('|');
+      var m = ctx.realBy[k] || (ctx.realBy[k] = {});
+      m[tim] = (m[tim] || 0) + (Number(r.total_tiang) || 0) + 1;   // +1: baris tanpa tiang tetap dihitung
+    });
+  }
+  var m = ctx.realBy[[tglTeksC4A_(lap.tanggal), hcNorm_(lap.penyulang), hcNorm_(lap.section)].join('|')];
+  if (!m) return '';
+  var terbaik = '', jumlah = -1;
+  Object.keys(m).forEach(function (t) { if (m[t] > jumlah) { jumlah = m[t]; terbaik = t; } });
+  return terbaik;
+}
 
 /** Kolom wajib kosong pertama (urut daftar), atau ''. */
 function wajibKosongUiw_(nilai, daftar) {
@@ -117,7 +152,7 @@ function barisUiw_(ent, ctx) {
   var nilai, kosong;
   if (ent.jenis === 'INSPEKSI') {
     nilai = { InspeksiID: String(lap.c4a_id), Tanggal: tglTeksC4A_(lap.tanggal), UP3: umum.UP3, ULP: umum.ULP, Penyulang: umum.Penyulang,
-      Section: umum.Section, Petugas: ctx.nama[String(lap.user_id)] || '' };
+      Section: umum.Section, Petugas: petugasInspeksiUiw_(lap, ctx) };
     kosong = wajibKosongUiw_(nilai, ['Tanggal', 'Penyulang', 'Section', 'Petugas']);
     return kosong ? perluDataUiw_('kolom ' + kosong + ' kosong') : { ok: true, sheet: 'Inspeksi', nilai: nilai, foto: [] };
   }

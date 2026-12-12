@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Ikon from './Ikon.jsx';
-import { saringMenu, sembunyiRel } from '../katalog.js';
+import { LEBAR_MOTIF_BILAH, motifBilahMuat, saringMenu, sembunyiRel } from '../katalog.js';
 import './menuAtas.css';
 
 /** Pemisah (isolator) rel: memotong rel di antara dua pemutus, digambar dengan warna rel. */
@@ -8,6 +8,27 @@ const Isolator = () => (
   <svg className="ma-iso" viewBox="0 0 26 8" aria-hidden="true">
     <circle cx="3" cy="4" r="2.5" fill="currentColor" /><circle cx="23" cy="4" r="2.5" fill="currentColor" />
     <path d="M4 4.5L21 -2" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+);
+
+/**
+ * Ujung bus (spec 2026-11-21 §5.2): gardu bertegangan, kawat ke 2 tiang SUTM, trafo di tiang pertama, pohon. Latar bilah menutup bus di
+ * belakangnya, jadi bus tampak berhenti di gardu. Tiang memakai warna bus (navy logo tidak terbaca di atas hijau tua).
+ */
+const MotifBilah = () => (
+  <svg className="ma-motif" viewBox={`0 0 ${LEBAR_MOTIF_BILAH} 73`} width={LEBAR_MOTIF_BILAH} height="73" aria-hidden="true" focusable="false">
+    <rect x="0" y="22" width="14" height="4" className="ma-motif-bus" />
+    <g className="ma-motif-pohon">
+      <circle cx="110" cy="61" r="10" /><circle cx="119" cy="66" r="7" /><circle cx="168" cy="59" r="10" /><circle cx="159" cy="66" r="7" />
+    </g>
+    <g className="ma-motif-garis">
+      <path d="M78 16V73M142 16V73M66 16h24M130 16h24" strokeWidth="2.4" />
+      <path d="M38 20Q54 27 66 16M38 20Q62 30 90 16M66 16Q98 25 130 16M90 16Q122 25 154 16" strokeWidth="1.3" />
+      <path d="M87 34V16M95 34V16" strokeWidth="1.6" />
+    </g>
+    <rect x="84" y="33" width="14" height="15" rx="2" className="ma-motif-trafo" />
+    <rect x="14" y="10" width="24" height="28" rx="3" className="ma-motif-gardu" />
+    <path d="M28 14l-7 11h5l-2 9 8-12h-5l2-8z" className="ma-motif-petir" />
   </svg>
 );
 
@@ -32,19 +53,22 @@ export default function MenuAtas({ feeder, rel, aktif, tutup, onPilih, onLepas, 
   const aktifKode = relMenu.find((m) => m.halaman === aktif)?.kode || '';
   const [lebar, setLebar] = useState({});   // kode -> lebar pemutus (px), diukur dari yang sedang tampil
   const [ruang, setRuang] = useState(0);    // lebar rel yang tersedia
+  const [lebarBilah, setLebarBilah] = useState(0);
   const [lagiBuka, setLagiBuka] = useState(false);
   const relEl = useRef(null);
   const sembunyi = useMemo(() => (ruang ? sembunyiRel(rel, aktifKode, lebar, ruang) : []), [rel, aktifKode, lebar, ruang]);
+  const tampilMotif = ruang > 0 && motifBilahMuat(rel.filter((k) => !sembunyi.includes(k)), lebar, ruang, lebarBilah, { adaLagi: sembunyi.length > 0 });
   const menuLagi = sembunyi.map((k) => semuaMenu.find((m) => m.kode === k)).filter(Boolean);
   const semuaTerlipat = feeder.length > 0 && feeder.every((g) => tutup.includes(g.grup));
 
   useLayoutEffect(() => {
     const el = relEl.current;
     if (!el) return undefined;
-    const ukurRuang = () => setRuang(el.clientWidth);
+    const ukurRuang = () => { setRuang(el.clientWidth); setLebarBilah(el.parentElement ? el.parentElement.clientWidth : 0); };
     ukurRuang();
     const ro = new ResizeObserver(ukurRuang);
     ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
     return () => ro.disconnect();
   }, []);
   // ukur pemutus yang sedang tampil (yang disembunyikan memakai ukuran terakhirnya)
@@ -151,6 +175,7 @@ export default function MenuAtas({ feeder, rel, aktif, tutup, onPilih, onLepas, 
             </button>
           </div>
         </div>
+        {tampilMotif && <MotifBilah />}
       </nav>
 
       <div className="ma-beban">

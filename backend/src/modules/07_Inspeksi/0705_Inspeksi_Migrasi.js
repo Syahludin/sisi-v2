@@ -106,9 +106,12 @@ function analisisMigrasiInspeksi_(S, M) {
     kodeDipakai[k] = true;
     return true;
   };
+  // v1.0.93: kode Laporan Utama 8 karakter dipetakan ke format v2 (IJR-…) lebih dulu
+  var petaH = petaKodeHeaderMig_(S, M, H, R);
+  var kodeHeaderV2 = function (row) { var k = teksMig_(selMigIns_(row, H.kodeHeader)); return petaH[k] || k; };
   // v1.0.34: kode induk yang ADA di sumber (termigrasi atau dikarantina) + petunjuk tanggal / tim / ULP untuk induk buatan
   var diSumber = { header: {}, realisasi: {} }, petunjuk = {}, jumlahTemuan = {};
-  (S.header || []).forEach(function (row) { diSumber.header[teksMig_(selMigIns_(row, H.kodeHeader))] = true; });
+  (S.header || []).forEach(function (row) { diSumber.header[kodeHeaderV2(row)] = true; });
   (S.realisasi || []).forEach(function (row) { diSumber.realisasi[teksMig_(selMigIns_(row, R.kodePekerjaanPeny))] = true; });
   (S.insdu || []).forEach(function (row) { diSumber.realisasi[teksMig_(selMigIns_(row, D.kodePekerjaanGardu))] = true; });
   var kodeTemuan = function (row) {
@@ -124,17 +127,31 @@ function analisisMigrasiInspeksi_(S, M) {
       petunjuk[k.header] = { tim: teksMig_(selMigIns_(row, T.timInspeksi)), ulp: teksMig_(selMigIns_(row, T.ulp)) };
     }
   });
-  // header
-  var headerPorKode = {};
+  // header. v1.0.94 (26 Nov 2026, keputusan Master): salinan kode yang sama -> yang terakhir di sumber menggantikan yang lama.
+  var headerPakai = [], salinanHeader = {};
   (S.header || []).forEach(function (row) {
-    var kode = teksMig_(selMigIns_(row, H.kodeHeader));
+    var k = kodeHeaderV2(row);
+    (salinanHeader[k] = salinanHeader[k] || []).push(row);
+  });
+  (S.header || []).forEach(function (row) {
+    var k = kodeHeaderV2(row), salinan = salinanHeader[k];
+    if (salinan.length > 1) {
+      if (row !== salinan[salinan.length - 1]) return;
+      var sama = salinan.every(function (x) { return JSON.stringify(x) === JSON.stringify(salinan[0]); });
+      catat('header', k, 'DIGANTI', salinan.length + ' salinan di v1' + (sama ? ' identik' : ' isinya beda') + ', yang terakhir dipakai');
+    }
+    headerPakai.push(row);
+  });
+  var headerPorKode = {};
+  headerPakai.forEach(function (row) {
+    var kode = kodeHeaderV2(row);
     var gardu = kode.indexOf('IGD-') === 0;
     if (kode.indexOf('IJR-') !== 0 && !gardu) return;   // header modul lain (ROW / Hartek / PEG) bukan bagian migrasi ini
     if (!unik('header', kode)) return;
     var tab = gardu ? 'db_insdu_header' : 'insjar_header';
     var tim = timMigIns_(M.tim || [], gardu ? 'INSPEKSI_GARDU' : 'INSPEKSI_JARINGAN', selMigIns_(row, H.subTim) || selMigIns_(row, H.tim));
     if (!tim) { catat('header', kode, 'KARANTINA', 'tim inspeksi "' + teksMig_(selMigIns_(row, H.subTim)) + '" tidak ada di db_Tim'); return; }
-    var tanggal = tglLama_(selMigIns_(row, H.tanggal));
+    var tanggal = tglMigJp_(selMigIns_(row, H.tanggal));
     var ts = isoMigIns_(selMigIns_(row, H.timestamp));
     var o = auditMigIns_({
       kode_header: kode, ulp: teksMig_(selMigIns_(row, H.ulp)), hari: teksMig_(selMigIns_(row, H.hari)), tanggal: tanggal,
@@ -180,13 +197,24 @@ function analisisMigrasiInspeksi_(S, M) {
     realPorKode[kode] = o;
     return o;
   };
-  // realisasi Inspeksi Jaringan
-  var realPorKode = {};
+  // realisasi Inspeksi Jaringan. v1.0.92 (26 Nov 2026): kode v1 kosong (dibuat ulang); kunci = kode header + tanggal + penyulang +
+  // section + tier. Kunci yang sudah ada di v2 atau sama dengan baris v1 sebelumnya dilewati. Kode baru = header + -PNY.nnn (lanjut dari v2).
+  var realPorKode = {}, kunciV1 = {}, kunciV2 = {}, pnyMaks = {};
+  (M.realisasiV2 || []).forEach(function (r) {
+    kunciV2[kunciRealMig_(r.kode_header, r.tanggal, r.penyulang, r.section, r.tier)] = true;
+    var m = /-PNY\.(\d+)$/.exec(String(r.kode_realisasi || ''));
+    if (m) pnyMaks[r.kode_header] = Math.max(pnyMaks[r.kode_header] || 0, Number(m[1]));
+  });
   (S.realisasi || []).forEach(function (row) {
-    var kode = teksMig_(selMigIns_(row, R.kodePekerjaanPeny));
+    var kodeH = kodeHeaderV2(row);
+    if (!kodeH) { catat('realisasi', '', 'KARANTINA', 'kode header kosong'); return; }
+    var kunci = kunciRealMig_(kodeH, selMigIns_(row, R.tanggal), selMigIns_(row, R.penyulang), selMigIns_(row, R.section), selMigIns_(row, R.tier));
+    if (kunciV2[kunci] || kunciV1[kunci]) { catat('realisasi', kodeH, 'DILEWATI', kunciV2[kunci] ? 'kunci sudah ada di v2' : 'kunci sama dengan baris v1 sebelumnya'); return; }
+    kunciV1[kunci] = true;
+    pnyMaks[kodeH] = (pnyMaks[kodeH] || 0) + 1;
+    var kode = kodeH + '-PNY.' + ('00' + pnyMaks[kodeH]).slice(-3);
     if (!unik('realisasi', kode)) return;
-    var kodeH = teksMig_(selMigIns_(row, R.kodeHeader)) || kodeIndukMig_(kode, 'header');
-    var h = headerInduk(kodeH, false, { tanggal: tglLama_(selMigIns_(row, R.tanggal)), hari: teksMig_(selMigIns_(row, R.hari)),
+    var h = headerInduk(kodeH, false, { tanggal: tglMigJp_(selMigIns_(row, R.tanggal)), hari: teksMig_(selMigIns_(row, R.hari)),
       inputBy: teksMig_(selMigIns_(row, R.inputBy)), ts: isoMigIns_(selMigIns_(row, R.timestamp)) }, 'penyulang utama ' + kode);
     if (!h.o || h.tab !== 'insjar_header') { catat('realisasi', kode, 'KARANTINA', h.alasan || 'Laporan Utama induk ' + kodeH + ' bukan Inspeksi Jaringan'); return; }
     realJar(h, kode, teksMig_(selMigIns_(row, R.penyulang)), teksMig_(selMigIns_(row, R.section)), teksMig_(selMigIns_(row, R.tier)),
@@ -265,7 +293,7 @@ function analisisMigrasiInspeksi_(S, M) {
     var o = auditMigIns_({
       kode_header: peg ? kodeH : h.o.kode_header, kode_realisasi: peg ? kodeReal : r.kode_realisasi, kode_temuan: kode,
       tanggal: tglLama_(selMigIns_(row, T.tanggal)) || (h ? h.o.tanggal : ''), hari: teksMig_(selMigIns_(row, T.hari)),
-      ulp: teksMig_(selMigIns_(row, T.ulp)), tim: peg ? 'Admin' : h.o.tim, objek_inspeksi: objek,
+      ulp: teksMig_(selMigIns_(row, T.ulp)), tim: peg ? (timTl ? teksMig_(timTl.nama) : 'Admin') : h.o.tim, objek_inspeksi: objek,
       tier_inspeksi: teksMig_(selMigIns_(row, T.tier)), penyulang: teksMig_(selMigIns_(row, T.penyulang)), tier: r ? teksMig_(r.tier) : teksMig_(selMigIns_(row, T.tier)),
       section: teksMig_(selMigIns_(row, T.section)), segmen: objek === 'Jaringan' ? teksMig_(selMigIns_(row, T.segmen)) : '',
       nomor_tiang: teksMig_(selMigIns_(row, T.nomorTiang)).toUpperCase(), no_gardu: noGardu,
@@ -277,7 +305,9 @@ function analisisMigrasiInspeksi_(S, M) {
       foto_tiang_file_id: driveIdDariUrl_(urlTiang) || '', foto_tiang_link: urlTiang,
       status: selesai ? 'Selesai' : 'Penugasan Tim', sumber: peg ? 'ADMIN' : 'INSPEKSI',
       temuan_id: uuidMig_('temuan', kode), jenis_temuan_id: jenis ? String(jenis.jenis_temuan_id) : '', section_id: '',
-      realisasi_id: peg ? '' : r.realisasi_id, header_id: peg ? '' : h.o.header_id, tim_id: peg ? '' : h.o.tim_id,
+      realisasi_id: peg ? '' : r.realisasi_id, header_id: peg ? '' : h.o.header_id,
+      // 9 Des 2026: temuan PEG tanpa realisasi/header v2, tetapi timnya bisa diketahui dari tim eksekusi (WO v1)
+      tim_id: peg ? (timTl ? String(timTl.tim_id) : '') : h.o.tim_id,
       gardu_id: g ? String(g.gardu_id || '') : '', temuan_asal_id: '', belum_diperbaiki: '',
       status_wo: selesai ? 'SELESAI' : '', tim_tindak_lanjut: selesai ? teksMig_(selMigIns_(row, T.timEksekusi)) : '',
       jenis_tim_tindak_lanjut: selesai && timTl ? teksMig_(timTl.jenis).toUpperCase() : '',
@@ -455,6 +485,52 @@ function bacaPosisiMigIns_(ss, nama, wajib) {
 
 /* ===== editor: Inspeksi ===== */
 
+/**
+ * v1.0.93 (26 Nov 2026): Laporan Utama v1 kode 8 karakter (hex, tanpa IJR-) -> IJR-<ULP><yymmdd><nnn>, nomor urut per tanggal
+ * dilanjutkan dari kode v2 yang sudah ada pada tanggal itu. Urutan mengikuti baris v1. Kode yang sudah IJR- / IGD- tidak diubah.
+ */
+function petaKodeHeaderMig_(S, M, H, R) {
+  var peta = {}, urutTgl = {};
+  // v1.0.95: header v1 yang realisasinya sudah ada di v2 (tanggal + penyulang + section + tier) memakai kode header v2 itu
+  var kunciTanpaHeader = function (tg, pen, sec, tier) { return [tg, pen, sec, tier].map(function (x) { return x.toLowerCase(); }).join('|'); };
+  var v2PerKunci = {};
+  (M.realisasiV2 || []).forEach(function (r) {
+    var k = kunciTanpaHeader(tglMigJp_(r.tanggal), teksMig_(r.penyulang), teksMig_(r.section), teksMig_(r.tier));
+    if (!v2PerKunci[k]) v2PerKunci[k] = r.kode_header;
+  });
+  (S.realisasi || []).forEach(function (row) {
+    var raw = teksMig_(selMigIns_(row, R.kodeHeader));
+    if (!/^[0-9a-f]{8}$/i.test(raw) || peta[raw]) return;
+    var k = kunciTanpaHeader(tglMigJp_(selMigIns_(row, R.tanggal)), teksMig_(selMigIns_(row, R.penyulang)), teksMig_(selMigIns_(row, R.section)), teksMig_(selMigIns_(row, R.tier)));
+    if (v2PerKunci[k]) peta[raw] = v2PerKunci[k];
+  });
+  (M.headerV2 || []).forEach(function (r) {
+    var m = /^IJR-\d{5}(\d{6})(\d{3})$/.exec(String(r.kode_header || ''));
+    if (m) urutTgl[m[1]] = Math.max(urutTgl[m[1]] || 0, Number(m[2]));
+  });
+  // kode IJR- yang sudah ada di sumber v1 ikut menentukan nomor berikutnya (tanpa ini kode baru bisa bentrok)
+  (S.header || []).forEach(function (row) {
+    var m = /^IJR-\d{5}(\d{6})(\d{3})$/.exec(teksMig_(selMigIns_(row, H.kodeHeader)));
+    if (m) urutTgl[m[1]] = Math.max(urutTgl[m[1]] || 0, Number(m[2]));
+  });
+  (S.header || []).forEach(function (row) {
+    var raw = teksMig_(selMigIns_(row, H.kodeHeader));
+    if (!/^[0-9a-f]{8}$/i.test(raw) || peta[raw]) return;
+    var tg = tglMigJp_(selMigIns_(row, H.tanggal));
+    if (!tg) return;
+    var yymmdd = tg.slice(2, 4) + tg.slice(5, 7) + tg.slice(8, 10);
+    urutTgl[yymmdd] = (urutTgl[yymmdd] || 0) + 1;
+    peta[raw] = 'IJR-' + OWNER_ID_ULP_ + yymmdd + ('00' + urutTgl[yymmdd]).slice(-3);
+  });
+  return peta;
+}
+
+/** Kunci realisasi Inspeksi Jaringan (v1.0.92): kode header + tanggal (yyyy-MM-dd) + penyulang + section + tier, tanpa beda huruf / spasi. */
+function kunciRealMig_(kodeH, tanggal, penyulang, section, tier) {
+  var tg = tglMigJp_(tanggal) || teksMig_(tanggal);
+  return [teksMig_(kodeH), tg, teksMig_(penyulang), teksMig_(section), teksMig_(tier)].map(function (x) { return x.toLowerCase(); }).join('|');
+}
+
 function siapkanMigrasiInspeksi_() {
   var c = cfg_(), p = PropertiesService.getScriptProperties();
   var id = c.INSPEKSI_LAMA_SHEET_ID || String(p.getProperty('MIG_SUMBER_ID') || '').trim();
@@ -472,7 +548,7 @@ function siapkanMigrasiInspeksi_() {
   try { gardu = tabel_('GARDU_SHEET_ID', 'db_Gardu').rows; } catch (e) { if (!e || !e.kode) throw e; }
   var jenis = [];
   try { jenis = tabel_('MASTER_SHEET_ID', INSJAR_SHEET_.JENIS_TEMUAN).rows; } catch (e2) { if (!e2 || e2.kode !== 'SHEET_TIDAK_ADA') throw e2; }
-  return { c: c, p: p, S: S, M: { tim: tabel_('MASTER_SHEET_ID', 'db_Tim').rows, jenisTemuan: jenis, gardu: gardu } };
+  return { c: c, p: p, S: S, M: { tim: tabel_('MASTER_SHEET_ID', 'db_Tim').rows, jenisTemuan: jenis, gardu: gardu, headerV2: tabelInsJar_(INSJAR_SHEET_.HEADER).rows, realisasiV2: tabelInsJar_(INSJAR_SHEET_.REALISASI).rows } };
 }
 
 function laporanMigIns_(idKey, nama, r) {

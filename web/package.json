@@ -11,7 +11,7 @@
     "zip:staging": "node scripts/zip.cjs staging",
     "zip:production": "node scripts/zip.cjs production",
     "kontras": "node scripts/kontras.cjs",
-    "test": "node --test test/inti.test.js test/laporan.test.js test/approvalP0.test.js test/jadwalPadam.test.js test/pengukuranGardu.test.js test/beritaAcara.test.js test/rute.test.js test/gangguan.test.js test/penerusanWo.test.js test/apiBaca.test.js test/gaspol.test.js test/workplan.test.js test/baForm.test.js test/petaTemuan.test.js test/coverGardu.test.js test/checkpoint.test.js test/asetItb.test.js test/gudang.test.js test/selisihWo.test.js test/sinkronWo.test.js test/laporanGangguan.test.js test/masterSwitching.test.js test/tiang.test.js test/petaKoordinat.test.js test/jaringan.test.js test/katalog.test.js test/tema.test.js test/kontras.test.js"
+    "test": "node --test test/inti.test.js test/laporan.test.js test/approvalP0.test.js test/jadwalPadam.test.js test/pengukuranGardu.test.js test/beritaAcara.test.js test/rute.test.js test/gangguan.test.js test/penerusanWo.test.js test/apiBaca.test.js test/gaspol.test.js test/workplan.test.js test/baForm.test.js test/petaTemuan.test.js test/rekapPenyulang.test.js test/rincianKegiatan.test.js test/hasilC4a.test.js test/kelompokSection.test.js test/coverGardu.test.js test/checkpoint.test.js test/asetItb.test.js test/gudang.test.js test/selisihWo.test.js test/sinkronWo.test.js test/laporanGangguan.test.js test/masterSwitching.test.js test/tiang.test.js test/petaKoordinat.test.js test/jaringan.test.js test/katalog.test.js test/tema.test.js test/kontras.test.js test/font.test.js test/zonaHijau.test.js test/koreksiData.test.js test/fotoGaleri.test.js test/lihatFotoTiang.test.js test/petaTiang.test.js test/tiangBaru.test.js test/nomorTiangBaru.test.js test/petaAset.test.js test/eksporFoto.test.js test/unduhFotoTiang.test.js test/ubahNomorTiangWeb.test.js test/masterData.test.js test/masterPilihan.test.js test/ubahWo.test.js test/switchingPeta.test.js test/jaringanPilihan.test.js test/rekapPetugas.test.js test/ruteDashboard.test.js"
   },
   "dependencies": {
     "leaflet": "1.9.4",
@@ -22,5 +22,7 @@
     "@vitejs/plugin-react": "4.5.0",
     "vite": "6.3.5"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

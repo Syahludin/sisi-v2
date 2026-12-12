@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Dialog, { Konfirmasi } from '../components/Dialog.jsx';
+import BarisKpi from '../components/BarisKpi.jsx';
 import Ikon from '../components/Ikon.jsx';
 import SisiLoader from '../components/SisiLoader.jsx';
 import TeksWa from '../components/TeksWa.jsx';
 import {
   aksiJadwal, angkaId, bulanDari, dampak, daftarPenyulangJp, daftarSectionJp, durasiTeks, gabungJadwal, galatIsi, geserBulan,
-  gridBulan, isiAwal, labelBulan, labelTanggalJp, MAKS_JENIS, MAKS_LOKASI, MENU_JP, payloadJadwal, perTanggal, rentangBulan,
+  gridBulan, isiAwal, kpiJadwal, labelBulan, labelTanggalJp, MAKS_JENIS, MAKS_LOKASI, MENU_JP, payloadJadwal, perTanggal, rentangBulan,
   ringkasJadwal, rupiah, saringJadwal, STATUS_JP, STATUS_PEKERJAAN_JP, tandaKalender,
 } from '../jadwalPadam.js';
 import { aksiMenu } from '../katalog.js';
@@ -157,6 +158,7 @@ export default function JadwalPadam({ api, sesi, rute, keRute }) {
     <div className="hlm jp">
       <header className="hlm-header">
         <div className="hlm-judul">
+          <span className="hlm-label">Jadwal &amp; Material</span>
           <h1>Jadwal Padam</h1>
           <p>Rencana pemadaman, dampak pelanggan, status, format WA</p>
         </div>
@@ -181,6 +183,7 @@ export default function JadwalPadam({ api, sesi, rute, keRute }) {
             <button type="button" className="k-tombol k-tombol--utama" onClick={() => bukaForm()}><Ikon nama="tambah" ukuran={16} />Jadwal baru</button>
           )}
         </div>
+        {jadwal && <BarisKpi sel={kpiJadwal(ringkas)} />}
       </header>
 
       {!bolehUbah && <p className="k-banner"><Ikon nama="mata" ukuran={17} />Akun ini hanya bisa melihat jadwal padam.</p>}
@@ -203,7 +206,6 @@ export default function JadwalPadam({ api, sesi, rute, keRute }) {
         <div className={'jp-grid' + (memuat ? ' jp-grid--muat' : '')} aria-busy={memuat}>
           <aside className="jp-kiri">
             <Kalender bulan={bulan} hariIni={hariIni} tanda={tanda} hari={hari} onHari={(t) => setHari(t === hari ? '' : t)} />
-            <Ringkasan r={ringkas} />
           </aside>
 
           <section className="hlm-kartu jp-kanan">
@@ -247,7 +249,7 @@ export default function JadwalPadam({ api, sesi, rute, keRute }) {
   );
 }
 
-// ---------------- kiri: kalender + ringkasan ----------------
+// ---------------- kiri: kalender ----------------
 
 function Kalender({ bulan, hariIni, tanda, hari, onHari }) {
   const minggu = gridBulan(bulan);
@@ -274,25 +276,6 @@ function Kalender({ bulan, hariIni, tanda, hari, onHari }) {
         </div>
       ))}
       <p className="jp-kal-legenda"><span><i className="jp-titik jp-titik--padam" />Padam</span><span><i className="jp-titik jp-titik--tanpa" />Tanpa padam</span></p>
-    </section>
-  );
-}
-
-function Ringkasan({ r }) {
-  return (
-    <section className="hlm-kartu jp-ringkas">
-      <h2 className="k-h2"><Ikon nama="listrik" ukuran={18} />Ringkasan</h2>
-      <div className="jp-angka">
-        <span><small>Jadwal</small><b>{r.total}</b></span>
-        <span><small>Terjadwal</small><b>{r.terjadwal}</b></span>
-        <span className="jp-angka--ok"><small>Terealisasi</small><b>{r.terealisasi}</b></span>
-        <span className="jp-angka--batal"><small>Batal</small><b>{r.batal}</b></span>
-      </div>
-      <dl className="jp-dampak-ringkas">
-        <div><dt>Pemadaman (tanpa yang batal)</dt><dd>{r.padam} jadwal</dd></div>
-        <div><dt>Pelanggan terdampak</dt><dd>{angkaId(r.pelanggan)}</dd></div>
-        <div><dt>ENS</dt><dd>{rupiah(r.ens)}</dd></div>
-      </dl>
     </section>
   );
 }

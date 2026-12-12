@@ -5,8 +5,22 @@ import 'package:sisi_row/features/tiang/peta_tiang.dart';
 void main() {
   final json = <String, dynamic>{
     'titik': [
-      {'tiangId': 'a', 'nama': 'PLS0001', 'kode': 'PLS', 'lat': -3.0, 'lng': 106.5, 'penyulang': ['TOBOALI 1']},
-      {'tiangId': 'b', 'nama': 'PLS0002', 'kode': 'PLS', 'lat': -3.0, 'lng': 106.501, 'penyulang': ['TOBOALI 1', 'PAYUNG']},
+      {
+        'tiangId': 'a',
+        'nama': 'PLS0001',
+        'kode': 'PLS',
+        'lat': -3.0,
+        'lng': 106.5,
+        'penyulang': ['TOBOALI 1']
+      },
+      {
+        'tiangId': 'b',
+        'nama': 'PLS0002',
+        'kode': 'PLS',
+        'lat': -3.0,
+        'lng': 106.501,
+        'penyulang': ['TOBOALI 1', 'PAYUNG']
+      },
       {'tiangId': 'c', 'nama': 'PLS0003', 'kode': 'PLS', 'lat': null, 'lng': null, 'penyulang': []},
     ],
     'garis': [

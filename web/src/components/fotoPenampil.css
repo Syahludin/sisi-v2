@@ -1,0 +1,25 @@
+/* Penampil foto kegiatan (desain 26 Nov 2026) dan tombol foto berbentuk pil. */
+.fp-besar { position: relative; min-height: 260px; max-height: 60vh; background: #e9efeb; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.fp-besar img { max-width: 100%; max-height: 60vh; object-fit: contain; display: block; }
+.fp-label { position: absolute; top: 10px; left: 10px; z-index: 1; background: rgba(0, 0, 0, .6); color: #fff; border-radius: 4px; padding: 2px 8px; font: 700 11px var(--font-teks); letter-spacing: .08em; }
+.fp-label--sebelum { background: rgba(138, 106, 69, .9); } .fp-label--sesudah { background: rgba(31, 95, 63, .9); }
+.fp-panah { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .88); font-size: 24px; line-height: 1; cursor: pointer; }
+.fp-panah:disabled { opacity: .35; cursor: default; }
+.fp-panah--kiri { left: 8px; } .fp-panah--kanan { right: 8px; }
+.fp-urut { position: absolute; bottom: 8px; right: 10px; z-index: 1; background: rgba(0, 0, 0, .6); color: #fff; border-radius: 10px; padding: 0 8px; font: 600 12px var(--font-teks); }
+.fp-deret { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px; }
+.fp-kecil { flex: none; width: 58px; height: 44px; border-radius: 6px; border: 2px solid transparent; padding: 0; overflow: hidden; cursor: pointer; background: #8cc3a3; color: #1b2a22; font: 700 13px var(--font-teks); }
+.fp-kecil img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fp-kecil--aktif { border-color: #0b63c5; }
+.fp-aksi { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+.tombol-foto { display: inline-flex; align-items: center; gap: 7px; border: 0; background: #1f5f3f; color: #fff; border-radius: 999px; padding: 6px 14px 6px 11px; font: 600 13px var(--font-teks); cursor: pointer; box-shadow: 0 2px 6px rgba(31, 95, 63, .35); }
+.tombol-foto:hover { background: #2a7a52; }
+.tombol-foto em { font-style: normal; background: #fff; color: #1f5f3f; border-radius: 10px; padding: 0 7px; font-size: 12px; }
+
+.dk-baris { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; border-top: 1px solid #e3e8e5; padding: 8px 0; text-align: left; }
+.dk-baris:first-of-type { border-top: 0; }
+.dk-isi small { display: block; font-size: 12px; color: #5b6b62; }
+.dk-nilai { font: 700 18px var(--font-judul); color: #1f5f3f; white-space: nowrap; }
+.dk-nilai small { font: 600 11px var(--font-teks); color: #5b6b62; }
+.dk-baris .tombol-foto { grid-column: 1 / -1; justify-self: start; }

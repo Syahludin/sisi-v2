@@ -12,18 +12,22 @@ import '../insjar/temuan_admin_antre.dart';
 import '../tiang/pilih_titik_peta.dart';
 import '../../widgets/refresh_sisi.dart';
 import 'c4a_model.dart';
-
-/// Titik dari GPS / peta.
-typedef TitikC4A = ({double lat, double lng});
+import 'c4a_pilih_tiang.dart';
+import 'c4a_radius.dart';
+import 'c4a_selesai_screen.dart';
+import 'c4a_titik_form.dart';
 
 /// Kategori UIW di ringkasan (urutan tampil).
 const kategoriC4A = ['Komponen', 'Peralatan', 'Pohon'];
 
-/// C4A (permintaan Master Guswan 15 Nov 2026): tab Laporan C4A (pengganti tab Input Temuan).
-/// Atas: ringkasan hari ini per kategori UIW. Tanpa laporan aktif: Buat Laporan C4A (penyulang, section, titik awal).
-/// Dengan laporan aktif: + Tambah Temuan (form temuan memakai penyulang + section laporan) dan Ambil Titik Akhir.
+/// C4A: temuan baru untuk laporan [l]; [tiang] terisi = temuan ditautkan ke tiang hasil langkah 1–2 mockup.
+typedef CatatTemuanC4A = Future<void> Function(LaporanC4A l, {TiangDekat? tiang});
+
+/// C4A (permintaan Master Guswan 15 Nov 2026; tampilan disamakan dengan mockup v25 "inspeksi-tiang-tim-dan-c4a-hp"):
+/// ringkasan HARI INI + 3 kategori UIW + baris "Laporan sebelumnya", spanduk laporan terbuka, Buat Laporan (halaman
+/// penuh), kartu laporan aktif dengan daftar temuan, alur Tambah Temuan 3 langkah (pilih tiang radius 70 m -> cek tiang
+/// -> isi temuan), Titik Akhir halaman penuh, layar "C4A selesai", lalu riwayat gaya mockup.
 /// Semua tersimpan di HP dulu lalu dikirim di latar (AntreanTemuanAdmin), jadi tetap jalan saat offline.
-/// Bawah: riwayat laporan yang sudah ditutup hari ini (ketuk = temuan laporan itu). Tarik layar = perbarui dari server.
 class LaporanC4ATab extends StatefulWidget {
   const LaporanC4ATab({
     super.key,
@@ -38,6 +42,8 @@ class LaporanC4ATab extends StatefulWidget {
     this.onRefresh,
     this.ambilGps,
     this.pilihPeta,
+    this.pilihTiang,
+    this.onHapusTemuan,
   });
 
   final Sesi sesi;
@@ -49,7 +55,7 @@ class LaporanC4ATab extends StatefulWidget {
 
   /// Temuan C4A hari ini (daftar HP), untuk ringkasan.
   final List<Map<String, dynamic>> temuanHariIni;
-  final Future<void> Function(LaporanC4A laporan) onTambahTemuan;
+  final CatatTemuanC4A onTambahTemuan;
 
   /// Ketuk kartu riwayat = daftar temuan laporan itu.
   final void Function(LaporanC4A laporan)? onLihatLaporan;
@@ -64,6 +70,12 @@ class LaporanC4ATab extends StatefulWidget {
   final Future<TitikC4A?> Function()? ambilGps;
   final Future<TitikC4A?> Function(BuildContext context, TitikC4A? awal)? pilihPeta;
 
+  /// Langkah 1–2 mockup (pilih tiang radius 70 m + cek tiang). Null = temuan langsung tanpa tiang (dipakai tes lama).
+  final Future<PilihanTiangC4A?> Function(BuildContext context, LaporanC4A laporan, TitikC4A titikAwal)? pilihTiang;
+
+  /// Mockup layar 3: hapus temuan yang DIINPUT di laporan ini (yang belum terkirim; sisanya ditolak layar).
+  final void Function(Map<String, dynamic> temuan)? onHapusTemuan;
+
   @override
   State<LaporanC4ATab> createState() => _LaporanC4ATabState();
 }
@@ -72,6 +84,7 @@ class _LaporanC4ATabState extends State<LaporanC4ATab> {
   LaporanC4A? _aktif;
   List<LaporanC4A> _riwayat = const [];
   bool _dibaca = false;
+  bool _sibuk = false;
 
   @override
   void initState() {
@@ -100,46 +113,22 @@ class _LaporanC4ATabState extends State<LaporanC4ATab> {
   }
 
   int _jumlahTemuan(LaporanC4A l) {
-    final n = widget.temuanHariIni.where((t) => '${t['c4aId'] ?? ''}' == l.c4aId).length;
+    final n = _temuanLaporan(l).length;
     return n > l.jumlahTemuan ? n : l.jumlahTemuan;
   }
 
-  Widget _kartuRiwayat(LaporanC4A l) {
-    final jarak = l.jarakKm == null ? 'jarak sedang dihitung' : '${l.jarakKm!.toStringAsFixed(2)} km';
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: HartekGaya.garis)),
-        child: InkWell(
-          key: ValueKey('c4a-riwayat-${l.c4aId}'),
-          borderRadius: BorderRadius.circular(16),
-          onTap: widget.onLihatLaporan == null ? null : () => widget.onLihatLaporan!(l),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.kodeC4a.isEmpty ? 'Laporan C4A Harian' : l.kodeC4a, style: HartekGaya.kode),
-                  Text(l.penyulang, style: HartekGaya.judulSeksi),
-                  Text(l.section, style: HartekGaya.sekunder),
-                  Text('${_jumlahTemuan(l)} temuan · $jarak', style: HartekGaya.sekunder),
-                ]),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: HartekGaya.redup),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
+  /// Temuan HP milik laporan [l] (mockup "TEMUAN DALAM LAPORAN INI").
+  List<Map<String, dynamic>> _temuanLaporan(LaporanC4A l) =>
+      [for (final t in widget.temuanHariIni) if ('${t['c4aId'] ?? ''}' == l.c4aId) t];
 
   Map<String, int> get _ringkas {
     final n = {for (final k in kategoriC4A) k: 0};
     final peta = widget.master?.kategoriUiw ?? const <String, String>{};
     for (final t in widget.temuanHariIni) {
-      final k = peta['${t['jenisTemuanId'] ?? ''}'.trim()] ?? '';
-      if (n.containsKey(k)) n[k] = n[k]! + 1;
+      final k = (peta['${t['jenisTemuanId'] ?? ''}'.trim()] ?? '').trim().toLowerCase();
+      for (final nama in n.keys) {
+        if (nama.toLowerCase() == k) n[nama] = n[nama]! + 1;
+      }
     }
     return n;
   }
@@ -173,10 +162,21 @@ class _LaporanC4ATabState extends State<LaporanC4ATab> {
       _pesan('Butuh sinyal sekali untuk memuat daftar penyulang.');
       return;
     }
-    final hasil = await showModalBottomSheet<({String penyulang, String section, TitikC4A titik, String sumber})>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _FormTitik(judul: 'Laporan C4A baru', tombol: 'Simpan Laporan', master: m, gps: _gps, peta: _peta),
+    final aktif = _aktif;
+    final hasil = await Navigator.push<HasilTitikC4A>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TitikC4AFormScreen(
+          judul: 'Buat Laporan',
+          sub: 'Pilih 1 penyulang + 1 section, lalu titik awal',
+          labelTitik: 'Titik awal *',
+          tombol: 'Simpan & Mulai C4A',
+          master: m,
+          gps: _gps,
+          peta: _peta,
+          banner: aktif == null ? null : _bannerTerbuka(aktif),
+        ),
+      ),
     );
     if (hasil == null || !mounted) return;
     final l = LaporanC4A(
@@ -192,68 +192,119 @@ class _LaporanC4ATabState extends State<LaporanC4ATab> {
     unawaited(widget.antre.kirim(widget.sesi));
   }
 
+  Future<void> _tambah(LaporanC4A l) async {
+    if (_sibuk) return;
+    setState(() => _sibuk = true);
+    try {
+      TiangDekat? tiang;
+      final pilih = widget.pilihTiang;
+      if (pilih != null) {
+        final p = await pilih(context, l, (lat: l.latAwal, lng: l.lngAwal));
+        if (!mounted || p == null) return; // dibatalkan pegawai
+        tiang = p.tiang;
+      }
+      await widget.onTambahTemuan(l, tiang: tiang);
+    } finally {
+      if (mounted) setState(() => _sibuk = false);
+    }
+  }
+
   Future<void> _tutup(LaporanC4A l) async {
-    final hasil = await showModalBottomSheet<({String penyulang, String section, TitikC4A titik, String sumber})>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _FormTitik(
-          judul: 'Titik akhir C4A', tombol: 'Tutup Laporan', master: null, gps: _gps, peta: _peta, keterangan: 'Jarak C4A dihitung otomatis menurut jarak jalan.'),
+    final hasil = await Navigator.push<HasilTitikC4A>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TitikC4AFormScreen(
+          judul: 'Titik Akhir',
+          sub: 'Selesai C4A · jarak dihitung server',
+          labelTitik: 'Titik akhir *',
+          tombol: 'Tutup Laporan C4A',
+          gps: _gps,
+          peta: _peta,
+          keterangan: 'Jarak (kms) dihitung server menurut jarak jalan titik awal → titik akhir, lalu laporan + temuan dikirim ke file UIW.',
+        ),
+      ),
     );
     if (hasil == null || !mounted) return;
+    final temuan = _temuanLaporan(l);
+    final tertaut = temuan.where((t) => '${t['nomorTiang'] ?? ''}'.trim().isNotEmpty).length;
+    final jumlah = _jumlahTemuan(l);
     await widget.antre.tutupLaporan(widget.sesi, l, hasil.titik.lat, hasil.titik.lng, hasil.sumber);
     if (mounted) setState(() => _aktif = null);
     _baca();
     unawaited(widget.antre.kirim(widget.sesi));
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SelesaiC4AScreen(
+          laporan: l.selesai(hasil.titik.lat, hasil.titik.lng),
+          jumlahTemuan: jumlah,
+          tertautTiang: tertaut,
+          tanpaTiang: temuan.length - tertaut,
+        ),
+      ),
+    );
   }
+
+  Widget _bannerTerbuka(LaporanC4A l) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.brand100,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: HartekGaya.garis),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Laporan C4A terbuka', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.brand950)),
+          Text('${l.penyulang} · ${l.section} · ${_jumlahTemuan(l)} temuan. Tutup laporan ini sebelum membuat yang baru.',
+              style: HartekGaya.sekunder),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     final r = _ringkas;
     final boleh = widget.sesi.bisaUbah(AntreanTemuanAdmin.menu);
     final l = _aktif;
+    final jumlahLaporanHariIni = _riwayat.length + (l == null ? 0 : 1);
+    final totalKm = _riwayat.fold<double>(0, (a, x) => a + (x.jarakKm ?? 0));
+    final totalTemuanLalu = _riwayat.fold<int>(0, (a, x) => a + _jumlahTemuan(x));
     final isi = ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 120), children: [
-      Text('Ringkasan hari ini · ${tanggalHartek(widget.hariIni)}', style: HartekGaya.sekunder),
-      const SizedBox(height: 8),
+      // mockup layar 1: header menyebut tanggal + nama pegawai pelaksana C4A
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text('${widget.sesi.nama} (pegawai)', style: HartekGaya.sekunder),
+      ),
       Row(children: [
-        for (final k in kategoriC4A) ...[
-          if (k != kategoriC4A.first) const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: AppColors.brand100,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: HartekGaya.garis)),
-              child: InkWell(
-                key: ValueKey('ringkas-$k-${r[k]}'),
-                borderRadius: BorderRadius.circular(14),
-                onTap: widget.onLihatKategori == null ? null : () => widget.onLihatKategori!(k),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                  child: Column(children: [
-                    Text('${r[k]}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: HartekGaya.tinta)),
-                    Text(k, style: HartekGaya.sekunder),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ],
+        Expanded(child: _kotakRingkas('Hari ini', jumlahLaporanHariIni, null)),
+        for (final k in kategoriC4A) ...[const SizedBox(width: 8), Expanded(child: _kotakRingkas(k, r[k]!, k))],
       ]),
+      if (_riwayat.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Text(
+            'Laporan sebelumnya · ${_riwayat.length} laporan · ${totalKm.toStringAsFixed(1).replaceAll('.', ',')} kms · $totalTemuanLalu temuan',
+            style: HartekGaya.sekunder),
+      ],
       const SizedBox(height: 18),
       if (!_dibaca)
         const SizedBox.shrink()
       else if (l == null)
         KartuHartek(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Belum ada laporan C4A terbuka', style: HartekGaya.judulSeksi),
+            const Text('Belum ada laporan terbuka', style: HartekGaya.judulSeksi),
             const SizedBox(height: 6),
-            const Text('Buat laporan dan ambil titik awal sebelum mencatat temuan.', style: HartekGaya.sekunder),
+            const Text('Buat laporan C4A untuk 1 penyulang + 1 section, ambil titik awal, lalu tambah temuan.', style: HartekGaya.sekunder),
             const SizedBox(height: 14),
-            FilledButton.icon(onPressed: boleh ? () => unawaited(_buat()) : null, icon: const Icon(Icons.flag_rounded), label: const Text('Buat Laporan C4A')),
+            FilledButton.icon(
+                key: const ValueKey('c4a-buat'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                onPressed: boleh ? () => unawaited(_buat()) : null,
+                icon: const Icon(Icons.flag_rounded),
+                label: const Text('Buat Laporan C4A')),
           ]),
         )
       else
         KartuHartek(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // ketuk judul laporan = semua temuan C4A penyulang + tanggal ini
             InkWell(
               key: const ValueKey('c4a-aktif-detail'),
               borderRadius: BorderRadius.circular(10),
@@ -261,22 +312,36 @@ class _LaporanC4ATabState extends State<LaporanC4ATab> {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(l.kodeC4a.isEmpty ? 'Laporan C4A Harian' : l.kodeC4a, style: HartekGaya.kode),
+                    Text(l.kodeC4a.isEmpty ? 'Laporan C4A' : l.kodeC4a, style: HartekGaya.kode),
                     const SizedBox(height: 4),
                     Text(l.penyulang, style: HartekGaya.judulSeksi),
                     Text(l.section, style: HartekGaya.sekunder),
-                    Text('${_jumlahTemuan(l)} temuan · ketuk untuk melihat detail', style: HartekGaya.sekunder),
+                    Text('Titik awal ${l.latAwal.toStringAsFixed(5)}, ${l.lngAwal.toStringAsFixed(5)} · ${l.sumberAwal}',
+                        style: HartekGaya.sekunder),
                   ]),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: HartekGaya.redup),
               ]),
             ),
+            const SizedBox(height: 12),
+            const Text('TEMUAN DALAM LAPORAN INI', style: HartekGaya.kode),
+            const SizedBox(height: 4),
+            if (_temuanLaporan(l).isEmpty)
+              Text('Belum ada temuan.', style: HartekGaya.sekunder)
+            else
+              for (final t in _temuanLaporan(l).take(6)) _barisTemuan(t),
             const SizedBox(height: 14),
             FilledButton.icon(
-                onPressed: boleh ? () => unawaited(widget.onTambahTemuan(l)) : null, icon: const Icon(Icons.add_rounded), label: const Text('Tambah Temuan')),
+                key: const ValueKey('c4a-tambah-temuan'),
+                onPressed: boleh && !_sibuk ? () => unawaited(_tambah(l)) : null,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Tambah Temuan')),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-                onPressed: boleh ? () => unawaited(_tutup(l)) : null, icon: const Icon(Icons.outlined_flag_rounded), label: const Text('Ambil Titik Akhir')),
+                key: const ValueKey('c4a-titik-akhir'),
+                onPressed: boleh ? () => unawaited(_tutup(l)) : null,
+                icon: const Icon(Icons.outlined_flag_rounded),
+                label: const Text('Selesai C4A — Ambil Titik Akhir')),
           ]),
         ),
       if (_riwayat.isNotEmpty) ...[
@@ -288,87 +353,99 @@ class _LaporanC4ATabState extends State<LaporanC4ATab> {
     final tarik = widget.onRefresh;
     return tarik == null ? isi : RefreshSisi(onRefresh: tarik, child: isi);
   }
-}
 
-/// Lembar isian titik (GPS / peta). [master] terisi = laporan baru (pilih penyulang + section).
-class _FormTitik extends StatefulWidget {
-  const _FormTitik({required this.judul, required this.tombol, required this.master, required this.gps, required this.peta, this.keterangan});
-  final String judul, tombol;
-  final String? keterangan;
-  final MasterInsJar? master;
-  final Future<TitikC4A?> Function() gps;
-  final Future<TitikC4A?> Function(TitikC4A? awal) peta;
-
-  @override
-  State<_FormTitik> createState() => _FormTitikState();
-}
-
-class _FormTitikState extends State<_FormTitik> {
-  String? _penyulang, _section;
-  TitikC4A? _titik;
-  String _sumber = '';
-
-  bool get _lengkap => _titik != null && (widget.master == null || (_penyulang != null && _section != null));
-
-  Future<void> _ambil(bool peta) async {
-    final t = peta ? await widget.peta(_titik) : await widget.gps();
-    if (t != null && mounted) {
-      setState(() {
-        _titik = t;
-        _sumber = peta ? 'PETA' : 'GPS';
-      });
-    }
+  /// Satu baris temuan laporan aktif (mockup layar 3): jenis · kode · jumlah, tombol hapus bila diizinkan.
+  Widget _barisTemuan(Map<String, dynamic> t) {
+    final kode = '${t['kodeTemuan'] ?? ''}'.trim();
+    final jumlah = t['jumlah'] == null ? '' : ' · ${t['jumlah']} ${t['satuan'] ?? ''}'.trimRight();
+    final id = '${t['temuanId'] ?? ''}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(children: [
+        const Icon(Icons.place_rounded, size: 14, color: HartekGaya.redup),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text('${t['jenisTemuan'] ?? '-'} · ${kode.isEmpty ? 'menunggu kode' : kode}$jumlah',
+              style: HartekGaya.sekunder, overflow: TextOverflow.ellipsis),
+        ),
+        if (widget.onHapusTemuan != null)
+          IconButton(
+            key: ValueKey('c4a-hapus-$id'),
+            tooltip: 'Hapus temuan',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => widget.onHapusTemuan!(t),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.red600),
+          ),
+      ]),
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final m = widget.master;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(widget.judul, style: HartekGaya.judulSeksi),
-        if (widget.keterangan != null) ...[const SizedBox(height: 4), Text(widget.keterangan!, style: HartekGaya.sekunder)],
-        if (m != null) ...[
-          const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            key: const ValueKey('c4a-penyulang'),
-            initialValue: _penyulang,
-            decoration: const InputDecoration(labelText: 'Penyulang'),
-            items: [for (final p in m.penyulang.keys) DropdownMenuItem(value: p, child: Text(p))],
-            onChanged: (v) => setState(() {
-              _penyulang = v;
-              _section = null;
-            }),
+  Widget _kotakRingkas(String label, int nilai, String? kategori) => Material(
+        color: AppColors.brand100,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: HartekGaya.garis)),
+        child: InkWell(
+          key: ValueKey('ringkas-$label-$nilai'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: kategori == null || widget.onLihatKategori == null ? null : () => widget.onLihatKategori!(kategori),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(children: [
+              Text('$nilai', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: HartekGaya.tinta)),
+              Text(label.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: HartekGaya.redup)),
+            ]),
           ),
-          const SizedBox(height: 10),
-          KeyedSubtree(
-            key: const ValueKey('c4a-section'),
-            // kunci dalam ikut penyulang: ganti penyulang = pilihan section dikosongkan
-            child: DropdownButtonFormField<String>(
-              key: ValueKey('c4a-section-${_penyulang ?? ''}'),
-              initialValue: _section,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Section'),
-              items: [for (final s in m.section(_penyulang)) DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))],
-              onChanged: (v) => setState(() => _section = v),
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        Text(_titik == null ? 'Titik belum diambil' : '${_titik!.lat}, ${_titik!.lng}',
-            style: _titik == null ? HartekGaya.sekunder : const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: HartekGaya.tinta)),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: () => unawaited(_ambil(false)), icon: const Icon(Icons.my_location_rounded), label: const Text('Ambil GPS'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: () => unawaited(_ambil(true)), icon: const Icon(Icons.map_rounded), label: const Text('Pilih di Peta'))),
-        ]),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _lengkap ? () => Navigator.pop(context, (penyulang: _penyulang ?? '', section: _section ?? '', titik: _titik!, sumber: _sumber)) : null,
-          child: Text(widget.tombol),
         ),
-      ]),
+      );
+
+  /// Riwayat gaya mockup: tanggal besar + penyulang + status kirim + jumlah temuan/jarak.
+  Widget _kartuRiwayat(LaporanC4A l) {
+    final jarak = l.jarakKm == null ? 'jarak sedang dihitung' : '${l.jarakKm!.toStringAsFixed(2).replaceAll('.', ',')} kms';
+    final bagian = l.tanggal.split('-');
+    final tanggalTeks = bagian.length == 3 ? int.tryParse(bagian[2])?.toString() ?? bagian[2] : l.tanggal;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: HartekGaya.garis)),
+        child: InkWell(
+          key: ValueKey('c4a-riwayat-${l.c4aId}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: widget.onLihatLaporan == null ? null : () => widget.onLihatLaporan!(l),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 44,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(color: AppColors.brand100, borderRadius: BorderRadius.circular(12)),
+                child: Column(children: [
+                  Text(tanggalTeks, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: HartekGaya.tinta)),
+                  const Text('DES', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: HartekGaya.redup)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(l.penyulang, style: HartekGaya.judulSeksi, overflow: TextOverflow.ellipsis)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: AppColors.brand100, borderRadius: BorderRadius.circular(99)),
+                      child: Text(l.status == 'SELESAI' ? '✓ Terkirim UIW' : l.status,
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.brand700)),
+                    ),
+                  ]),
+                  Text(l.section, style: HartekGaya.sekunder, overflow: TextOverflow.ellipsis),
+                  Text('${_jumlahTemuan(l)} temuan · $jarak', style: HartekGaya.sekunder),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

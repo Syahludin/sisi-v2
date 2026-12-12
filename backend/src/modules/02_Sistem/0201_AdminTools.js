@@ -313,7 +313,7 @@ function cekFiturGardu_(c, info, ok, perhatian, gagal) {
   else ok('PDF engine ' + urlPdf + ' (rahasia ' + rhsPdf.length + ' karakter), uji: ADMIN_cekPdfEngine');
   if (propKonfig_('SHEET_GARDU_ULP')) info('sinkron sheet lama aktif (pratinjau ADMIN_cekSinkronGarduLama, pemicu 05:00 ADMIN_pasangPemicuSinkronGardu)');
   else info('SHEET_GARDU_ULP kosong, sinkron harian db_Gardu ke Master_Gardu lama mati');
-  if (pp.getProperty('EAM_EMAIL')) info('EAM_EMAIL: ' + emailEam_().length + ' akun EAM (BA TTD dibagikan sebagai Viewer + Link BA di pesan EAM)');
+  if (propApi_('EAM_EMAIL')) info('EAM_EMAIL: ' + emailEam_().length + ' akun EAM (BA TTD dibagikan sebagai Viewer + Link BA di pesan EAM)');
   else info('EAM_EMAIL kosong, Kirim EAM hanya lampiran (belum ada Link BA)');
   info('Foto + PDF BA disimpan di GARDU_FOTO_FOLDER_ID / Gardu / <No Gardu> / <YYYY-MM-DD>_<Jenis BA> (BA lama: ADMIN_rapikanFolderBaGardu)');
   if (pp.getProperty('BA_PDF_FOLDER_ID')) perhatian('BA_PDF_FOLDER_ID tidak dipakai lagi sejak v0.77.0, boleh dihapus');
@@ -396,7 +396,7 @@ var PROPERTI_STATUS_ = [/^CACHE_BACA_REV$/, /^GGN_SINKRON$/, /^LAP_(KOTOR|PEMICU
 function kelompokProperti_(kunci, namaKonfig, awalanMigrasi) {
   var hasil = { konfig: [], pakai: [], migrasi: [], status: [], lain: [] };
   kunci.slice().sort().forEach(function (k) {
-    if (namaKonfig.indexOf(k) !== -1 || PROPERTI_OPSIONAL_.indexOf(k) !== -1 || KONFIG_JSON_POLA_.test(k)) hasil.konfig.push(k);
+    if (namaKonfig.indexOf(k) !== -1 || PROPERTI_OPSIONAL_.indexOf(k) !== -1 || KONFIG_JSON_POLA_.test(k) || KONFIG_APP_POLA_.test(k)) hasil.konfig.push(k);
     else if (/^PAKAI(_[HB]:.*)?$/.test(k)) hasil.pakai.push(k);
     else if (k === 'CFG_JSON') hasil.konfig.push(k);
     else if (awalanMigrasi.some(function (a) { return k.indexOf(a) === 0; })) hasil.migrasi.push(k);
@@ -422,7 +422,7 @@ function ADMIN_gabungKonfigurasi() {
   pastikanPemilik_();
   var props = PropertiesService.getScriptProperties(), semua = props.getProperties(), j = rencanaGabungKonfig_(semua);
   props.setProperty('CFG_JSON', JSON.stringify(j));
-  console.log('CFG_JSON berisi ' + Object.keys(j).length + ' ID: ' + Object.keys(j).sort().join(', '));
+  console.log('CFG_JSON berisi ' + Object.keys(j).length + ' nilai (ID + pengaturan API + pengaturan app): ' + Object.keys(j).sort().join(', '));
   console.log('Cek dengan ADMIN_cekKonfigurasi, lalu jalankan ADMIN_hapusKonfigTergabung.');
 }
 
@@ -432,7 +432,7 @@ function rencanaGabungKonfig_(semua) {
   try { j = JSON.parse(semua.CFG_JSON || '{}') || {}; } catch (e) { throw new SisiError_('CONFIG_TIDAK_VALID', 'CFG_JSON'); }
   Object.keys(semua).forEach(function (k) {
     var v = String(semua[k] || '').trim();
-    if (KONFIG_JSON_POLA_.test(k) && v) j[k] = v;
+    if ((KONFIG_JSON_POLA_.test(k) || KONFIG_API_POLA_.test(k) || KONFIG_APP_POLA_.test(k)) && v) j[k] = v;
   });
   return j;
 }
@@ -443,7 +443,7 @@ function ADMIN_hapusKonfigTergabung() {
   var props = PropertiesService.getScriptProperties(), semua = props.getProperties();
   var j = JSON.parse(semua.CFG_JSON || '{}'), hapus = [], beda = [];
   Object.keys(semua).forEach(function (k) {
-    if (!KONFIG_JSON_POLA_.test(k)) return;
+    if (!KONFIG_JSON_POLA_.test(k) && !KONFIG_APP_POLA_.test(k)) return;
     // kosong = sama dengan tidak diisi (fitur mati), aman dihapus
     if (j[k] === String(semua[k]).trim() || !String(semua[k]).trim()) hapus.push(k); else beda.push(k);
   });
@@ -546,10 +546,13 @@ function ADMIN_lengkapiMaster() {
                  db_Keperluan_MCB: 'keperluan_id',            // 7 Nov 2026: master keperluan penggunaan MCB, tab dibuat ADMIN_siapkanSheetGudang: master merk MCB (dropdown HP), baris manual dilengkapi id / No / aktif
                  db_Konstruksi: 'konstruksi_id',              // 8 Nov 2026: kode konstruksi tiang, tab dibuat ADMIN_siapkanSheetTiang
                  db_Ukuran_Tiang: 'ukuran_id',                // 8 Nov 2026: pilihan ukuran tiang (mis. 11 Meter 350 daN), tab dibuat ADMIN_siapkanSheetTiang
-                 db_Tiang_Pemetaan: 'pemetaan_id' };          // 8 Nov 2026: alias nama kolom sheet db_TiangMaster (ITB), tab dibuat ADMIN_siapkanSheetTiang
+                 db_Tiang_Pemetaan: 'pemetaan_id',            // 8 Nov 2026: alias nama kolom sheet db_TiangMaster (ITB), tab dibuat ADMIN_siapkanSheetTiang
+                 db_Checklist_Tiang: 'checklist_id',          // 3 Des 2026: item Papan Periksa, tab dibuat ADMIN_siapkanSheetInsJar, diisi ADMIN_isiMasterInspeksiTiang
+                 db_Batas_Suhu: 'batas_id',                   // 3 Des 2026: batas selisih suhu Tier 2
+                 db_Jenis_Sambungan: 'jenis_sambungan_id' };  // 3 Des 2026: jenis sambungan di tiang / joint di gawang
   // tab opsional (modul belum dipakai = dilewati) dan tab berkolom `nomor`
-  var opsional = ['db_Petugas', 'db_Pejabat_BA', 'db_OwnerId_Section', 'db_Material', 'db_Kepemilikan_Material', 'db_jenis_peralatan', 'db_Jenis_Temuan', 'db_Merk_MCB', 'db_Keperluan_MCB', 'db_Konstruksi', 'db_Ukuran_Tiang', 'db_Tiang_Pemetaan'];
-  var bernomor = ['db_Material', 'db_Kepemilikan_Material', 'db_jenis_peralatan', 'db_Daerah_Padam', 'db_Jenis_Temuan'];
+  var opsional = ['db_Petugas', 'db_Pejabat_BA', 'db_OwnerId_Section', 'db_Material', 'db_Kepemilikan_Material', 'db_jenis_peralatan', 'db_Jenis_Temuan', 'db_Merk_MCB', 'db_Keperluan_MCB', 'db_Konstruksi', 'db_Ukuran_Tiang', 'db_Tiang_Pemetaan', 'db_Checklist_Tiang', 'db_Batas_Suhu', 'db_Jenis_Sambungan'];
+  var bernomor = ['db_Material', 'db_Kepemilikan_Material', 'db_jenis_peralatan', 'db_Daerah_Padam', 'db_Jenis_Temuan', 'db_Checklist_Tiang', 'db_Batas_Suhu', 'db_Jenis_Sambungan'];
   denganLock_(function () {
     lengkapiDaerahPadam_();   // v1.0.18: tab dibuat + baris penyulang / section db_Jaringan yang belum ada ditambahkan
     lengkapiMerkMcb_();       // 7 Nov 2026: tab db_Merk_MCB dibuat + diisi sekali dari merk yang sudah dipakai di gudang (modules/10_Gudang/1003_Gudang_Data.js)

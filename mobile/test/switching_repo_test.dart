@@ -16,7 +16,9 @@ import 'package:sisi_row/features/tiang/tiket_tiang.dart';
 Sesi _sesi() => Sesi(
       token: 'a' * 64,
       profil: {'userId': 'u-1', 'role': 'ADMIN', 'jenisTim': ''},
-      menu: const [{'kode': 'OPS_MASTER_SWITCHING', 'aksi': 'UBAH'}],
+      menu: const [
+        {'kode': 'OPS_MASTER_SWITCHING', 'aksi': 'UBAH'}
+      ],
       offlineSampai: DateTime.utc(2030),
     );
 
@@ -51,13 +53,29 @@ void main() {
       lama: ApiClient(client: MockClient((req) async {
         final b = jsonDecode(req.body) as Map<String, dynamic>;
         lama.add(b);
-        final r = (balasLama ?? (_) => {'switching': {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'PMT Uji'}})(b);
+        final r = (balasLama ??
+            (_) => {
+                  'switching': {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'PMT Uji'}
+                })(b);
         return http.Response(jsonEncode({'ok': true, 'env': Env.name, 'data': r}), 200);
       })),
       client: MockClient((req) async {
         final b = jsonDecode(req.body) as Map<String, dynamic>;
         hostinger.add(b);
-        return (balas ?? (_) => http.Response(jsonEncode({'ok': true, 'data': {'switching': {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'PMT Uji', 'foto': {'UNIT': true}}}}), 200))(b);
+        return (balas ??
+            (_) => http.Response(
+                jsonEncode({
+                  'ok': true,
+                  'data': {
+                    'switching': {
+                      'switchingId': 'SWC-0001',
+                      'jenis': 'LBS',
+                      'nama': 'PMT Uji',
+                      'foto': {'UNIT': true}
+                    }
+                  }
+                }),
+                200))(b);
       }),
     );
     return (repo: SwitchingRepository(ApiClient(), api), hostinger: hostinger, lama: lama);
@@ -93,21 +111,38 @@ void main() {
 
   test('berkas foto hilang: seluruh paket digagalkan (FOTO_HILANG) sebelum dikirim, tidak ada data setengah jadi', () async {
     final k = buat();
-    await expectLater(k.repo.simpan(_sesi(), _isian(), foto: {'UNIT': '${dir.path}/tidak-ada.jpg'}), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'FOTO_HILANG')));
+    await expectLater(k.repo.simpan(_sesi(), _isian(), foto: {'UNIT': '${dir.path}/tidak-ada.jpg'}),
+        throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'FOTO_HILANG')));
     expect(k.hostinger, isEmpty);
   });
 
   test('galat validasi server (422) sampai ke pemanggil sebagai GalatValidasi', () async {
-    final k = buat(balas: (_) => http.Response(jsonEncode({'ok': false, 'kode': 'DATA_TIDAK_VALID', 'galat': [{'field': 'nama', 'pesan': 'Nama switching sudah dipakai.'}]}), 422));
+    final k = buat(
+        balas: (_) => http.Response(
+            jsonEncode({
+              'ok': false,
+              'kode': 'DATA_TIDAK_VALID',
+              'galat': [
+                {'field': 'nama', 'pesan': 'Nama switching sudah dipakai.'}
+              ]
+            }),
+            422));
     await expectLater(k.repo.simpan(_sesi(), _isian()), throwsA(isA<GalatValidasi>().having((e) => e.galat.single.field, 'field', 'nama')));
   });
 
-  test('jalur mundur (alamat kosong): data ke Apps Script TANPA opId / foto, lalu foto satu per satu; foto gagal dicatat tanpa membatalkan data', () async {
+  test('jalur mundur (alamat kosong): data ke Apps Script TANPA opId / foto, lalu foto satu per satu; foto gagal dicatat tanpa membatalkan data',
+      () async {
     var gagalNameplate = true;
-    final k = buat(alamat: '', balasLama: (b) {
-      if (b['action'] == 'uploadFotoSwitching' && b['data']['slot'] == 'NAMEPLATE' && gagalNameplate) throw const SocketException('putus');
-      return b['action'] == 'simpanSwitching' ? {'switching': {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'PMT Uji'}} : {};
-    });
+    final k = buat(
+        alamat: '',
+        balasLama: (b) {
+          if (b['action'] == 'uploadFotoSwitching' && b['data']['slot'] == 'NAMEPLATE' && gagalNameplate) throw const SocketException('putus');
+          return b['action'] == 'simpanSwitching'
+              ? {
+                  'switching': {'switchingId': 'SWC-0001', 'jenis': 'LBS', 'nama': 'PMT Uji'}
+                }
+              : {};
+        });
     final h = await k.repo.simpan(_sesi(), _isian(), foto: {'UNIT': fotoA, 'NAMEPLATE': fotoB}, opId: 'abaikan');
     expect(k.hostinger, isEmpty);
     expect(k.lama.map((x) => x['action']), ['simpanSwitching', 'uploadFotoSwitching', 'uploadFotoSwitching']);
@@ -121,12 +156,27 @@ void main() {
   });
 
   test('foto susulan: Hostinger memakai opId, jalur lama tidak; foto() dan muat() lewat TiangApi', () async {
-    final k = buat(balas: (b) => b['action'] == 'getFotoSwitching'
-        ? http.Response(jsonEncode({'ok': true, 'data': {'data': base64Encode([1, 2, 3]), 'kecil': true}}), 200)
-        : http.Response(jsonEncode({'ok': true, 'data': {'switching': <Map<String, dynamic>>[], 'jaringan': <Map<String, dynamic>>[], 'waktu': 'x'}}), 200));
+    final k = buat(
+        balas: (b) => b['action'] == 'getFotoSwitching'
+            ? http.Response(
+                jsonEncode({
+                  'ok': true,
+                  'data': {
+                    'data': base64Encode([1, 2, 3]),
+                    'kecil': true
+                  }
+                }),
+                200)
+            : http.Response(
+                jsonEncode({
+                  'ok': true,
+                  'data': {'switching': <Map<String, dynamic>>[], 'jaringan': <Map<String, dynamic>>[], 'waktu': 'x'}
+                }),
+                200));
     await k.repo.unggahFoto(_sesi(), 'SWC-0001', 'UNIT', fotoA);
     final d = k.hostinger.single['data'] as Map<String, dynamic>;
-    expect([k.hostinger.single['action'], d['switchingId'], d['slot'], d['opId'] != null, d['sha256'] != null], ['uploadFotoSwitching', 'SWC-0001', 'UNIT', true, true]);
+    expect([k.hostinger.single['action'], d['switchingId'], d['slot'], d['opId'] != null, d['sha256'] != null],
+        ['uploadFotoSwitching', 'SWC-0001', 'UNIT', true, true]);
     expect(await k.repo.foto(_sesi(), 'SWC-0001', 'UNIT'), [1, 2, 3]);
     expect(k.hostinger.last['data'], {'switchingId': 'SWC-0001', 'slot': 'UNIT', 'ukuran': 'KECIL'});
     final mati = buat(alamat: '');

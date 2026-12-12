@@ -14,8 +14,8 @@ class _Gudang implements GudangHartek {
   final antre = <OpHartek>[];
   var _id = 0;
 
-  OpHartek _salin(OpHartek o) => OpHartek(
-      id: o.id, userId: o.userId, tanggal: o.tanggal, aksi: o.aksi, target: o.target, data: {...o.data}, status: o.status, galat: o.galat);
+  OpHartek _salin(OpHartek o) =>
+      OpHartek(id: o.id, userId: o.userId, tanggal: o.tanggal, aksi: o.aksi, target: o.target, data: {...o.data}, status: o.status, galat: o.galat);
 
   @override
   Future<String?> bacaDoc(String userId, String tanggal) async => docs['$userId|$tanggal'];
@@ -24,7 +24,10 @@ class _Gudang implements GudangHartek {
   @override
   Future<void> hapusDoc(String userId, String tanggal) async => docs.remove('$userId|$tanggal');
   @override
-  Future<List<OpHartek>> ops(String userId) async => [for (final o in antre) if (o.userId == userId) _salin(o)];
+  Future<List<OpHartek>> ops(String userId) async => [
+        for (final o in antre)
+          if (o.userId == userId) _salin(o)
+      ];
   @override
   Future<int> tambahOp(OpHartek op) async {
     op.id = ++_id;
@@ -80,33 +83,58 @@ Map<String, dynamic> _wo(String id, String status, {Map<String, dynamic>? ganda,
     };
 
 /// Server palsu getWoTim + aksi WO. [aturan] = kode galat per aksi (sekali pakai).
-({WoStore store, _Gudang gudang, List<String> panggil, Map<String, dynamic> srv, Map<String, List<String>> galat, List<String> dihapus}) _konteks() {
+({WoStore store, _Gudang gudang, List<String> panggil, Map<String, dynamic> srv, Map<String, List<String>> galat,
+  Map<String, String> galatKolom, List<String> dihapus}) _konteks() {
   final g = _Gudang();
   final panggil = <String>[];
   final galat = <String, List<String>>{};
+  final galatKolom = <String, String>{};
   final dihapus = <String>[];
-  final srv = <String, dynamic>{'jenisTim': 'ROW', 'laporanUtamaAda': true, 'slotWajib': ['SEBELUM', 'PEKERJAAN', 'SESUDAH'], 'master': {}, 'wo': <dynamic>[]};
+  final srv = <String, dynamic>{
+    'jenisTim': 'ROW',
+    'laporanUtamaAda': true,
+    'slotWajib': ['SEBELUM', 'PEKERJAAN', 'SESUDAH'],
+    'master': {},
+    'wo': <dynamic>[]
+  };
   final store = WoStore(
     g,
     (s, aksi, data) async {
       panggil.add(data['paksa'] == true ? '$aksi(paksa)' : aksi);
       final k = galat[aksi];
-      if (k != null && k.isNotEmpty) throw ApiException(k.removeAt(0));
+      if (k != null && k.isNotEmpty) throw ApiException(k.removeAt(0), kolom: galatKolom[aksi]);
       switch (aksi) {
         case 'getWoTim':
           return jsonDecode(jsonEncode(srv)) as Map<String, dynamic>;
         case 'mulaiWo':
-          return {'temuanId': data['temuanId'], 'revision': 3, if (data['paksa'] == true) 'ganda': true, 'temuan': _wo('${data['temuanId']}', 'DIKERJAKAN')};
+          return {
+            'temuanId': data['temuanId'],
+            'revision': 3,
+            if (data['paksa'] == true) 'ganda': true,
+            'temuan': _wo('${data['temuanId']}', 'DIKERJAKAN')
+          };
         case 'simpanPekerjaanWo':
-          return {'tlId': data['idBaris'], 'kodeTl': 'K-TL.001', 'pekerjaan': {'tlId': data['idBaris'], 'pekerjaan': 'Tebang Sedang', 'status': 'DRAFT', 'foto': {}}};
+          return {
+            'tlId': data['idBaris'],
+            'kodeTl': 'K-TL.001',
+            'pekerjaan': {'tlId': data['idBaris'], 'pekerjaan': 'Tebang Sedang', 'status': 'DRAFT', 'foto': {}}
+          };
         case 'uploadFotoWo':
           return {'tlId': data['tlId'], 'slot': data['slot'], 'link': 'https://drive/${data['slot']}', 'status': 'OK'};
         case 'selesaiWo':
           return {'temuanId': data['temuanId'], 'revision': 4, 'temuan': _wo('${data['temuanId']}', 'SELESAI')};
         case 'ubahPekerjaanWo':
-          return {'tlId': data['tlId'], 'revision': (data['revision'] as int) + 1,
-                  'pekerjaan': {'tlId': data['tlId'], 'pekerjaan': 'Rabas / Pangkas', 'status': 'DRAFT', 'revision': (data['revision'] as int) + 1,
-                                'foto': {'SEBELUM': 'https://drive/SEBELUM', 'PEKERJAAN': '', 'SESUDAH': ''}}};
+          return {
+            'tlId': data['tlId'],
+            'revision': (data['revision'] as int) + 1,
+            'pekerjaan': {
+              'tlId': data['tlId'],
+              'pekerjaan': 'Rabas / Pangkas',
+              'status': 'DRAFT',
+              'revision': (data['revision'] as int) + 1,
+              'foto': {'SEBELUM': 'https://drive/SEBELUM', 'PEKERJAAN': '', 'SESUDAH': ''}
+            }
+          };
       }
       return const {};
     },
@@ -115,7 +143,7 @@ Map<String, dynamic> _wo(String id, String status, {Map<String, dynamic>? ganda,
       if (p != null && p.isNotEmpty) dihapus.add(p);
     },
   );
-  return (store: store, gudang: g, panggil: panggil, srv: srv, galat: galat, dihapus: dihapus);
+  return (store: store, gudang: g, panggil: panggil, srv: srv, galat: galat, galatKolom: galatKolom, dihapus: dihapus);
 }
 
 void main() {
@@ -133,35 +161,97 @@ void main() {
       'material_2_1': 'mat-x', // pekerjaan ke-2 kosong: materialnya diabaikan
     }, () => 'id${++i}');
     expect(r['pekerjaan'], [
-      {'jenisId': 'jh1', 'jumlah': 3, 'material': [
-        {'id': 'id1', 'materialId': 'mat-1', 'jumlah': 12, 'kepemilikan': 'PLN'},
-      ]},
-      {'id': 'id3', 'jenisId': 'jh2', 'jumlah': 1.5, 'material': [
-        {'id': 'id2', 'materialId': 'mat-2', 'jumlah': 2, 'kepemilikan': 'Pelanggan'},
-      ]},
+      {
+        'jenisId': 'jh1',
+        'jumlah': 3,
+        'material': [
+          {'id': 'id1', 'materialId': 'mat-1', 'jumlah': 12, 'kepemilikan': 'PLN'},
+        ]
+      },
+      {
+        'id': 'id3',
+        'jenisId': 'jh2',
+        'jumlah': 1.5,
+        'material': [
+          {'id': 'id2', 'materialId': 'mat-2', 'jumlah': 2, 'kepemilikan': 'Pelanggan'},
+        ]
+      },
     ]);
     expect(r.containsKey('material'), isFalse);
     expect(jumlahMaterialRincianWo(r), 2);
     // rincian server lama (material di luar pekerjaan) = milik pekerjaan pertama; baru = per pekerjaan
-    expect(materialPerPekerjaanWo({
-      'pekerjaan': [{'id': 'a'}, {'id': 'b'}],
-      'material': [{'id': 'm1', 'nama': 'Kabel'}],
-    }).map((l) => l.map((m) => m['id']).toList()).toList(), [['m1'], []]);
-    expect(materialPerPekerjaanWo({
-      'pekerjaan': [{'id': 'a', 'material': [{'id': 'm1'}]}, {'id': 'b', 'material': [{'id': 'm2'}]}],
-      'material': [{'id': 'm1', 'pekerjaanId': 'a'}, {'id': 'm2', 'pekerjaanId': 'b'}],
-    }).map((l) => l.map((m) => m['id']).toList()).toList(), [['m1'], ['m2']], reason: 'daftar datar server tidak menggandakan');
-    expect(ringkasPekerjaanWo({'rincian': {'pekerjaan': [
-      {'id': 'a', 'nama': 'Ganti Arrester', 'jumlah': 1, 'satuan': 'Bh', 'material': [{'id': 'm1', 'nama': 'Arrester', 'jumlah': 3, 'satuan': 'Bh', 'kepemilikan': 'PLN'}]},
-      {'id': 'b', 'nama': 'Pasang Grounding', 'jumlah': 2, 'satuan': 'Titik'},
-    ]}}), 'Ganti Arrester 1 Bh (Arrester 3 Bh PLN), Pasang Grounding 2 Titik');
+    expect(
+        materialPerPekerjaanWo({
+          'pekerjaan': [
+            {'id': 'a'},
+            {'id': 'b'}
+          ],
+          'material': [
+            {'id': 'm1', 'nama': 'Kabel'}
+          ],
+        }).map((l) => l.map((m) => m['id']).toList()).toList(),
+        [
+          ['m1'],
+          []
+        ]);
+    expect(
+        materialPerPekerjaanWo({
+          'pekerjaan': [
+            {
+              'id': 'a',
+              'material': [
+                {'id': 'm1'}
+              ]
+            },
+            {
+              'id': 'b',
+              'material': [
+                {'id': 'm2'}
+              ]
+            }
+          ],
+          'material': [
+            {'id': 'm1', 'pekerjaanId': 'a'},
+            {'id': 'm2', 'pekerjaanId': 'b'}
+          ],
+        }).map((l) => l.map((m) => m['id']).toList()).toList(),
+        [
+          ['m1'],
+          ['m2']
+        ],
+        reason: 'daftar datar server tidak menggandakan');
+    expect(
+        ringkasPekerjaanWo({
+          'rincian': {
+            'pekerjaan': [
+              {
+                'id': 'a',
+                'nama': 'Ganti Arrester',
+                'jumlah': 1,
+                'satuan': 'Bh',
+                'material': [
+                  {'id': 'm1', 'nama': 'Arrester', 'jumlah': 3, 'satuan': 'Bh', 'kepemilikan': 'PLN'}
+                ]
+              },
+              {'id': 'b', 'nama': 'Pasang Grounding', 'jumlah': 2, 'satuan': 'Titik'},
+            ]
+          }
+        }),
+        'Ganti Arrester 1 Bh (Arrester 3 Bh PLN), Pasang Grounding 2 Titik');
     expect(kunciMaterialWo('kepemilikan', 2, 3), 'kepemilikan_2_3');
     expect(barisTampilWo({}, 'pekerjaan', 15), 1);
     expect(barisTampilWo({'pekerjaan_1': 'a', 'pekerjaan_2': 'b'}, 'pekerjaan', 15), 3);
     expect(barisTampilWo({'material_2': 'x'}, 'material', 2), 2, reason: 'maksimal tidak terlewati');
-    final p = {'status': 'DRAFT', 'foto': {'SEBELUM': 'link'}, kunciFotoHpWo: {'PEKERJAAN': '/hp/a.jpg'}};
+    final p = {
+      'status': 'DRAFT',
+      'foto': {'SEBELUM': 'link'},
+      kunciFotoHpWo: {'PEKERJAAN': '/hp/a.jpg'}
+    };
     expect(fotoKurangWo(p, const ['SEBELUM', 'PEKERJAAN', 'SESUDAH']), ['SESUDAH']);
-    final t = {'wo': {'status': 'DIKERJAKAN'}, 'pekerjaanWo': [p]};
+    final t = {
+      'wo': {'status': 'DIKERJAKAN'},
+      'pekerjaanWo': [p]
+    };
     // v1.0.17: foto di HP belum dihitung "ada" (tunda) sampai diterima server
     expect(progresFotoWo(t, const ['SEBELUM', 'PEKERJAAN', 'SESUDAH']), (ada: 1, wajib: 3, tunda: 1));
     expect(alasanBelumSelesai(t, const ['SEBELUM', 'PEKERJAAN', 'SESUDAH']), '1 foto wajib belum diambil.');
@@ -176,19 +266,37 @@ void main() {
       kunciFotoHpWo: {'SESUDAH': '/hp/s.jpg'},
       kunciFotoSinkronWo: {'SESUDAH': 'LOKAL'},
     };
-    final t = {'wo': {'status': 'DIKERJAKAN'}, 'pekerjaanWo': [p]};
+    final t = {
+      'wo': {'status': 'DIKERJAKAN'},
+      'pekerjaanWo': [p]
+    };
     final fp = progresFotoWo(t, wajib);
     expect(fp.ada == fp.wajib, isFalse, reason: 'kartu tidak boleh hijau / lengkap sebelum Sesudah diterima server');
     expect((fp.ada, fp.tunda), (2, 1));
     expect(sisaSinkronWo(t), (pekerjaan: 0, foto: 1, ditolak: 0));
     // Sesudah ditolak server = dihitung belum ada, Selesai ditahan dengan alasan
-    final ditolak = {...p, kunciFotoSinkronWo: {'SESUDAH': 'GAGAL'}};
-    final t2 = {'wo': {'status': 'DIKERJAKAN'}, 'pekerjaanWo': [ditolak]};
+    final ditolak = {
+      ...p,
+      kunciFotoSinkronWo: {'SESUDAH': 'GAGAL'}
+    };
+    final t2 = {
+      'wo': {'status': 'DIKERJAKAN'},
+      'pekerjaanWo': [ditolak]
+    };
     expect(fotoKurangWo(ditolak, wajib), ['SESUDAH']);
     expect(alasanBelumSelesai(t2, wajib), '1 data WO ditolak server. Kirim ulang atau perbaiki dulu.');
     // Selesai di HP belum "Selesai": label proses sinkron
-    expect(statusTampilWo({'wo': {'status': 'DIKERJAKAN'}, '_selesai': {'status': 'LOKAL'}}), 'Proses sinkron');
-    expect(statusTampilWo({'wo': {'status': 'SELESAI'}}), 'Selesai');
+    expect(
+        statusTampilWo({
+          'wo': {'status': 'DIKERJAKAN'},
+          '_selesai': {'status': 'LOKAL'}
+        }),
+        'Proses sinkron');
+    expect(
+        statusTampilWo({
+          'wo': {'status': 'SELESAI'}
+        }),
+        'Selesai');
   });
 
   test('v1.0.26 WoStore: ubah pekerjaan belum terkirim = isian antrean diganti di tempat; sudah di server = ubahPekerjaanWo', () async {
@@ -196,8 +304,9 @@ void main() {
     x.srv['wo'] = [_wo('t1', 'DIKERJAKAN')];
     await x.store.tarik(_sesi);
     var t = WoLokal.gabung(await x.store.doc(_sesi)).single;
-    await x.store.simpanPekerjaan(_sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'},
-        {'SEBELUM': '/hp/seb.jpg'}, isian: {'diameter': '30'});
+    await x.store.simpanPekerjaan(
+        _sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'}, {'SEBELUM': '/hp/seb.jpg'},
+        isian: {'diameter': '30'});
     t = WoLokal.gabung(await x.store.doc(_sesi)).single;
     var p = WoLokal.daftar(t['pekerjaanWo']).single;
     expect(p['_isian'], {'diameter': '30'});
@@ -205,10 +314,25 @@ void main() {
     expect(x.gudang.antre.map((o) => o.aksi).toList(), ['pekerjaan', 'foto'], reason: 'urutan antrean tetap');
     expect(x.gudang.antre.first.data['diameter'], 0);
     p = WoLokal.daftar(WoLokal.gabung(await x.store.doc(_sesi)).single['pekerjaanWo']).single;
-    expect([p['pekerjaan'], p['_isian']], ['Rabas / Pangkas', {'diameter': '0'}]);
+    expect([
+      p['pekerjaan'],
+      p['_isian']
+    ], [
+      'Rabas / Pangkas',
+      {'diameter': '0'}
+    ]);
     // sudah di server (revision 2): ubah = antrean ubahPekerjaanWo, tampil lebih dulu, revision terbaru dipakai saat kirim
-    x.srv['wo'] = [_wo('t1', 'DIKERJAKAN', pekerjaan: [{'tlId': 'tl-1', 'pekerjaan': 'Rabas / Pangkas', 'status': 'DRAFT', 'revision': 2,
-      'foto': {'SEBELUM': 'https://drive/SEBELUM', 'PEKERJAAN': '', 'SESUDAH': ''}}])];
+    x.srv['wo'] = [
+      _wo('t1', 'DIKERJAKAN', pekerjaan: [
+        {
+          'tlId': 'tl-1',
+          'pekerjaan': 'Rabas / Pangkas',
+          'status': 'DRAFT',
+          'revision': 2,
+          'foto': {'SEBELUM': 'https://drive/SEBELUM', 'PEKERJAAN': '', 'SESUDAH': ''}
+        }
+      ])
+    ];
     await x.store.kirim(_sesi);
     t = WoLokal.gabung(await x.store.doc(_sesi)).single;
     p = WoLokal.daftar(t['pekerjaanWo']).single;
@@ -230,18 +354,34 @@ void main() {
     await x.store.mulai(_sesi, t);
     var tampil = WoLokal.gabung(await x.store.doc(_sesi)).single;
     expect([statusWoDari(tampil), tampil['_lokalMulai']], ['DIKERJAKAN', true]);
-    await x.store.simpanPekerjaan(_sesi, tampil, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang', 'diameter': 30},
-        {'SEBELUM': '/hp/seb.jpg'});
+    await x.store.simpanPekerjaan(_sesi, tampil, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30},
+        {'pekerjaan': 'Tebang Sedang', 'diameter': 30}, {'SEBELUM': '/hp/seb.jpg'});
     await x.store.tambahFoto(_sesi, tampil, 'tl-1', 'PEKERJAAN', '/hp/pek.jpg');
     await x.store.tambahFoto(_sesi, tampil, 'tl-1', 'SESUDAH', '/hp/ses.jpg');
     tampil = WoLokal.gabung(await x.store.doc(_sesi)).single;
     final p = WoLokal.daftar(tampil['pekerjaanWo']).single;
-    expect([p['_lokal'], p[HartekLokal.sinkron], HartekLokal.fotoDiHp(p).keys.toList()], [true, 'LOKAL', ['SEBELUM', 'PEKERJAAN', 'SESUDAH']]);
+    expect([
+      p['_lokal'],
+      p[HartekLokal.sinkron],
+      HartekLokal.fotoDiHp(p).keys.toList()
+    ], [
+      true,
+      'LOKAL',
+      ['SEBELUM', 'PEKERJAAN', 'SESUDAH']
+    ]);
     expect(alasanBelumSelesai(tampil, const ['SEBELUM', 'PEKERJAAN', 'SESUDAH']), isNull, reason: 'foto HP = siap Selesai');
     await x.store.selesai(_sesi, tampil, const {});
     expect(await x.store.jumlahTertunda(_sesi.userId), 6);
     // online: FIFO mulai > pekerjaan > foto x3 > selesai, lalu tarik
-    x.srv['wo'] = [_wo('t1', 'SELESAI', pekerjaan: [{'tlId': 'tl-1', 'status': 'TERCATAT', 'foto': {'SEBELUM': 'a', 'PEKERJAAN': 'b', 'SESUDAH': 'c'}}])];
+    x.srv['wo'] = [
+      _wo('t1', 'SELESAI', pekerjaan: [
+        {
+          'tlId': 'tl-1',
+          'status': 'TERCATAT',
+          'foto': {'SEBELUM': 'a', 'PEKERJAAN': 'b', 'SESUDAH': 'c'}
+        }
+      ])
+    ];
     final h = await x.store.kirim(_sesi);
     expect(h.terkirim, 6);
     expect(x.panggil, ['getWoTim', 'mulaiWo', 'simpanPekerjaanWo', 'uploadFotoWo', 'uploadFotoWo', 'uploadFotoWo', 'selesaiWo', 'getWoTim']);
@@ -268,7 +408,9 @@ void main() {
     expect(x.panggil.where((a) => a == 'simpanPekerjaanWo'), isEmpty, reason: 'antrean WO ditahan');
     // petugas memilih tetap unggah: klaim paksa lalu pekerjaan terkirim
     await x.store.lanjutkanKonflik(_sesi, 't1');
-    x.srv['wo'] = [_wo('t1', 'TERKIRIM', ganda: {'status': 'KLAIM', 'pemilik': false, 'menunggu': true})];
+    x.srv['wo'] = [
+      _wo('t1', 'TERKIRIM', ganda: {'status': 'KLAIM', 'pemilik': false, 'menunggu': true})
+    ];
     x.panggil.clear();
     await x.store.kirim(_sesi);
     expect(x.panggil, ['mulaiWo(paksa)', 'simpanPekerjaanWo', 'getWoTim']);
@@ -277,21 +419,45 @@ void main() {
     // Selesai ditahan server
     await x.store.selesai(_sesi, tampil.single, const {});
     x.galat.clear();
-    x.srv['wo'] = [_wo('t1', 'TERKIRIM', ganda: {'status': 'SIAP', 'pemilik': false, 'menunggu': true}, pekerjaan: [{'tlId': 'tl-1', 'status': 'DRAFT', 'foto': {}}])];
+    x.srv['wo'] = [
+      _wo('t1', 'TERKIRIM', ganda: {
+        'status': 'SIAP',
+        'pemilik': false,
+        'menunggu': true
+      }, pekerjaan: [
+        {'tlId': 'tl-1', 'status': 'DRAFT', 'foto': {}}
+      ])
+    ];
     // HP yang sama (gudang disalin), server menjawab Selesai = menungguVerifikasi lalu admin memilih tim ini
-    final g2 = _Gudang()..docs.addAll(x.gudang.docs)..antre.addAll(x.gudang.antre);
+    final g2 = _Gudang()
+      ..docs.addAll(x.gudang.docs)
+      ..antre.addAll(x.gudang.antre);
     final panggil2 = <String>[];
     var dipilih = false;
     final s2 = WoStore(g2, (s, aksi, data) async {
       panggil2.add(aksi);
-      if (aksi == 'selesaiWo') return dipilih ? {'temuanId': 't1', 'revision': 6, 'temuan': _wo('t1', 'SELESAI')} : {'temuanId': 't1', 'menungguVerifikasi': true};
+      if (aksi == 'selesaiWo') {
+        return dipilih ? {'temuanId': 't1', 'revision': 6, 'temuan': _wo('t1', 'SELESAI')} : {'temuanId': 't1', 'menungguVerifikasi': true};
+      }
       if (aksi == 'getWoTim') {
         return jsonDecode(jsonEncode({
           ...x.srv,
           'wo': [
             dipilih
-                ? _wo('t1', 'DIKERJAKAN', ganda: {'status': 'DIPILIH', 'pemilik': true, 'menunggu': false}, pekerjaan: [{'tlId': 'tl-1', 'status': 'DRAFT', 'foto': {}}])
-                : _wo('t1', 'TERKIRIM', ganda: {'status': 'SIAP', 'pemilik': false, 'menunggu': true}, pekerjaan: [{'tlId': 'tl-1', 'status': 'DRAFT', 'foto': {}}]),
+                ? _wo('t1', 'DIKERJAKAN', ganda: {
+                    'status': 'DIPILIH',
+                    'pemilik': true,
+                    'menunggu': false
+                  }, pekerjaan: [
+                    {'tlId': 'tl-1', 'status': 'DRAFT', 'foto': {}}
+                  ])
+                : _wo('t1', 'TERKIRIM', ganda: {
+                    'status': 'SIAP',
+                    'pemilik': false,
+                    'menunggu': true
+                  }, pekerjaan: [
+                    {'tlId': 'tl-1', 'status': 'DRAFT', 'foto': {}}
+                  ]),
           ],
         })) as Map<String, dynamic>;
       }
@@ -316,9 +482,12 @@ void main() {
     x.srv['wo'] = [_wo('t1', 'DIKERJAKAN')];
     await x.store.tarik(_sesi);
     final t = WoLokal.gabung(await x.store.doc(_sesi)).single;
-    await x.store.simpanPekerjaan(_sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'}, {'SEBELUM': '/hp/a.jpg'});
+    await x.store
+        .simpanPekerjaan(_sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'}, {'SEBELUM': '/hp/a.jpg'});
     x.galat['simpanPekerjaanWo'] = ['KODE_LAIN'];
-    x.srv['wo'] = [_wo('t1', 'DIKERJAKAN', ganda: {'status': 'DITOLAK', 'pemilik': false, 'menunggu': false, 'catatan': 'ROW lain yang ke lokasi'})];
+    x.srv['wo'] = [
+      _wo('t1', 'DIKERJAKAN', ganda: {'status': 'DITOLAK', 'pemilik': false, 'menunggu': false, 'catatan': 'ROW lain yang ke lokasi'})
+    ];
     await x.store.kirim(_sesi);
     final d = await x.store.doc(_sesi);
     expect(WoLokal.gabung(d), isEmpty, reason: 'WO ditolak tidak tampil');
@@ -331,10 +500,15 @@ void main() {
 
   test('v1.0.16 WoStore: hapus pekerjaan belum terkirim = buang antrean; batalkan WO dipindah = isian HP dihapus', () async {
     final x = _konteks();
-    x.srv['wo'] = [_wo('t1', 'DIKERJAKAN', pekerjaan: [{'tlId': 'srv-1', 'pekerjaan': 'Rabas', 'status': 'DRAFT', 'revision': 2, 'foto': {}}])];
+    x.srv['wo'] = [
+      _wo('t1', 'DIKERJAKAN', pekerjaan: [
+        {'tlId': 'srv-1', 'pekerjaan': 'Rabas', 'status': 'DRAFT', 'revision': 2, 'foto': {}}
+      ])
+    ];
     await x.store.tarik(_sesi);
     final t = WoLokal.gabung(await x.store.doc(_sesi)).single;
-    await x.store.simpanPekerjaan(_sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'}, {'SEBELUM': '/hp/a.jpg'});
+    await x.store
+        .simpanPekerjaan(_sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'}, {'SEBELUM': '/hp/a.jpg'});
     await x.store.hapusPekerjaan(_sesi, 't1', {'tlId': 'tl-1'});
     expect(await x.store.jumlahTertunda(_sesi.userId), 0, reason: 'pekerjaan + foto belum terkirim dibuang');
     await x.store.hapusPekerjaan(_sesi, 't1', {'tlId': 'srv-1', 'revision': 2});
@@ -344,5 +518,21 @@ void main() {
     await x.store.batalkanWo(_sesi, 't1');
     expect(await x.store.jumlahTertunda(_sesi.userId), 0);
     expect(WoLokal.peta(await x.store.doc(_sesi), 'lokal'), isEmpty);
+  });
+
+  test('30 Nov 2026 WoStore: FIELD_WAJIB menyebut isian yang kosong (kolom dari server) di kartu pekerjaan', () async {
+    final x = _konteks();
+    x.srv['wo'] = [_wo('t1', 'DIKERJAKAN')];
+    await x.store.tarik(_sesi);
+    final t = WoLokal.gabung(await x.store.doc(_sesi)).single;
+    await x.store.simpanPekerjaan(_sesi, t, 'tl-1', {'koordinat': '-3.01, 106.51', 'diameter': 30}, {'pekerjaan': 'Tebang Sedang'}, {});
+    x.galat['simpanPekerjaanWo'] = ['FIELD_WAJIB'];
+    x.galatKolom['simpanPekerjaanWo'] = 'koordinat';
+    await x.store.kirim(_sesi);
+    final p = WoLokal.daftar(WoLokal.gabung(await x.store.doc(_sesi)).single['pekerjaanWo']).single;
+    expect(teksWo(p[HartekLokal.galat]), "Isian wajib 'Koordinat pekerjaan' masih kosong. Lengkapi lalu simpan lagi.");
+    // kode tanpa kolom tetap pesan umum (kompatibel APK / modul lain)
+    expect(pesanWo('FIELD_WAJIB'), 'Ada isian wajib yang masih kosong. Lengkapi lalu simpan lagi.');
+    expect(pesanWo('FIELD_WAJIB', kolom: 'rincian'), contains('Daftar pekerjaan'));
   });
 }

@@ -66,7 +66,11 @@ void main() {
         dikirim.add('${data.containsKey('catatan')} ${data['revision']}');
         return <String, dynamic>{};
       },
-      temuan: {'temuanId': 'temuan-2', 'kodeTemuan': 'IJR-002', 'wo': {'status': ''}},
+      temuan: {
+        'temuanId': 'temuan-2',
+        'kodeTemuan': 'IJR-002',
+        'wo': {'status': ''}
+      },
       timId: 'tim-9',
       namaTim: 'ROW 09',
       catatan: '',
@@ -86,10 +90,24 @@ void main() {
         );
     Future<Map<String, dynamic>> api(String aksi, Map<String, dynamic> data) async {
       panggilan++;
-      return {'kursor': 'k', 'tim': [{'timId': 'tim-1', 'nama': 'ROW 01', 'jenis': 'ROW'}], 'temuan': []};
+      return {
+        'kursor': 'k',
+        'tim': [
+          {'timId': 'tim-1', 'nama': 'ROW 01', 'jenis': 'ROW'}
+        ],
+        'temuan': []
+      };
     }
 
-    final ada = await timTujuanWo(userId: 'u1', api: api, store: store({'tim': [{'timId': 'tim-7', 'nama': 'HARTEK 07', 'jenis': 'HARTEK'}], 'temuan': []}));
+    final ada = await timTujuanWo(
+        userId: 'u1',
+        api: api,
+        store: store({
+          'tim': [
+            {'timId': 'tim-7', 'nama': 'HARTEK 07', 'jenis': 'HARTEK'}
+          ],
+          'temuan': []
+        }));
     expect(ada.map((x) => x['timId']), ['tim-7']);
     expect(panggilan, 0);
     final kosong = await timTujuanWo(userId: 'u1', api: api, store: store(null));

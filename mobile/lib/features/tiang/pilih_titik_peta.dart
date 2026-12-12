@@ -6,8 +6,8 @@ import 'package:latlong2/latlong.dart';
 import '../../core/gps.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/sisi_widgets.dart';
+import '../../core/peta_tile.dart';
 
-const _urlOsm = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const _urlSatelit = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const _paketApp = 'id.co.pln.toboali.sisi_row';
 /// Citra Esri di luar kota tidak punya ubin lebih dekat dari zoom 17 (tampil "Map data not yet available"): di atasnya ubin diperbesar.
@@ -65,7 +65,7 @@ class _PilihTitikPetaScreenState extends State<PilihTitikPetaScreen> {
             onPositionChanged: (k, _) => _tengah = k.center,
           ),
           children: [
-            TileLayer(urlTemplate: _satelit ? _urlSatelit : _urlOsm, userAgentPackageName: _paketApp, maxNativeZoom: _satelit ? _zoomEsriMaks : 19, maxZoom: 21),
+            TileLayer(urlTemplate: _satelit ? _urlSatelit : PetaTile.alamat(PetaTile.diingat), userAgentPackageName: _paketApp, tileProvider: _satelit ? PetaTile.penyediaSatelit : PetaTile.penyediaApp, maxNativeZoom: _satelit ? _zoomEsriMaks : 19, maxZoom: 21),
             MarkerLayer(markers: [
               if (widget.terdaftar != null)
                 Marker(point: widget.terdaftar!, width: 28, height: 28, child: const Icon(Icons.flag_rounded, color: AppColors.accent600, size: 26)),

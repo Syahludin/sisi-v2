@@ -1399,8 +1399,10 @@ class _InsDuScreenState extends State<InsDuScreen> {
     return Scaffold(
         backgroundColor: Colors.transparent, // v1.0.19: latar bg-sisi
         body: SafeArea(
+          top: false, // zona hijau header menutup status bar (Hijau Mengalir)
           bottom: false,
           child: HalamanHeaderTetap(
+            menempel: true,
             // v1.0.28: header tetap, isi bergulir
             header: _headerHalaman(),
             lebarMaks: 680,

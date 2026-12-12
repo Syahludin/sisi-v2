@@ -4,7 +4,9 @@ import 'package:sisi_row/core/api_client.dart';
 import 'package:sisi_row/features/gudang/gudang_model.dart';
 import 'package:sisi_row/features/gudang/stok_yandal_view.dart';
 
-Map<String, dynamic> _json({String? status, List<Map<String, dynamic>> selisih = const [], bool boleh = false, List<Map<String, dynamic>> saldo = const []}) => {
+Map<String, dynamic> _json(
+        {String? status, List<Map<String, dynamic>> selisih = const [], bool boleh = false, List<Map<String, dynamic>> saldo = const []}) =>
+    {
       'shift': {'tanggal': '2026-11-03', 'no': 1},
       'pemeriksaan': status == null ? null : {'pemeriksaanId': 'p1', 'status': status, 'selisih': selisih},
       'saldo': saldo,
@@ -111,7 +113,8 @@ void main() {
   testWidgets('kolom daya hanya angka; status MCB berupa tombol segmen (bukan dropdown); tombol Tambah MCB tegas', (t) async {
     data = () => _json();
     await pasang(t);
-    expect(t.widget<FilledButton>(find.byKey(const Key('tambah-mcb'))).onPressed, isNotNull, reason: 'tombol terisi (FilledButton), bukan outline transparan');
+    expect(t.widget<FilledButton>(find.byKey(const Key('tambah-mcb'))).onPressed, isNotNull,
+        reason: 'tombol terisi (FilledButton), bukan outline transparan');
     await t.tap(find.byKey(const Key('tambah-mcb')));
     await t.pumpAndSettle();
     await t.enterText(find.descendant(of: find.byKey(const Key('in-daya')), matching: find.byType(TextField)), '2A5x');
@@ -136,7 +139,10 @@ void main() {
   });
 
   testWidgets('merk dipilih dari master (bottom sheet), tidak diketik; master kosong = ketik bebas seperti dulu', (t) async {
-    data = () => {..._json(), 'merkMcb': ['Hager', 'Schneider']};
+    data = () => {
+          ..._json(),
+          'merkMcb': ['Hager', 'Schneider']
+        };
     await pasang(t);
     await t.tap(find.byKey(const Key('tambah-mcb')));
     await t.pumpAndSettle();
@@ -211,11 +217,15 @@ void main() {
     await t.tap(find.byKey(const Key('simpan-pemakaian')));
     await t.pumpAndSettle(const Duration(seconds: 3));
     final p = dipakai.single;
-    expect([p.pemakaianId, p.daya, p.merk, p.statusMcb, p.nomorMeter, p.keperluan, p.fotoPath], ['id-0', '2A', 'Schneider', 'Baru', '14512345678', 'Ganti MCB rusak', '/tmp/foto.jpg']);
+    expect([p.pemakaianId, p.daya, p.merk, p.statusMcb, p.nomorMeter, p.keperluan, p.fotoPath],
+        ['id-0', '2A', 'Schneider', 'Baru', '14512345678', 'Ganti MCB rusak', '/tmp/foto.jpg']);
   });
 
   testWidgets('keperluan pemakaian dipilih dari master (bottom sheet), tidak diketik', (t) async {
-    data = () => {..._json(status: 'COCOK', boleh: true, saldo: _saldo), 'keperluanMcb': ['Ganti MCB Rusak', 'Pasang Baru']};
+    data = () => {
+          ..._json(status: 'COCOK', boleh: true, saldo: _saldo),
+          'keperluanMcb': ['Ganti MCB Rusak', 'Pasang Baru']
+        };
     await pasang(t);
     await t.tap(find.byKey(const Key('catat-pemakaian')));
     await t.pumpAndSettle();

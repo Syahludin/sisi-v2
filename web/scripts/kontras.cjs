@@ -40,6 +40,11 @@ const PASANGAN = [
   ['#fff', 'latar-dasar', 4.5], ['di-aksen', 'accent-600', 4.5], ['accent-700', 'accent-100', 4.5],
   ['red-700', 'red-100', 4.5], ['red-700', 'putih', 4.5], ['success-700', 'success-100', 4.5], ['brand-700', 'brand-100', 4.5],
   ['bar-teks', 'bar-latar', 4.5], ['bar-redup', 'bar-latar', 4.5], ['bar-garis', 'bar-latar', 3], ['di-aksen', 'accent-600', 4.5],
+  // 60-30-10 Hijau Mengalir (spec 2026-11-21 §3): teks di zona hijau, teks emas di gading, status Diteruskan, avatar emas
+  ['di-hijau', 'zona-hijau', 4.5], ['di-hijau-redup', 'zona-hijau', 4.5], ['emas', 'zona-hijau', 4.5],
+  ['angka-bahaya-di-hijau', 'zona-hijau', 4.5], ['emas-teks', 'gading', 4.5], ['emas-teks', 'gading-terang', 4.5],
+  ['neutral-900', 'gading-terang', 4.5], ['neutral-500', 'gading', 4.5], ['brand-700', 'gading', 4.5],
+  ['status-terus-teks', 'status-terus-latar', 4.5], ['di-aksen', 'emas', 4.5],
 ];
 
 function periksa(css) {

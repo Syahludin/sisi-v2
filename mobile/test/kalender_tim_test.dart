@@ -12,7 +12,6 @@ void main() {
       {'tanggal': '2026-10-22', 'jenis': 'LAIN'},
     ]);
     expect(t.keys, ['2026-10-21']);
-    expect([for (final x in t['2026-10-21']!) (x.warna, x.jumlah)],
-        [(WarnaKalender.pekerjaan, 1), (WarnaKalender.padam, 2), (WarnaKalender.wo, 1)]);
+    expect([for (final x in t['2026-10-21']!) (x.warna, x.jumlah)], [(WarnaKalender.pekerjaan, 1), (WarnaKalender.padam, 2), (WarnaKalender.wo, 1)]);
   });
 }

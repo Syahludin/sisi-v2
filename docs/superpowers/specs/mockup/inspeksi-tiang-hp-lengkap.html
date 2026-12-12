@@ -1,0 +1,431 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup HP lengkap — Penginputan Tiang Inspeksi Jaringan</title><style>
+*{box-sizing:border-box}
+body{background:#dfe9e3;margin:0;padding:18px 10px 40px;font:13px/1.5 "Segoe UI",system-ui,sans-serif;color:#12211b}
+.atasan{max-width:860px;margin:0 auto 14px;text-align:center}
+.atasan h1{font-size:18px;margin:0 0 4px;color:#0f6b45}
+.atasan p{margin:0 0 10px;color:#5c6f66;font-size:12px}
+.nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.nav button{border:1px solid #c8dbd0;background:#fff;color:#0f6b45;border-radius:99px;padding:6px 11px;font:800 11px "Segoe UI";cursor:pointer}
+.nav button.on{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.pusat{max-width:430px;margin:0 auto}
+.hp{background:#0b1913;border-radius:32px;padding:10px;box-shadow:0 18px 40px rgba(10,30,20,.30)}
+.layar{background:#eef4f0;border-radius:24px;overflow:hidden;height:780px;display:flex;flex-direction:column;position:relative}
+.hd{background:linear-gradient(150deg,#0f6b45,#14855a 55%,#0a4d31);color:#fff;padding:15px 16px 20px;border-radius:0 0 24px 24px;position:relative;flex:0 0 auto}
+.hd:after{content:"";position:absolute;left:16px;right:16px;bottom:8px;height:2px;background:linear-gradient(90deg,rgba(201,162,39,.95),transparent)}
+.hd .kembali{position:absolute;right:14px;top:14px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:5px 10px;font:800 11px "Segoe UI";cursor:pointer}
+.kick{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.78;font-weight:900}
+.jud{font-size:18px;font-weight:900;margin-top:3px}
+.sub{font-size:11.5px;opacity:.86;margin-top:3px}
+.bodi{padding:12px 12px 18px;overflow:auto;flex:1}
+.kartu{background:#fff;border:1px solid #e2ebe6;border-radius:15px;padding:12px;margin-bottom:10px}
+.kartu b{font-size:13px}
+.kartu.pintu{border-color:#e2c65a;background:#fffdf3}
+.kartu.peringatan{border-color:#e2c65a;background:#fffbea}
+.kartu.tolak{border-color:#f3c1bd;background:#fdf4f3}
+.kecil{font-size:10.5px;color:#5c6f66}
+.lbl{font-size:9.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#657a70;margin-bottom:4px}
+.angka{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.angka div{background:#f3f8f5;border-radius:11px;padding:8px;text-align:center}
+.angka b{display:block;font-size:16px;color:#0f6b45}
+.angka span{font-size:9.5px;color:#5c6f66;font-weight:700}
+.baris{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #e2ebe6;border-radius:14px;padding:11px 12px;margin-bottom:9px;cursor:pointer}
+.baris .no{width:26px;height:26px;border-radius:8px;background:#eef4f0;color:#0f6b45;font:900 10px "Segoe UI";display:grid;place-items:center;flex:0 0 26px}
+.baris .nm{flex:1}
+.baris .nm b{font-size:12.5px}
+.chip{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#e7f1ec;color:#0f6b45;white-space:nowrap}
+.chip.mrh{background:#fdeceb;color:#b3261e}.chip.abu{background:#eef1ef;color:#657a70}.chip.emas{background:#fdf6dc;color:#7a5c00}
+.pil-saring{display:flex;gap:6px;margin-bottom:10px}
+.pil-saring span{flex:1;text-align:center;font:800 11px "Segoe UI";padding:8px;border-radius:11px;background:#fff;border:1px solid #e2ebe6;color:#5c6f66;cursor:pointer}
+.pil-saring span.on{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.cari{display:flex;gap:6px;margin-bottom:10px}
+.cari input{flex:1;border:1px solid #d6e6de;border-radius:11px;padding:10px;font-size:12px}
+.cari button{border:0;border-radius:11px;background:#0f6b45;color:#fff;font:800 11px "Segoe UI";padding:0 12px;cursor:pointer}
+.bt{display:block;width:100%;margin-top:9px;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,#0f6b45,#14855a);color:#fff;font:900 13.5px "Segoe UI";cursor:pointer}
+.bt.garis{background:#fff;color:#0f6b45;border:1.5px solid #cfe3d8}
+.bt.kcl{padding:10px;font-size:11.5px}
+.bt.mrh{background:#b3261e}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gps{display:flex;align-items:center;gap:10px}
+.gps .tit{width:38px;height:38px;border-radius:12px;background:#e7f1ec;display:grid;place-items:center;font-size:18px}
+.gps .tit.kosong{background:#fdeceb}
+.gps .isi{flex:1}
+.gps .isi b{font-size:12px;font-family:Consolas,monospace}
+.mini{border:1.5px solid #cfe3d8;background:#fff;color:#0f6b45;border-radius:10px;padding:7px 9px;font:800 10.5px "Segoe UI";cursor:pointer}
+.slot{border-radius:13px;border:1.5px dashed #cfdfd6;background:#fbfdfc;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8aa196;font:800 10px/1.3 "Segoe UI";cursor:pointer;text-align:center}
+.slot .ik{font-size:20px}
+.slot.punya{border:1.5px solid #0f6b45;background:linear-gradient(140deg,#d9efe3,#a9d6bf);color:#0b3f2b}
+.slot.wajib{border-color:#d9534f;color:#b3261e;background:#fdf4f4}
+.pilihan{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pilihan button{border:1.5px solid #e0e9e4;border-radius:12px;padding:11px 6px;font:800 11.5px "Segoe UI";background:#fbfdfc;color:#5c6f66;cursor:pointer}
+.pilihan button.on{border-color:#0f6b45;color:#0f6b45;background:#f2faf6}
+.pilihan button.on.mrh{border-color:#b3261e;color:#8f1d18;background:#fdf4f3}
+textarea,.kol input{border:1px solid #e0e9e4;border-radius:9px;padding:8px 9px;font:11.5px "Segoe UI";background:#fff;width:100%}
+textarea{min-height:56px;resize:vertical;margin-top:8px}
+.grp{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2ebe6;border-radius:13px;padding:11px 12px;margin:9px 0 8px;cursor:pointer;user-select:none}
+.grp b{flex:1;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#0f6b45}
+.grp .n{font-size:10px;font-weight:900;color:#657a70;background:#f1f6f3;border-radius:99px;padding:2px 8px}
+.grp .n.lengkap{background:#e7f1ec;color:#0f6b45}
+.grp .ar{color:#0f6b45;font-weight:900;font-size:13px;transition:transform .15s}
+.grp.buka .ar{transform:rotate(90deg)}
+.it{background:#fff;border:1px solid #e2ebe6;border-radius:15px;padding:11px 12px;margin-bottom:9px}
+.it.temuan{border-color:#e7b9b5;background:#fffaf9}
+.it.galat{border-color:#d9534f;box-shadow:0 0 0 2px rgba(217,83,79,.12)}
+.it .atas{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.it .lb{flex:1;font-size:12.5px;font-weight:800;line-height:1.35}
+.fs{font-size:9.5px;font-weight:800;color:#7a5c00;background:#fdf6dc;border-radius:6px;padding:2px 6px}
+.ops{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ops button{display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid #e0e9e4;border-radius:11px;padding:8px 4px;font:800 10.5px/1.1 "Segoe UI";color:#5c6f66;background:#fbfdfc;cursor:pointer;min-height:44px}
+.ops .bx{width:16px;height:16px;flex:0 0 16px;border-radius:5px;border:2px solid #c3d3ca;background:#fff;display:grid;place-items:center;font-size:10px;color:#fff}
+.ops button[data-on="1"]{border-color:#0f6b45;color:#0f6b45;background:#f2faf6}
+.ops button[data-on="1"] .bx{background:#0f6b45;border-color:#0f6b45}
+.ops button[data-on="2"]{border-color:#b3261e;color:#8f1d18;background:#fdf4f3}
+.ops button[data-on="2"] .bx{background:#b3261e;border-color:#b3261e}
+.ops button[data-on="3"]{border-color:#8b9a92;color:#5c6f66;background:#f5f8f6}
+.ops button[data-on="3"] .bx{background:#8b9a92;border-color:#8b9a92}
+.tam{border-top:1px dashed #e5ede9;margin-top:10px;padding-top:10px;display:flex;gap:9px;align-items:flex-start}
+.foto{width:56px;height:56px;flex:0 0 56px;border-radius:13px;border:1.5px dashed #d9534f;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fdf4f4;color:#b3261e;font:800 9px/1.2 "Segoe UI";cursor:pointer}
+.foto.punya{border:1.5px solid #b3261e;background:linear-gradient(140deg,#fdeceb,#f7cfcb);color:#8f1d18}
+.foto .ik{font-size:17px}
+.kol{flex:1;display:flex;flex-direction:column;gap:6px}
+.kol .jml{display:flex;gap:6px;align-items:center}
+.kol .jml input{width:60px;text-align:center;font-weight:800}
+.kol .jml span{font-size:10px;color:#657a70;font-weight:700}
+.gagal{background:#fdecea;border:1px solid #f3c1bd;color:#8f1d18;border-radius:12px;padding:10px 12px;font-size:11.5px;font-weight:700;margin:0 0 10px}
+.lengket{position:sticky;bottom:-18px;background:linear-gradient(transparent,#eef4f0 30%);padding-top:12px;margin:0 -12px -18px;padding:12px 12px 14px}
+.progres{height:6px;background:#dfeae4;border-radius:99px;overflow:hidden;margin-top:6px}
+.progres i{display:block;height:100%;background:linear-gradient(90deg,#0f6b45,#c9a227)}
+table.rk{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}
+table.rk td{padding:6px 2px;border-bottom:1px solid #edf2ef}
+table.rk td:last-child{text-align:right;font-weight:800}
+.peta{height:250px;border-radius:14px;background:
+  radial-gradient(circle at 30% 40%,#cfe6d7 0 14%,transparent 15%),
+  radial-gradient(circle at 70% 70%,#d6ead9 0 18%,transparent 19%),
+  linear-gradient(115deg,transparent 46%,#f4e3a6 46% 50%,transparent 50%),
+  #e4efe8;position:relative;overflow:hidden;cursor:crosshair}
+.peta .pin{position:absolute;transform:translate(-50%,-100%);font-size:26px;pointer-events:none}
+.peta .tg{position:absolute;width:9px;height:9px;border-radius:50%;background:#0f6b45;border:2px solid #fff;transform:translate(-50%,-50%)}
+.toast{position:absolute;left:14px;right:14px;bottom:16px;background:#12211b;color:#fff;border-radius:12px;padding:10px 12px;font-size:11.5px;font-weight:700;display:none;z-index:8}
+.toast.buka{display:block}
+.info{max-width:430px;margin:14px auto 0;background:#fff;border:1px solid #dbe8e2;border-radius:14px;padding:12px 14px;font-size:12px}
+.info b{color:#0f6b45}
+</style></head><body>
+<div class="atasan">
+  <h1>Mockup HP — Penginputan Tiang Inspeksi Jaringan</h1>
+  <p>Mengikuti desain <code>2026-12-01-realisasi-tiang-design.md</code> · Hijau Rimba · semua tombol bisa diketuk. Lompat langsung ke layar:</p>
+  <div class="nav" id="nav"></div>
+</div>
+<div class="pusat"><div class="hp"><div class="layar">
+  <div class="hd"><div class="kick" id="kick"></div><div class="jud" id="jud"></div><div class="sub" id="sub"></div><button class="kembali" id="kembali" onclick="mundur()">‹ Kembali</button></div>
+  <div class="bodi" id="bodi"></div>
+  <div class="toast" id="toast"></div>
+</div></div></div>
+<div class="info" id="info"></div>
+
+<script>
+/* ================= data contoh ================= */
+const MASTER = [ // db_Checklist_Tiang (dikelompokkan, pakai_jumlah + satuan)
+ {k:'Isolator', items:[
+   {id:'01', label:'Isolator Fasa R', fasa:'Jalan', jumlah:true, satuan:'Titik'},
+   {id:'02', label:'Isolator Fasa S', fasa:'Tengah', jumlah:true, satuan:'Titik'},
+   {id:'03', label:'Isolator Fasa T', fasa:'Hutan', jumlah:true, satuan:'Titik'}]},
+ {k:'Andongan', items:[
+   {id:'04', label:'Andongan Fasa R', fasa:'Jalan'},
+   {id:'05', label:'Andongan Fasa S', fasa:'Tengah'},
+   {id:'06', label:'Andongan Fasa T', fasa:'Hutan'}]},
+ {k:'ROW', items:[
+   {id:'07', label:'ROW Antar Gawang', jumlah:true, satuan:'Gwg'},
+   {id:'08', label:'ROW Akar Merambat', jumlah:true, satuan:'Titik'}]},
+ {k:'Perlengkapan', items:[
+   {id:'09', label:'Traves'},
+   {id:'10', label:'Top Ties'}]},
+ {k:'Konduktor', items:[
+   {id:'11', label:'Kondisi Konduktor Fasa R', fasa:'Jalan', jumlah:true, satuan:'M'},
+   {id:'12', label:'Kondisi Konduktor Fasa S', fasa:'Tengah', jumlah:true, satuan:'M'},
+   {id:'13', label:'Kondisi Konduktor Fasa T', fasa:'Hutan', jumlah:true, satuan:'M'}]}
+];
+const SEMUA = MASTER.flatMap(g=>g.items);
+
+const PENYULANG = [
+ {id:'r1', nama:'Palas', tier:'Tier 1', section:'PMT Palas - ACR Palas', segmen:'PLS-C0215', target:20},
+ {id:'r2', nama:'Palas', tier:'Tier 1', section:'ACR Palas - LBS Delas', segmen:'PLS-C0216', target:16},
+ {id:'r3', nama:'Palas', tier:'Tier 1', section:'LBS Delas - LBS Nyelanding', segmen:'PLS-C0217', target:14}
+];
+// tiang menurut urutan jalur (tiang_sirkuit.posisi); hasil = null bila belum diperiksa
+const TIANG = {
+ r1:[
+  {no:'B0068', jalur:1, ver:'TERVERIFIKASI', lat:-3.00412, lng:106.45210, hasil:'BAIK', temuan:0, urut:1},
+  {no:'B0069', jalur:2, ver:'TERVERIFIKASI', lat:-3.00468, lng:106.45262, hasil:'PERLU_PERBAIKAN', temuan:2, urut:2},
+  {no:'B0070', jalur:3, ver:'BELUM', lat:-3.00519, lng:106.45318, hasil:'BAIK', temuan:0, urut:3},
+  {no:'B0071', jalur:4, ver:'TERVERIFIKASI', lat:-3.00577, lng:106.45369, hasil:null},
+  {no:'B0072', jalur:5, ver:'TERVERIFIKASI', lat:-3.00630, lng:106.45421, hasil:null},
+  {no:'B0073', jalur:6, ver:'BELUM', lat:null, lng:null, hasil:null},
+  {no:'B0074', jalur:7, ver:'TERVERIFIKASI', lat:-3.00741, lng:106.45530, hasil:null}
+ ],
+ r2:[
+  {no:'B0091', jalur:1, ver:'TERVERIFIKASI', lat:-3.01102, lng:106.46011, hasil:'BAIK', temuan:0, urut:1},
+  {no:'B0092', jalur:2, ver:'TERVERIFIKASI', lat:null, lng:null, hasil:'PERLU_PERBAIKAN', temuan:1, urut:2},
+  {no:'B0093', jalur:3, ver:'TERVERIFIKASI', lat:-3.01218, lng:106.46130, hasil:null}
+ ],
+ r3:[
+  {no:'B0120', jalur:1, ver:'TERVERIFIKASI', lat:-3.02010, lng:106.47002, hasil:null},
+  {no:'B0121', jalur:2, ver:'BELUM', lat:-3.02066, lng:106.47058, hasil:null}
+ ]
+};
+const HASIL_LABEL = {BAIK:'Baik', PERLU_PERBAIKAN:'Perlu Perbaikan', TIDAK_DITEMUKAN:'Tidak Ditemukan'};
+
+/* ================= keadaan ================= */
+let layar='laporan', riwayat=[];
+let rId='r1', tNo='B0071';
+let saring='belum';
+let terbuka=new Set(['Isolator']);
+let form=null;   // isian identitas tiang yang sedang dibuka
+let isian={}, galat=new Set(), galatIdentitas=[];
+let terakhirSimpan=null;
+let urutInspeksi=4, nomorTemuan=7, selesai=false;
+
+const el=id=>document.getElementById(id);
+const pny=()=>PENYULANG.find(p=>p.id===rId);
+const tng=()=>TIANG[rId].find(t=>t.no===tNo);
+function kepala(k,j,s){el('kick').textContent=k;el('jud').textContent=j;el('sub').textContent=s;el('kembali').style.display=riwayat.length?'block':'none';}
+function ke(l){riwayat.push(layar);layar=l;render();el('bodi').scrollTop=0;}
+function mundur(){layar=riwayat.pop()||'laporan';render();}
+function toast(t){const e=el('toast');e.textContent=t;e.classList.add('buka');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('buka'),2600);}
+function info(h){el('info').innerHTML=h;}
+
+/* jarak (meter) — di server memakai jarak rute jalan; di mockup haversine x 1,15 */
+function hav(a,b){const R=6371000,r=x=>x*Math.PI/180;const dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function rekap(id){
+  const isi=TIANG[id].filter(t=>t.hasil).sort((a,b)=>a.jalur-b.jalur);
+  const ditemukan=isi.filter(t=>t.hasil!=='TIDAK_DITEMUKAN');
+  let m=0;for(let i=1;i<ditemukan.length;i++){if(ditemukan[i].lat&&ditemukan[i-1].lat)m+=hav(ditemukan[i-1],ditemukan[i])*1.15;}
+  return {isi, jml:isi.length, km:m/1000, temuan:isi.reduce((s,t)=>s+(t.temuan||0),0),
+    penghubung:isi.filter(t=>t.ver!=='TERVERIFIKASI').length,
+    tanpaKoord:ditemukan.filter(t=>!t.lat), awal:ditemukan[0], akhir:ditemukan[ditemukan.length-1]};
+}
+const fmtKm=k=>k.toFixed(2).replace('.',',');
+const koord=t=>t&&t.lat?`${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}`:'—';
+
+/* ================= render ================= */
+const LAYAR={laporan:'1 Laporan',penyulang:'2 Penyulang',tiang:'3 Daftar Tiang',identitas:'4 Identitas Tiang',peta:'4b Pilih di Peta',checklist:'5 Checklist',ringkas:'6 Tersimpan',selesai:'7 Selesaikan'};
+function renderNav(){el('nav').innerHTML=Object.entries(LAYAR).map(([k,v])=>`<button class="${k===layar?'on':''}" onclick="lompat('${k}')">${v}</button>`).join('');}
+function lompat(k){if((k==='identitas'||k==='peta'||k==='checklist')&&!form)bukaTiang('B0071',true);riwayat=k==='laporan'?[]:['laporan'];layar=k;render();}
+function render(){renderNav();({laporan:rLaporan,penyulang:rPenyulang,tiang:rTiang,identitas:rIdentitas,peta:rPeta,checklist:rChecklist,ringkas:rRingkas,selesai:rSelesai})[layar]();}
+
+/* ---- 1. Laporan Harian ---- */
+function rLaporan(){
+  riwayat=[];
+  kepala('Laporan Harian','Inspeksi Jaringan','INSPEKSI 01 · ULP TOBOALI · Rabu, 2 Des 2026');
+  const rs=PENYULANG.map(p=>({p,r:rekap(p.id)}));
+  const tot=rs.reduce((a,x)=>({j:a.j+x.r.jml,k:a.k+x.r.km,t:a.t+x.r.temuan}),{j:0,k:0,t:0});
+  const target=PENYULANG.reduce((s,p)=>s+p.target,0);
+  el('bodi').innerHTML=`
+   <div class="kartu"><div class="lbl">Laporan hari ini ${selesai?'· <span class="chip">SELESAI</span>':''}</div>
+     <div class="angka"><div><b>${tot.j}</b><span>tiang</span></div><div><b>${fmtKm(tot.k)}</b><span>km rute</span></div><div><b>${tot.t}</b><span>temuan</span></div></div>
+     <div class="progres"><i style="width:${Math.round(tot.j/target*100)}%"></i></div>
+     <div class="kecil" style="margin-top:4px">${tot.j}/${target} tiang target · ${Math.round(tot.j/target*100)}%</div>
+     <button class="bt ${selesai?'garis':''}" onclick="ke('selesai')">${selesai?'Lihat Hasil Penutupan':'Selesaikan Pekerjaan'}</button></div>
+   <div class="kartu pintu"><div class="kecil" style="color:#7a5c00;font-weight:900">INSPEKSI TIANG</div>
+     <b>Periksa tiang per item</b>
+     <div class="kecil">Isolator · Andongan · ROW · Perlengkapan · Konduktor. Temuan dibuat otomatis dari item "Ada Temuan".</div>
+     <button class="bt" ${selesai?'disabled style="opacity:.5"':''} onclick="ke('penyulang')">Buka Inspeksi Tiang</button></div>
+   <div class="lbl" style="margin:12px 2px 6px">Realisasi per section</div>
+   ${rs.map(({p,r})=>`<div class="kartu"><b>${p.section}</b><div class="kecil">${p.nama} · ${p.tier} · segmen ${p.segmen}</div>
+     <div class="kecil" style="margin-top:4px">${r.jml} tiang · ${fmtKm(r.km)} km · ${r.temuan} temuan
+     ${r.penghubung?` · <span class="chip emas">${r.penghubung} penghubung</span>`:''}</div></div>`).join('')}`;
+  info('<b>Layar 1 — Laporan Harian.</b> Angka tiang, km, temuan dihitung dari tiang yang diinspeksi (<code>insjar_tiang</code>), bukan isian manual. Tanda <i>penghubung</i> = tiang belum terverifikasi.');
+}
+
+/* ---- 2. Pilih penyulang ---- */
+function rPenyulang(){
+  kepala('Inspeksi Tiang','Pilih Penyulang / Section','Rabu, 2 Des 2026 · '+PENYULANG.length+' section rencana');
+  el('bodi').innerHTML=PENYULANG.map(p=>{const r=rekap(p.id);return `
+   <div class="baris" onclick="rId='${p.id}';saring='belum';ke('tiang')"><div class="nm"><b>${p.section}</b>
+     <div class="kecil">${p.nama} · ${p.tier} · ${p.segmen} · ${r.jml}/${p.target} tiang</div>
+     <div class="progres"><i style="width:${r.jml/p.target*100}%"></i></div></div>
+     <span class="chip ${r.jml?'':'abu'}">${r.jml?r.temuan+' temuan':'belum'}</span></div>`;}).join('');
+  info('<b>Layar 2.</b> Petugas memilih realisasi (penyulang + section). Ketuk salah satu.');
+}
+
+/* ---- 3. Daftar tiang ---- */
+function rTiang(){
+  const p=pny(), list=TIANG[rId], r=rekap(rId);
+  const belum=list.filter(t=>!t.hasil), sudah=list.filter(t=>t.hasil);
+  kepala(p.nama+' · '+p.tier,p.section,'Segmen '+p.segmen+' · '+r.jml+' tiang · '+fmtKm(r.km)+' km');
+  const tampil=saring==='belum'?belum:sudah;
+  el('bodi').innerHTML=`
+   <div class="cari"><input id="cariNo" placeholder="Cari / ketik nomor tiang…"><button onclick="cariTiang()">Cari</button><button onclick="toast('Memindai QR/label tiang… (contoh: B0072)');setTimeout(()=>bukaTiang('B0072'),900)">⌗ Pindai</button></div>
+   <div class="pil-saring"><span class="${saring==='belum'?'on':''}" onclick="saring='belum';render()">Belum ${belum.length}</span><span class="${saring==='sudah'?'on':''}" onclick="saring='sudah';render()">Terperiksa ${sudah.length}</span></div>
+   ${tampil.length?'':'<div class="kartu kecil">Tidak ada tiang di daftar ini.</div>'}
+   ${tampil.map(t=>`<div class="baris" onclick="bukaTiang('${t.no}')"><div class="no">${t.jalur}</div>
+     <div class="nm"><b>${t.no}</b><div class="kecil">${t.hasil?`urutan periksa ${t.urut} · ${t.temuan||0} temuan`:(t.lat?'koordinat aset ada':'belum ada koordinat')}</div></div>
+     ${t.ver!=='TERVERIFIKASI'?'<span class="chip emas">penghubung</span>':''}
+     ${t.hasil?`<span class="chip ${t.hasil==='BAIK'?'':'mrh'}">${HASIL_LABEL[t.hasil]}</span>`:'<span class="chip abu">periksa ›</span>'}</div>`).join('')}
+   <button class="bt garis kcl" onclick="toast('Tiang di luar daftar → buka form Data Awal Tiang (modul Verifikasi), lalu kembali ke sini.')">＋ Tiang tidak ada di daftar</button>`;
+  info('<b>Layar 3.</b> Daftar tiang menurut <b>urutan jalur</b> (nomor kotak kiri). Coba ketik <code>B0073</code> lalu Cari — tiang belum terverifikasi tetap boleh diperiksa (jadi <i>penghubung</i>).');
+}
+function cariTiang(){const v=(el('cariNo').value||'').trim().toUpperCase();const t=TIANG[rId].find(x=>x.no===v);if(!t){toast('Tiang '+(v||'?')+' tidak ada di section ini.');return;}bukaTiang(v);}
+function bukaTiang(no,diam){
+  tNo=no;const t=tng();
+  form={gps:t.lat?{lat:t.lat+0.00002,lng:t.lng-0.00001,akurasi:6,sumber:'GPS'}:null,fotoTiang:!!t.hasil,fotoKepala:!!t.hasil,
+        ditemukan:t.hasil!=='TIDAK_DITEMUKAN',ket:''};
+  isian={};galat.clear();galatIdentitas=[];
+  if(t.hasil){SEMUA.forEach(x=>isian[x.id]={status:'Baik'});}
+  if(!diam)ke('identitas');
+}
+
+/* ---- 4. Identitas tiang ---- */
+function rIdentitas(){
+  const p=pny(),t=tng(),f=form;
+  kepala('Tiang '+t.no+' · jalur '+t.jalur,'Identitas Tiang',p.section);
+  el('bodi').innerHTML=`
+   ${galatIdentitas.length?`<div class="gagal">Belum bisa lanjut: ${galatIdentitas.join(', ')}.</div>`:''}
+   ${t.ver!=='TERVERIFIKASI'?`<div class="kartu peringatan"><b>Tiang belum terverifikasi</b><div class="kecil">Tetap boleh diperiksa. Dicatat sebagai <b>penghubung</b>; tanda hilang otomatis setelah tiang diverifikasi di modul Verifikasi Tiang.</div></div>`:''}
+   <div class="kartu"><div class="lbl">Tiang ditemukan di lapangan?</div>
+     <div class="pilihan"><button class="${f.ditemukan?'on':''}" onclick="form.ditemukan=true;render()">Ya, ditemukan</button>
+       <button class="${!f.ditemukan?'on mrh':''}" onclick="form.ditemukan=false;render()">Tidak ditemukan</button></div>
+     ${!f.ditemukan?`<textarea placeholder="Keterangan (wajib): mis. tiang sudah dibongkar / lokasi tidak sesuai" oninput="form.ket=this.value">${f.ket}</textarea>`:''}
+   </div>
+   <div class="kartu"><div class="lbl">Koordinat saat diperiksa</div>
+     <div class="gps"><div class="tit ${f.gps?'':'kosong'}">${f.gps?'📍':'⚠'}</div>
+       <div class="isi">${f.gps?`<b>${koord(f.gps)}</b><div class="kecil">${f.gps.sumber==='GPS'?'GPS ±'+f.gps.akurasi+' m':'dipilih di peta'}</div>`:'<b style="color:#b3261e">Belum ada koordinat</b><div class="kecil">Wajib untuk menghitung panjang km</div>'}</div></div>
+     <div class="dua" style="margin-top:9px"><button class="mini" onclick="ambilGps()">⟳ Ambil GPS</button><button class="mini" onclick="ke('peta')">🗺 Pilih di Peta</button></div>
+   </div>
+   ${f.ditemukan?`<div class="kartu"><div class="lbl">Foto tiang</div>
+     <div class="dua"><div class="slot ${f.fotoTiang?'punya':(galatIdentitas.length?'wajib':'')}" onclick="form.fotoTiang=true;render()"><span class="ik">${f.fotoTiang?'✓':'📷'}</span>${f.fotoTiang?'Foto Tiang<br>ketuk ganti':'Foto Tiang<br>(wajib)'}</div>
+       <div class="slot ${f.fotoKepala?'punya':''}" onclick="form.fotoKepala=true;render()"><span class="ik">${f.fotoKepala?'✓':'📷'}</span>${f.fotoKepala?'Foto Kepala<br>ketuk ganti':'Foto Kepala<br>(disarankan)'}</div></div>
+     <div class="kecil" style="margin-top:6px">Foto memakai kamera watermark (nomor tiang, waktu, koordinat).</div></div>`:''}
+   <div class="lengket"><button class="bt" onclick="lanjutIdentitas()">${f.ditemukan?'Lanjut ke Checklist ›':'Simpan: Tiang Tidak Ditemukan'}</button></div>`;
+  info('<b>Layar 4 — Identitas tiang.</b> Koordinat dari GPS (boleh <i>Pilih di Peta</i>). Coba buka <code>B0073</code> (tanpa koordinat, penghubung) lalu tekan Lanjut untuk melihat penolakan. Pilih "Tidak ditemukan" → checklist dilewati.');
+}
+function ambilGps(){const t=tng();const b=t.lat?t:{lat:-3.00688,lng:106.45475};form.gps={lat:b.lat+0.00001,lng:b.lng+0.00002,akurasi:5,sumber:'GPS'};toast('GPS terkunci ±5 m');render();}
+function lanjutIdentitas(){
+  const f=form;galatIdentitas=[];
+  if(!f.gps)galatIdentitas.push('koordinat belum ada');
+  if(f.ditemukan&&!f.fotoTiang)galatIdentitas.push('foto tiang wajib');
+  if(!f.ditemukan&&!f.ket.trim())galatIdentitas.push('keterangan wajib diisi');
+  if(galatIdentitas.length){render();return;}
+  if(!f.ditemukan){simpanTiang('TIDAK_DITEMUKAN',[]);return;}
+  ke('checklist');
+}
+
+/* ---- 4b. Pilih di peta ---- */
+function rPeta(){
+  const t=tng();
+  kepala('Tiang '+t.no,'Pilih di Peta','Ketuk lokasi tiang pada peta');
+  const titik=TIANG[rId].filter(x=>x.lat&&x.no!==t.no);
+  el('bodi').innerHTML=`<div class="peta" id="peta" onclick="taruhPin(event)">
+     ${titik.map((x,i)=>`<span class="tg" title="${x.no}" style="left:${15+i*13}%;top:${25+i*9}%"></span>`).join('')}
+     ${form.gps&&form.gps.sumber==='PETA'?`<span class="pin" style="left:${form.gps.px}%;top:${form.gps.py}%">📍</span>`:''}</div>
+   <div class="kecil" style="margin-top:8px">Titik hijau = tiang lain di section ini (dari master). Satelit / jalan memakai peta yang sama dengan menu Tiang.</div>
+   <button class="bt" onclick="mundur()">Pakai Titik Ini</button>`;
+  info('<b>Layar 4b.</b> Dipakai bila GPS lemah. Sumber koordinat dicatat <code>PETA</code>.');
+}
+function taruhPin(e){const r=el('peta').getBoundingClientRect();const px=(e.clientX-r.left)/r.width*100,py=(e.clientY-r.top)/r.height*100;
+  form.gps={lat:-3.0040-py*0.00004,lng:106.4520+px*0.00004,akurasi:0,sumber:'PETA',px,py};render();}
+
+/* ---- 5. Checklist ---- */
+const terisi=g=>g.items.filter(x=>isian[x.id]).length;
+function rChecklist(){
+  const t=tng();
+  const total=SEMUA.filter(x=>isian[x.id]).length;
+  kepala('Tiang '+t.no+' · '+total+'/'+SEMUA.length+' item','Checklist Tiang',pny().segmen+' · '+(form.gps?(form.gps.sumber==='GPS'?'GPS ±'+form.gps.akurasi+' m':'titik peta'):'tanpa GPS'));
+  let h='';
+  if(galat.size){const r=[...galat].slice(0,3).map(id=>SEMUA.find(x=>x.id===id).label).join(', ');
+    h+=`<div class="gagal">Belum bisa disimpan — ${galat.size} item perlu dilengkapi: ${r}${galat.size>3?', …':''}</div>`;}
+  MASTER.forEach(g=>{
+    const buka=terbuka.has(g.k), n=terisi(g);
+    h+=`<div class="grp ${buka?'buka':''}" onclick="toggleGrp('${g.k}')"><b>${g.k}</b><span class="n ${n===g.items.length?'lengkap':''}">${n}/${g.items.length}</span><span class="ar">▸</span></div>`;
+    if(!buka)return;
+    g.items.forEach(x=>{
+      const s=isian[x.id]||{}, gl=galat.has(x.id);
+      const panel=s.status==='Temuan'?`<div class="tam">
+        <div class="foto ${s.foto?'punya':''}" onclick="isian['${x.id}'].foto=true;galat.delete('${x.id}');render()"><span class="ik">${s.foto?'📷':'＋'}</span>${s.foto?'ganti':'foto wajib'}</div>
+        <div class="kol"><input placeholder="Keterangan temuan (wajib)" value="${s.ket||''}" oninput="isian['${x.id}'].ket=this.value">
+          ${x.jumlah?`<div class="jml"><span>Jumlah</span><input type="number" min="1" value="${s.jml||''}" placeholder="1" oninput="isian['${x.id}'].jml=this.value"><span>${x.satuan}</span></div>`:''}</div></div>`:'';
+      h+=`<div class="it ${s.status==='Temuan'?'temuan':''} ${gl?'galat':''}">
+        <div class="atas"><span class="lb">${x.label}</span>${x.fasa?`<span class="fs">${x.fasa}</span>`:''}</div>
+        <div class="ops">
+          <button data-on="${s.status==='Baik'?1:0}" onclick="pilih('${x.id}','Baik')"><span class="bx">${s.status==='Baik'?'✓':''}</span>Baik</button>
+          <button data-on="${s.status==='Temuan'?2:0}" onclick="pilih('${x.id}','Temuan')"><span class="bx">${s.status==='Temuan'?'✓':''}</span>Ada Temuan</button>
+          <button data-on="${s.status==='Belum'?3:0}" onclick="pilih('${x.id}','Belum')"><span class="bx">${s.status==='Belum'?'✓':''}</span>Tidak Diperiksa</button>
+        </div>${panel}</div>`;
+    });
+  });
+  h+=`<div class="dua"><button class="bt garis kcl" onclick="tandai('Baik')">Sisa: Baik</button><button class="bt garis kcl" onclick="tandai('Belum')">Sisa: Tidak Diperiksa</button></div>
+      <div class="lengket"><button class="bt" onclick="simpanChecklist()">Simpan Tiang ${t.no}</button></div>`;
+  el('bodi').innerHTML=h;
+  info('<b>Layar 5 — Checklist</b> (item dari master <code>db_Checklist_Tiang</code>). Semua item wajib dipilih. "Ada Temuan" → foto + keterangan wajib; item ber-satuan menampilkan <b>Jumlah</b>. Kelompok bisa dilipat.');
+}
+function toggleGrp(k){terbuka.has(k)?terbuka.delete(k):terbuka.add(k);render();}
+function pilih(id,st){isian[id]=Object.assign({},isian[id],{status:st});if(st!=='Temuan'){isian[id].foto=false;isian[id].ket='';isian[id].jml='';}galat.delete(id);render();}
+function tandai(st){SEMUA.forEach(x=>{if(!isian[x.id])isian[x.id]={status:st};galat.delete(x.id);});render();}
+function simpanChecklist(){
+  galat.clear();
+  SEMUA.forEach(x=>{const s=isian[x.id];
+    if(!s||!s.status){galat.add(x.id);return;}
+    if(s.status==='Temuan'&&(!s.foto||!(s.ket||'').trim()||(x.jumlah&&s.jml!==''&&s.jml!==undefined&&!(Number(s.jml)>=1))))galat.add(x.id);});
+  if(galat.size){MASTER.forEach(g=>{if(g.items.some(x=>galat.has(x.id)))terbuka.add(g.k);});render();el('bodi').scrollTop=0;return;}
+  const tm=SEMUA.filter(x=>isian[x.id].status==='Temuan');
+  simpanTiang(tm.length?'PERLU_PERBAIKAN':'BAIK',tm);
+}
+
+/* ---- simpan → insjar_tiang (+ item + temuan) ---- */
+function simpanTiang(hasil,tm){
+  const t=tng(),f=form,baru=!t.hasil;
+  t.hasil=hasil;t.temuan=tm.length;t.lat=f.gps.lat;t.lng=f.gps.lng;if(baru)t.urut=urutInspeksi++;
+  terakhirSimpan={t,hasil,kode:'TTI.'+String(t.urut).padStart(3,'0'),
+    temuan:tm.map(x=>({kode:'TJR.'+String(nomorTemuan++).padStart(3,'0'),label:x.label,ket:isian[x.id].ket,jml:x.jumlah?(Number(isian[x.id].jml)||1)+' '+x.satuan:''})),
+    baik:SEMUA.filter(x=>isian[x.id]&&isian[x.id].status==='Baik').length,
+    belum:SEMUA.filter(x=>isian[x.id]&&isian[x.id].status==='Belum').length};
+  riwayat=['laporan','penyulang','tiang'];layar='ringkas';render();
+}
+
+/* ---- 6. Ringkasan tersimpan ---- */
+function rRingkas(){
+  const s=terakhirSimpan||{t:tng(),hasil:'BAIK',kode:'TTI.004',temuan:[],baik:13,belum:0};
+  const r=rekap(rId);
+  const berikut=TIANG[rId].filter(x=>!x.hasil).sort((a,b)=>a.jalur-b.jalur)[0];
+  kepala('Tersimpan · '+s.kode,'Tiang '+s.t.no+' — '+HASIL_LABEL[s.hasil],pny().section);
+  el('bodi').innerHTML=`
+   <div class="kartu"><div class="lbl">Dicatat ke insjar_tiang</div>
+     <table class="rk"><tr><td>Hasil</td><td>${HASIL_LABEL[s.hasil]}</td></tr>
+     <tr><td>Koordinat</td><td>${koord(s.t)}</td></tr>
+     <tr><td>Urutan jalur / periksa</td><td>${s.t.jalur} / ${s.t.urut}</td></tr>
+     <tr><td>Penghubung</td><td>${s.t.ver!=='TERVERIFIKASI'?'<span class="chip emas">YA</span>':'tidak'}</td></tr>
+     ${s.hasil!=='TIDAK_DITEMUKAN'?`<tr><td>Item</td><td>${s.baik} Baik · ${s.temuan.length} Temuan · ${s.belum} Tidak Diperiksa</td></tr>`:''}</table></div>
+   ${s.hasil!=='TIDAK_DITEMUKAN'?`<div class="kartu ${s.temuan.length?'tolak':''}"><div class="lbl">Temuan dibuat otomatis</div>
+     ${s.temuan.length?s.temuan.map(x=>`<div style="margin-top:6px"><b>${x.kode}</b> · ${x.label}${x.jml?' · '+x.jml:''}<div class="kecil">${x.ket} · 1 foto</div></div>`).join(''):'<div class="kecil">Tidak ada temuan — semua item Baik / Tidak Diperiksa.</div>'}</div>`:''}
+   <div class="kartu"><div class="lbl">Section ini sekarang</div>
+     <div class="angka"><div><b>${r.jml}</b><span>tiang</span></div><div><b>${fmtKm(r.km)}</b><span>km rute</span></div><div><b>${r.temuan}</b><span>temuan</span></div></div></div>
+   ${berikut?`<button class="bt" onclick="bukaTiang('${berikut.no}')">Lanjut Tiang Berikutnya: ${berikut.no} ›</button>`:'<div class="kartu kecil">Semua tiang di daftar sudah diperiksa.</div>'}
+   <button class="bt garis" onclick="riwayat=['laporan','penyulang'];layar='tiang';render()">Kembali ke Daftar Tiang</button>`;
+  info('<b>Layar 6.</b> Server menulis 1 baris <code>insjar_tiang</code>, '+SEMUA.length+' baris <code>insjar_tiang_item</code>, dan 1 baris <code>db_temuan_inspeksi</code> per item Ada Temuan. Petugas tidak input temuan ulang.');
+}
+
+/* ---- 7. Selesaikan pekerjaan ---- */
+function rSelesai(){
+  kepala('Laporan Harian','Selesaikan Pekerjaan','Hitung jumlah tiang, panjang rute & koordinat akhir');
+  const rs=PENYULANG.map(p=>({p,r:rekap(p.id)})).filter(x=>x.r.jml);
+  const salah=rs.flatMap(x=>x.r.tanpaKoord.map(t=>t.no));
+  const pg=rs.reduce((s,x)=>s+x.r.penghubung,0);
+  el('bodi').innerHTML=`
+   ${salah.length?`<div class="kartu tolak"><b style="color:#8f1d18">Belum bisa dihitung</b><div class="kecil">Tiang tanpa koordinat: <b>${salah.join(', ')}</b>. Lengkapi dulu.</div>
+     <button class="bt mrh kcl" onclick="perbaiki('${salah[0]}')">Perbaiki ${salah[0]}</button></div>`:''}
+   ${pg&&!salah.length?`<div class="kartu peringatan"><b>${pg} tiang penghubung</b><div class="kecil">Tetap dihitung. Tanda hilang setelah tiang diverifikasi.</div></div>`:''}
+   ${rs.map(({p,r})=>`<div class="kartu"><b>${p.section}</b><div class="kecil">${p.nama} · ${p.tier} · ${p.segmen}</div>
+     <table class="rk"><tr><td>Jumlah tiang</td><td>${r.jml}</td></tr>
+     <tr><td>Panjang (jarak rute)</td><td>${fmtKm(r.km)} km</td></tr>
+     <tr><td>Tiang awal → akhir</td><td>${r.awal?r.awal.no:'—'} → ${r.akhir?r.akhir.no:'—'}</td></tr>
+     <tr><td>Koordinat akhir</td><td>${koord(r.akhir)}</td></tr>
+     <tr><td>Temuan</td><td>${r.temuan}</td></tr></table></div>`).join('')}
+   <div class="kecil" style="margin:4px 2px 0">Panjang = jumlah jarak rute antar tiang berurutan (bukan jumlah tiang × 0,05).</div>
+   ${selesai?'<div class="kartu"><b>Pekerjaan sudah ditandai selesai.</b></div>':`<button class="bt" ${salah.length?'disabled style="opacity:.45"':''} onclick="tutup()">Tandai Selesai & Hitung</button>`}`;
+  info('<b>Layar 7.</b> Bila ada tiang tanpa koordinat, penutupan <b>ditolak</b> dan nomor tiang disebut. Contoh: <code>B0092</code> (data lama/offline tanpa koordinat) → ketuk <i>Perbaiki</i>, Ambil GPS, simpan, lalu kembali ke layar 7.');
+}
+function perbaiki(no){const id=Object.keys(TIANG).find(k=>TIANG[k].some(t=>t.no===no));rId=id;bukaTiang(no);}
+function tutup(){selesai=true;toast('Pekerjaan selesai. Realisasi diperbarui: jumlah tiang, panjang km, koordinat akhir.');render();}
+
+render();
+</script></body></html>

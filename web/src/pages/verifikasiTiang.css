@@ -198,3 +198,54 @@
 .vt-chip:disabled { opacity: .65; cursor: default; }
 .vt-peralatan-sel { max-width: 220px; color: var(--brand-800); font-size: 12.5px; }
 .vt-nol { color: var(--neutral-400); }
+
+/* 9 Des 2026 (Ketua): edit foto tiang / foto konstruksi dari galeri (web admin) */
+.vt-foto-kotak--baru { border: 1px solid var(--bar, #153f2c); }
+.vt-foto-baru { margin: 5px 0 0; font-size: 11.5px; font-weight: 800; text-align: center; color: var(--hijau, #137a4b); }
+.vt-foto-tombol { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 6px; font-size: 12.5px; cursor: pointer; }
+.vt-foto-tombol--sibuk { opacity: .7; cursor: progress; }
+/* 9 Des 2026 (Ketua): dua tombol berdampingan di kartu foto terverifikasi — Ganti foto | Download */
+.vt-foto-aksi { display: flex; gap: 8px; margin-top: 6px; }
+.vt-foto-aksi > * { flex: 1 1 0; min-width: 0; margin-top: 0; }
+.vt-foto-unduh { white-space: nowrap; }
+.vt-foto-unduh:disabled { opacity: .55; cursor: not-allowed; }
+
+/* 9 Des 2026 (Ketua): lihat foto ukuran penuh (Verifikasi Tiang web) */
+.vt-foto-lihat { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.vt-foto-lihat img { width: 100%; height: 100%; object-fit: cover; }
+.vt-foto-lihat:focus-visible { outline: 2px solid var(--bar, #153f2c); outline-offset: 2px; }
+.vt-lihat { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; padding: 18px; margin: 0; border: 0; width: 100vw; max-width: none; height: 100vh; max-height: none; background: transparent; }
+.vt-lihat::backdrop { background: rgba(9, 20, 14, .82); }
+.vt-lihat:not([open]) { display: none; }
+.vt-lihat-isi { width: min(1040px, 96vw); max-height: 92vh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; border-radius: 14px; background: var(--kartu, #fffdf7); padding: 12px 14px 14px; }
+.vt-lihat-isi header { display: flex; align-items: center; gap: 10px; }
+.vt-lihat-isi header b { font-size: 14px; color: var(--brand-950, #0f2e21); }
+.vt-lihat-isi header span { flex: 1; font-size: 12px; color: var(--neutral-500, #6b766d); font-family: var(--font-kode, monospace); }
+.vt-lihat-kanvas { min-height: 240px; display: grid; place-items: center; background: var(--neutral-100, #eef1ec); border-radius: 10px; overflow: auto; }
+.vt-lihat-kanvas img { max-width: 100%; max-height: 78vh; display: block; }
+
+.vt-foto-bantu { margin: 4px 0 0; font-size: 11px; text-align: center; color: var(--neutral-500, #6b766d); }
+
+/* 9 Des 2026 (Ketua): peta pemilihan titik tiang di Verifikasi Tiang web (varian B) */
+.vt-peta-kartu { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--neutral-150); background: var(--neutral-50); }
+.vt-peta-kartu > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.vt-peta-kartu > header b { font-size: 13px; color: var(--brand-950, #0f2e21); }
+.vt-peta-jarak { font-size: 12px; font-weight: 800; color: var(--hijau, #137a4b); }
+.vt-peta-jarak--jauh { color: var(--merah, #b42318); }
+.vt-peta { height: 300px; border-radius: 10px; overflow: hidden; border: 1px solid var(--neutral-150); background: var(--neutral-100, #eef1ec); }
+.vt-peta-kaki { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.vt-peta-baris { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vt-peta-koord { font-family: var(--font-kode, ui-monospace, monospace); font-size: 12.5px; color: var(--brand-950, #0f2e21); }
+.vt-peta-segmen { display: inline-flex; border: 1px solid var(--neutral-150); border-radius: 999px; overflow: hidden; }
+.vt-peta-segmen button { border: 0; background: var(--putih, #fff); padding: 6px 12px; font-size: 12px; font-weight: 800; color: var(--neutral-500, #6b766d); cursor: pointer; }
+.vt-peta-segmen button.aktif { background: var(--bar, #153f2c); color: #fff; }
+.vt-peta-pesan { margin: 0; font-size: 12px; color: var(--neutral-700, #39443b); }
+@media (max-width: 620px) { .vt-peta { height: 240px; } }
+
+/* 9 Des 2026 (Ketua): tombol Tambah tiang di kepala rincian jalur */
+.vt-rincian-aksi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vt-rincian-aksi .k-tombol { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 9 Des 2026 (Ketua): jarak tiang ke tiang hulu di kartu penyulang */
+.vt-hulu-jarak { display: grid; gap: 2px; }
+.vt-hulu-jarak b { color: #153f2c; font-size: 14px; }

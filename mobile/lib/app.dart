@@ -5,6 +5,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/cek_versi.dart';
 import 'core/deps.dart';
+import 'core/diagnosis.dart';
+import 'core/jeda_panggil.dart';
 import 'core/env.dart';
 import 'core/kunci_update.dart';
 import 'core/sesi.dart';
@@ -65,12 +67,15 @@ class _SisiAppState extends State<SisiApp> with WidgetsBindingObserver {
 
   /// v0.63.0: timer bisa tertunda saat app di latar belakang, jadi dicek lagi tiap app dibuka.
   /// v0.64.2: jam terpercaya dibaca ulang dulu (jam monoton ikut berjalan saat layar mati).
+  final _jedaToken = JedaPanggil(const Duration(minutes: 5));
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_cekShift());
       unawaited(_versi.cek()); // v0.81.0 (jeda 15 menit)
-      widget.deps.notif.untukSesi(_sesi); // v0.83.0: token FCM bisa berubah
+      // kedipan inactive<->resumed (Samsung S, 26 Nov 2026): pendaftaran token FCM tidak diulang tiap beberapa detik
+      if (_jedaToken.boleh()) widget.deps.notif.untukSesi(_sesi); // v0.83.0: token FCM bisa berubah
     }
   }
 
@@ -259,6 +264,7 @@ class _SisiAppState extends State<SisiApp> with WidgetsBindingObserver {
       widget.deps.syncCtl.mulai(s);
       widget.deps.guardLokasi.mulai(s);
       widget.deps.latar.mulai(s); // v1.0.12: sinkron tetap jalan saat app di latar
+      Diagnosis.catat('sesi mulai');
     } else {
       widget.deps.syncCtl.gantiSesi(s);
       widget.deps.guardLokasi.gantiSesi(s);

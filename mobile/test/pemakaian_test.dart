@@ -15,13 +15,22 @@ void main() {
       'paket': 'GMAIL',
       'status': 'WASPADA',
       'pemicu': {
-        'menit': 76.5, 'batasMenit': 90, 'persen': 85, 'jalan': 200,
-        'perFungsi': [{'nama': 'ADMIN_pengingatYandal', 'menit': 40}, {'nama': 'ADMIN_rekapShiftYandal', 'menit': 20}],
+        'menit': 76.5,
+        'batasMenit': 90,
+        'persen': 85,
+        'jalan': 200,
+        'perFungsi': [
+          {'nama': 'ADMIN_pengingatYandal', 'menit': 40},
+          {'nama': 'ADMIN_rekapShiftYandal', 'menit': 20}
+        ],
         'direm': {'ADMIN_migrasiFoto': 2},
       },
       'urlFetch': {'jumlah': 300, 'batas': 20000, 'persen': 1.5, 'pdf': 4, 'fcm': 30},
       'pdfBulan': {'request': 40, 'vcpuDetik': 400, 'batasVcpuDetik': 180000, 'persen': 0.2},
-      'riwayat': [{'tanggal': '2026-10-10', 'pemicuPersen': 85}, {'tanggal': '2026-10-09', 'pemicuPersen': 10}],
+      'riwayat': [
+        {'tanggal': '2026-10-10', 'pemicuPersen': 85},
+        {'tanggal': '2026-10-09', 'pemicuPersen': 10}
+      ],
     });
     expect(r.status, TingkatPakai.waspada);
     expect(r.baris.map((b) => b.tingkat), [TingkatPakai.waspada, TingkatPakai.aman, TingkatPakai.aman]);
@@ -38,14 +47,33 @@ void main() {
     final r = RingkasPakai.dariJson({
       'status': 'AMAN',
       'cloudRun': {
-        'aktif': true, 'proyek': 'db-sisi-toboali', 'bulan': '2026-10', 'persenMaks': 82,
+        'aktif': true,
+        'proyek': 'db-sisi-toboali',
+        'bulan': '2026-10',
+        'persenMaks': 82,
         'gratis': {'request': 2000000, 'vcpuDetik': 180000, 'gibDetik': 360000},
         'persen': {'request': 1, 'vcpuDetik': 82, 'gibDetik': 41},
-        'total': {'hariIni': {'request': 9}, 'bulan': {'request': 20000, 'vcpuDetik': 147600, 'gibDetik': 147600}},
+        'total': {
+          'hariIni': {'request': 9},
+          'bulan': {'request': 20000, 'vcpuDetik': 147600, 'gibDetik': 147600}
+        },
         'layanan': [
-          {'nama': 'sisi2-pdf-production', 'hariIni': {'request': 5}, 'bulan': {'request': 19000, 'vcpuDetik': 147000, 'gibDetik': 73500}, 'persenVcpu': 81.67},
-          {'nama': 'sisi2-pdf-staging', 'hariIni': {'request': 4}, 'bulan': {'request': 1000, 'vcpuDetik': 600, 'gibDetik': 300}, 'persenVcpu': 0.33},
-          {'nama': 'ba-pdf-engine', 'bulan': {'request': 0}},
+          {
+            'nama': 'sisi2-pdf-production',
+            'hariIni': {'request': 5},
+            'bulan': {'request': 19000, 'vcpuDetik': 147000, 'gibDetik': 73500},
+            'persenVcpu': 81.67
+          },
+          {
+            'nama': 'sisi2-pdf-staging',
+            'hariIni': {'request': 4},
+            'bulan': {'request': 1000, 'vcpuDetik': 600, 'gibDetik': 300},
+            'persenVcpu': 0.33
+          },
+          {
+            'nama': 'ba-pdf-engine',
+            'bulan': {'request': 0}
+          },
         ],
       },
     });
@@ -56,7 +84,9 @@ void main() {
     expect(c.layanan.map((l) => l.label), ['PDF BA v2 · production', 'PDF BA v2 · staging', 'PDF BA v1']);
     expect(c.requestHari, 9);
     expect(r.statusGabung, TingkatPakai.waspada);
-    final mati = RingkasPakai.dariJson({'cloudRun': {'aktif': false, 'pesan': 'CLOUD_RUN_PROJECT belum diisi'}}).cloudRun!;
+    final mati = RingkasPakai.dariJson({
+      'cloudRun': {'aktif': false, 'pesan': 'CLOUD_RUN_PROJECT belum diisi'}
+    }).cloudRun!;
     expect([mati.aktif, mati.pesan], [false, 'CLOUD_RUN_PROJECT belum diisi']);
   });
 
@@ -67,7 +97,9 @@ void main() {
     }).fcm!;
     expect([f.baris.dipakai, f.baris.batas, f.baris.catatan, f.bulan, f.tingkat], [3300, 4000, '4 gagal', 9000, TingkatPakai.waspada]);
     expect(f.baris.rasio, closeTo(.825, .001));
-    final tolak = RingkasPakai.dariJson({'fcm': {'kirim': 10, 'batas': 4000, 'persen': .3, 'ditolak': 2}}).fcm!;
+    final tolak = RingkasPakai.dariJson({
+      'fcm': {'kirim': 10, 'batas': 4000, 'persen': .3, 'ditolak': 2}
+    }).fcm!;
     expect([tolak.tingkat, tolak.baris.catatan], [TingkatPakai.bahaya, '']);
     expect(RingkasPakai.dariJson({}).fcm, isNull);
   });

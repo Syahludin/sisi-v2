@@ -104,10 +104,9 @@ function catatPakai_(dHari, dBulan) {
 
 /** Batas aktif dari Script Properties (PAKET_GOOGLE GMAIL / WORKSPACE + override). */
 function batasPemakaian_() {
-  var p = PropertiesService.getScriptProperties();
-  var paket = String(p.getProperty('PAKET_GOOGLE') || 'GMAIL').trim().toUpperCase();
+  var paket = (propApi_('PAKET_GOOGLE') || 'GMAIL').toUpperCase();
   if (!PAKAI_PAKET_[paket]) paket = 'GMAIL';
-  var angka = function (k, bawaan) { var n = Number(p.getProperty(k)); return isFinite(n) && n > 0 ? n : bawaan; };
+  var angka = function (k, bawaan) { var n = Number(propApi_(k)); return isFinite(n) && n > 0 ? n : bawaan; };
   return {
     paket: paket,
     pemicuMenit: angka('BATAS_PEMICU_MENIT', PAKAI_PAKET_[paket].pemicuMenit),
@@ -391,8 +390,7 @@ function cekKonfigPemakaian_() {
   var pantau = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'ADMIN_pantauPemakaian'; });
   console.log('Paket ' + b.paket + ' (PAKET_GOOGLE), hari ini [' + r.status + '] pemicu ' + r.pemicu.persen + '%, UrlFetch ' + r.urlFetch.persen +
     '% | pemantau tiap jam: ' + (pantau ? 'aktif' : 'BELUM (ADMIN_pasangPemicuPantauPemakaian)'));
-  var p = PropertiesService.getScriptProperties();
-  console.log(p.getProperty('CLOUD_RUN_PROJECT') ? 'Cloud Run per layanan: proyek ' + p.getProperty('CLOUD_RUN_PROJECT') + (akunMonitor_() ? '' : ' | akun layanan BELUM diisi (MONITOR_SERVICE_ACCOUNT)')
+  console.log(propApi_('CLOUD_RUN_PROJECT') ? 'Cloud Run per layanan: proyek ' + propApi_('CLOUD_RUN_PROJECT') + (akunMonitor_() ? '' : ' | akun layanan BELUM diisi (MONITOR_SERVICE_ACCOUNT)')
     : 'CLOUD_RUN_PROJECT kosong: pemakaian Cloud Run per layanan tidak tampil (hanya perkiraan engine PDF dari catatan SiSi).');
   return 0;
 }
@@ -481,18 +479,18 @@ function susunCloudRun_(data, filter, gratis) {
 
 /** Pemakaian Cloud Run (cache 10 menit). Belum disiapkan / gagal = { aktif: false, pesan }. */
 function pemakaianCloudRun_(segarkan) {
-  var p = PropertiesService.getScriptProperties(), proyek = teksSel_(p.getProperty('CLOUD_RUN_PROJECT'));
+  var proyek = teksSel_(propApi_('CLOUD_RUN_PROJECT'));
   if (!proyek) return { aktif: false, pesan: 'CLOUD_RUN_PROJECT belum diisi (ID proyek Google Cloud tempat engine Cloud Run).' };
   var akun = akunMonitor_();
   if (!akun) return { aktif: false, proyek: proyek, pesan: 'Akun layanan belum diisi (MONITOR_SERVICE_ACCOUNT atau FCM_SERVICE_ACCOUNT).' };
   var cache = CacheService.getScriptCache(), kunci = 'cloudrun:v1:' + proyek;
   if (!segarkan) { var ada = cache.get(kunci); if (ada) { try { return JSON.parse(ada); } catch (eC) { /* baca ulang */ } } }
   var gratis = {
-    request: Number(p.getProperty('BATAS_PDF_REQUEST_BULAN')) || CLOUD_RUN_GRATIS_.request,
-    vcpuDetik: Number(p.getProperty('BATAS_PDF_VCPU_DETIK_BULAN')) || CLOUD_RUN_GRATIS_.vcpuDetik,
-    gibDetik: Number(p.getProperty('BATAS_CLOUD_RUN_GIB_DETIK_BULAN')) || CLOUD_RUN_GRATIS_.gibDetik
+    request: Number(propApi_('BATAS_PDF_REQUEST_BULAN')) || CLOUD_RUN_GRATIS_.request,
+    vcpuDetik: Number(propApi_('BATAS_PDF_VCPU_DETIK_BULAN')) || CLOUD_RUN_GRATIS_.vcpuDetik,
+    gibDetik: Number(propApi_('BATAS_CLOUD_RUN_GIB_DETIK_BULAN')) || CLOUD_RUN_GRATIS_.gibDetik
   };
-  var filter = teksSel_(p.getProperty('CLOUD_RUN_LAYANAN')).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  var filter = teksSel_(propApi_('CLOUD_RUN_LAYANAN')).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   var sekarang = Date.now(), awal = awalPeriodeWib_(sekarang), kunciData = [], minta = [];
   try {
     var akses = aksesGoogle_(akun, MONITOR_SCOPE_, false);

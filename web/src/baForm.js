@@ -51,10 +51,15 @@ export function konstruksiMenurutKva(kvaIsian, pilihan, asal = '') {
   const pc = (v) => (v === 'Portal' || v === 'Cantol' ? v : '');
   return pc(pilihan) || pc(asal);
 }
-/** Konstruksi sesudah (Penggantian) mengikuti Kapasitas Sesudah; kapasitas belum diisi = sama dengan sebelum. */
+/**
+ * Konstruksi sesudah (Penggantian) mengikuti Kapasitas Sesudah: > 250 kVA Beton, <= 250 kVA HARUS dipilih Portal / Cantol (tanpa bawaan dari
+ * konstruksi sebelum, supaya tidak terlewat karena sudah terisi; '' = belum dipilih). Kapasitas belum diisi = sama dengan sebelum.
+ */
 export function konstruksiSesudahBa(isi) {
-  return konstruksiMenurutKva(isi.kvaSesudah, isi.konstruksiSesudah, isi.konstruksi) ?? (isi.konstruksiSesudah || isi.konstruksi);
+  return konstruksiMenurutKva(isi.kvaSesudah, isi.konstruksiSesudah, '') ?? (isi.konstruksiSesudah || isi.konstruksi);
 }
+/** Kapasitas berpindah sisi batas Beton (250 kVA): pilihan Portal / Cantol lama dikosongkan, wajib dipilih lagi. */
+export const lewatBatasBeton = (lama, baru) => (Number(angkaIsian(lama)) > BATAS_BETON_KVA) !== (Number(angkaIsian(baru)) > BATAS_BETON_KVA);
 /**
  * Kartu tempat foto tampil (sesuai data yang diisi): 'TRAFO' (nameplate trafo), 'PHB' (nameplate / box PHB-TR), 'INCOMING' / 'OUTGOING'
  * (kubikel), + '_SESUDAH'. '' = kartu Foto Lampiran (full gardu / konstruksi, lampiran).
@@ -217,10 +222,20 @@ export function isianDariDetail(d, hariIni) {
     penyulangSesudah: ambil('penyulangSesudah'), sectionIdSesudah: ambil('sectionIdSesudah'), tipeSesudah: ambil('tipeSesudah'),
     koordinatSesudah: ambil('koordinatSesudah'), asalSwitching: ambil('asalSwitching'),
     alamatSesudah: ambil('alamatSesudah'), alasanBongkar: ambil('alasanBongkar'), lokasiPenyimpanan: ambil('lokasiPenyimpanan'),
-    konstruksiSesudah: KONSTRUKSI_BA.includes(d.kubikel?.konstruksiSesudah) && d.kubikel.konstruksiSesudah !== ambil('konstruksi') ? d.kubikel.konstruksiSesudah : '',
+    konstruksiSesudah: KONSTRUKSI_BA.includes(d.kubikel?.konstruksiSesudah) ? d.kubikel.konstruksiSesudah : '',
     kubikelDiganti: d.kubikel?.kubikelDiganti === true,
     ...Object.fromEntries(KUBIKEL_KUNCI_BA.flatMap((k) => [[k, angkaTeks(d.kubikel?.[k])], [k + 'Sesudah', angkaTeks(d.kubikel?.[k + 'Sesudah'])]])),
   };
+}
+
+/**
+ * Foto yang tampil di detail BA: slot yang sama dengan form input untuk data BA itu (mis. Pengoperasian gardu non-Beton tanpa foto kubikel),
+ * ditambah slot di luar itu yang ternyata sudah punya foto tersimpan (tidak pernah menyembunyikan foto yang ada). [[slot, label]].
+ */
+export function slotDetailBa(jenis, d) {
+  const ada = new Set((d && d.foto) || []);
+  const form = new Set(slotFormBa(jenis, d ? isianDariDetail(d, '') : {}).map((s) => s.slot));
+  return (SLOT_FOTO_BA[jenis] || []).filter(([s]) => form.has(s) || ada.has(s));
 }
 
 /**
@@ -238,7 +253,7 @@ export function galatIsianBa(jenis, isi, foto, { edit = false, tahunIni = new Da
     ...(edit ? [] : operasi ? [['prefix', 'Kode Gardu', () => (isi.prefix ? '' : 'Pilih kode gardu (prefix) dulu')]]
       : [['garduId', 'Gardu', () => (isi.garduId ? '' : 'Pilih gardu dari Master Gardu dulu')]]),
     ['tanggalPekerjaan', 'Tanggal Pekerjaan', () => (isi.tanggalPekerjaan > isi.tanggalBa ? 'Tidak boleh sesudah Tanggal BA' : '')],
-    ...(operasi ? [['sectionId', 'Section', () => (isi.sectionId ? '' : 'Pilih penyulang dan section')]] : []),
+    ...(operasi || jenis === 'Penggantian Trafo' ? [['sectionId', 'Section', () => (isi.sectionId ? '' : 'Pilih penyulang dan section')]] : []),
     ['kva', 'Kapasitas', () => cekAngka(isi.kva, { min: 1, max: 5000 })],
     ...(operasi ? [['konstruksi', 'Konstruksi', () => {
       const k = konstruksiMenurutKva(isi.kva, isi.konstruksi);
@@ -266,8 +281,9 @@ export function galatIsianBa(jenis, isi, foto, { edit = false, tahunIni = new Da
       ['seriSesudah', 'Nomor Seri Sesudah', () => wajib(isi.seriSesudah)],
       ['tahunSesudah', 'Tahun Trafo Sesudah', () => tahun(isi.tahunSesudah)],
       ['konstruksiSesudah', 'Konstruksi Sesudah', () => (konstruksiSesudahBa(isi) ? '' : 'Pilih Portal atau Cantol')],
-      ['asalTrafo', 'Asal Trafo', () => wajib(isi.asalTrafo)],
-      ...(isi.asalTrafo === ASAL_EKS_GARDU_BA ? [['asalGardu', 'Nomor Gardu Asal', () => (isi.asalGardu ? '' : 'Pilih gardu asal trafo bongkaran')]] : []),
+      // 23 Nov 2026: konstruksi sesudah Beton = Asal Trafo tidak diisi, Kepemilikan otomatis Non-PLN
+      ...(konstruksiSesudahBa(isi) !== 'Beton' ? [['asalTrafo', 'Asal Trafo', () => wajib(isi.asalTrafo)]] : []),
+      ...(konstruksiSesudahBa(isi) !== 'Beton' && isi.asalTrafo === ASAL_EKS_GARDU_BA ? [['asalGardu', 'Nomor Gardu Asal', () => (isi.asalGardu ? '' : 'Pilih gardu asal trafo bongkaran')]] : []),
       // penyulang / section sesudah: Master Gardu ikut, OwnerId dihitung ulang server bila section berubah
       ['sectionIdSesudah', 'Section Sesudah', () => (isi.sectionIdSesudah ? '' : 'Pilih penyulang dan section sesudah')],
       ...(phbGantiBa(isi) ? [
@@ -374,7 +390,7 @@ export function dataSimpanBa(jenis, baId, isi) {
   if (cekKoordinat(isi.koordinat) === '') umum.koordinat = t(isi.koordinat).replace(/\s*,\s*/, ', ');
   if (jenis === 'Pengoperasian Trafo') {
     return opsi({ ...umum, ...(beton ? kubikel('') : {}), prefix: isi.prefix, nomorBatalId: isi.nomorBatalId || undefined, sectionId: isi.sectionId,
-      kepemilikan: isi.kepemilikan, perluasanSutm: n(isi.perluasanSutm), vendor: t(isi.vendor) });
+      kepemilikan: beton ? 'Non-PLN' : isi.kepemilikan, perluasanSutm: n(isi.perluasanSutm), vendor: t(isi.vendor) });   // Beton = Non-PLN otomatis
   }
   const gardu = { garduId: isi.garduId, sectionId: isi.sectionId || undefined };
   if (jenis === 'Pemeriksaan Kubikel') {
@@ -399,9 +415,10 @@ export function dataSimpanBa(jenis, baId, isi) {
   const kubBaru = kubikelBaruBa(isi);
   const pilih = (sesudah, sebelum) => (ganti && t(sesudah) ? t(sesudah) : t(sebelum));
   return opsi({
-    ...umum, garduId: isi.garduId, sectionIdSesudah: isi.sectionIdSesudah || undefined, kepemilikan: isi.kepemilikan, vendor: t(isi.vendor),
+    ...umum, garduId: isi.garduId, sectionId: isi.sectionId || undefined, sectionIdSesudah: isi.sectionIdSesudah || undefined,
+    kepemilikan: konstruksiSesudahBa(isi) === 'Beton' ? 'Non-PLN' : isi.kepemilikan, vendor: t(isi.vendor),
     kvaSesudah: n(isi.kvaSesudah), merkSesudah: t(isi.merkSesudah), seriSesudah: t(isi.seriSesudah), tahunSesudah: n(isi.tahunSesudah),
-    asalTrafo: isi.asalTrafo === ASAL_EKS_GARDU_BA ? t(isi.asalGardu) : t(isi.asalTrafo), phbDiganti: ganti,
+    asalTrafo: konstruksiSesudahBa(isi) === 'Beton' ? '' : isi.asalTrafo === ASAL_EKS_GARDU_BA ? t(isi.asalGardu) : t(isi.asalTrafo), phbDiganti: ganti,
     konstruksiSesudah: konstruksiSesudahBa(isi), kubikelDiganti: beton && konstruksiSesudahBa(isi) === 'Beton' && !!isi.kubikelDiganti,
     ...(beton ? kubikel('') : {}), ...(kubBaru ? kubikel('Sesudah') : {}),
     merkPhbSesudah: pilih(isi.merkPhbSesudah, isi.merkPhb), seriPhbSesudah: pilih(isi.seriPhbSesudah, isi.seriPhb),

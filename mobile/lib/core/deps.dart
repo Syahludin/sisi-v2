@@ -11,8 +11,11 @@ import '../features/insdu/insdu_store.dart';
 import '../features/insjar/insjar_store.dart';
 import '../features/insjar/temuan_admin_antre.dart';
 import '../features/master/master_repository.dart';
+import '../features/kamera/alamat_peta.dart';
 import '../features/tiang/draf_tiang.dart';
 import '../features/tiang/tiang_api.dart';
+import '../features/inspeksi/alamat_inspeksi.dart';
+import '../features/inspeksi/inspeksi_api.dart';
 import '../features/tiang/tiket_tiang.dart';
 import '../features/tiang/tiang_repository.dart';
 import '../features/row/foto_repository.dart';
@@ -28,6 +31,7 @@ import '../features/yandal/p0_sync.dart';
 import '../features/yandal/yandal_arsip_repository.dart';
 import 'api_client.dart';
 import 'cek_versi.dart' show PemeriksaVersi;
+import 'peta_offline_kendali.dart';
 import 'guard_lokasi.dart';
 import 'jam_terpercaya.dart';
 import 'notifikasi.dart';
@@ -141,6 +145,21 @@ class Deps {
     await alamatTiang.muat();
     PemeriksaVersi.terakhir.addListener(() => unawaited(alamatTiang.perbarui(PemeriksaVersi.terakhir.value?.tiangApi)));
     final tiangApi = TiangApi(alamat: () => alamatTiang.nilai, tiket: TiketTiang.dariApi(api), lama: api);
+    // 25 Nov 2026: modul inspeksi (Hartek, Inspeksi Jaringan / Gardu, temuan, WO) di Hostinger: satu titik pengarah di ApiClient, alamat dari ping
+    // (kosong = Apps Script lama). Semua store / layar tetap memanggil api.call seperti dulu.
+    final alamatInspeksi = AlamatInspeksi(GudangHartekSql(db));
+    await alamatInspeksi.muat();
+    PemeriksaVersi.terakhir.addListener(() => unawaited(alamatInspeksi.perbarui(PemeriksaVersi.terakhir.value?.inspeksiApi)));
+    api.pengarah = InspeksiApi(alamat: () => alamatInspeksi.nilai, lama: api);
+    // 24 Nov 2026: alamat tile peta dari ping, diingat di HP (kosong = OSM bawaan)
+    final alamatPeta = AlamatPeta(GudangHartekSql(db));
+    await alamatPeta.muat();
+    PemeriksaVersi.terakhir.addListener(() => unawaited(alamatPeta.perbarui(PemeriksaVersi.terakhir.value?.petaTileUrl)));
+    // 10 Des 2026: Peta Offline Pulau Bangka: paket terpasang dibuka saat mulai (tanpa jaringan); alamat manifest dari ping
+    // memicu cek + unduh otomatis (Wi-Fi saja) sekali per jalannya app
+    final petaOffline = KendaliPetaOffline.i;
+    unawaited(petaOffline.mulai().then((_) => petaOffline.aturUrl(PemeriksaVersi.terakhir.value?.petaOfflineUrl)));
+    PemeriksaVersi.terakhir.addListener(() => unawaited(petaOffline.aturUrl(PemeriksaVersi.terakhir.value?.petaOfflineUrl)));
     // draf verifikasi tiang (menu OPS_VERIFIKASI_TIANG): disimpan di HP, satu paket data + foto ke server, dikirim ulang otomatis
     final drafTiang = DrafTiang(GudangHartekSql(db), tiangApi);
     drafTiang.pasangLokal(TiangRepository(tiangApi, draf: drafTiang));

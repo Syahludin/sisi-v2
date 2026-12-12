@@ -4,8 +4,6 @@ import Ikon from '../components/Ikon.jsx';
 import Pilih from '../components/Pilih.jsx';
 import SisiLoader from '../components/SisiLoader.jsx';
 import { cocokCp, opsiCp, properNama, SUBTAB_CP } from '../checkpoint.js';
-import { rekapJenisTemuan } from '../petaTemuan.js';
-import { pilihanFilter } from '../penerusanWo.js';
 import { kodeGalat, pesan } from '../pesan.js';
 import { TabCover } from './checkpoint/Cover.jsx';
 import { TabGangguan } from './checkpoint/Gangguan.jsx';
@@ -23,7 +21,7 @@ import './checkpoint.css';
  * Tiap sub-tab memuat getCheckpoint { bagian, tahun } sekali (disimpan per sub-tab + tahun); filter disaring di browser.
  * Pilihan di alamat (?tab=&penyulang=&section=&tahun=).
  */
-export default function Checkpoint({ api, rute, keRute }) {
+export default function Checkpoint({ api, sesi, rute, keRute }) {
   const q = rute.query;
   const tahunKini = Number(hariIniWib().slice(0, 4));
   const tab = SUBTAB_CP.some((t) => t.kode === q.tab) ? q.tab : 'har';
@@ -31,7 +29,6 @@ export default function Checkpoint({ api, rute, keRute }) {
   const saring = useMemo(() => ({ penyulang: q.penyulang || '', section: q.section || '' }), [q.penyulang, q.section]);
   const [simpan, setSimpan] = useState({});   // 'bagian-tahun' -> data
   const [galat, setGalat] = useState('');
-  const [jenis, setJenis] = useState([]);
   const memuat = useRef({});
   const kunci = tab + '-' + tahun, data = simpan[kunci];
 
@@ -56,19 +53,11 @@ export default function Checkpoint({ api, rute, keRute }) {
   const isi = () => {
     if (galat) return <p className="k-pesan k-pesan--galat" role="alert">{galat} <button type="button" className="k-tautan" onClick={() => muat(true)}>Coba lagi</button></p>;
     if (!data) return <div className="k-tengah cp-muat"><SisiLoader ukuran={56} label="Memuat" /><p>Loading {SUBTAB_CP.find((t) => t.kode === tab).label}</p></div>;
-    if (tab === 'har') return <TabHar har={data} saring={saring} tahun={tahun} />;
+    if (tab === 'har') return <TabHar har={data} saring={saring} tahun={tahun} api={api} />;
     if (tab === 'cover') return <TabCover gardu={data.gardu} saring={saring} />;
     if (tab === 'gangguan') return <TabGangguan ggn={data} penyulang={saring.penyulang} tahun={tahun} dari={tahun + '-01-01'} sampai={sampai} />;
-    const r = rekapJenisTemuan(data.baris, { jenis, cocok: (b) => cocokCp(b.penyulang, b.section, saring) });
-    return (
-      <>
-        <div className="pt-filter">
-          <div className="pt-pilih"><Pilih label="Jenis temuan" nilai={jenis} opsi={pilihanFilter(data.baris, (t) => t.jenisTemuan)} kosong="Semua jenis temuan" banyak
-            placeholder="Semua jenis temuan" onUbah={setJenis} /></div>
-        </div>
-        <TabelRekapTemuan r={r} />
-      </>
-    );
+    const baris = data.baris.filter((b) => cocokCp(b.penyulang, b.section, saring));
+    return <TabelRekapTemuan api={api} sesi={sesi} baris={baris} dari={tahun + '-01-01'} sampai={sampai} hariIni={hariIniWib()} tanpaPenyulang aksiRincian="getRincianTemuanCp" onMuat={() => muat(true)} />;
   };
 
   return (

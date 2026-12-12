@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup Pengaturan (rombak) + Jenis Pekerjaan &amp; Jenis Temuan</title>
+<style>
+:root{--b950:#0f2e21;--b900:#153f2c;--b700:#1f6b46;--b100:#e3f1e8;--b50:#f1f8f3;--n50:#f5f8f4;--n100:#eef1ec;--n150:#dfe5de;--n400:#9aa59d;--n500:#6b766d;--n700:#3b463e;--gold:#c9962a;--gold-bg:#fbf1d8;--red:#b3261e;--red-bg:#fdecea;--ok:#1f7a45;--w:#fff}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:#eaefe9;color:var(--n700)}
+.top{background:var(--b900);color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center}.top b{font-size:15px}.top span{font-size:12px;opacity:.8}
+.cat{max-width:1180px;margin:10px auto 0;padding:8px 14px;font-size:12px;background:var(--gold-bg);border:1px solid #ecd28f;border-radius:10px;color:#6b4e08}
+.wrap{max-width:1180px;margin:14px auto 40px;padding:0 14px}
+h1{margin:0;font-size:22px;color:var(--b950)}.lab{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--n500)}
+.hd p{margin:4px 0 14px;font-size:13px;color:var(--n500)}
+.grid{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.nav{background:var(--w);border:1px solid var(--n150);border-radius:14px;overflow:hidden;position:sticky;top:10px}
+.nav h3{margin:0;padding:9px 14px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--n500);background:var(--n50);border-bottom:1px solid var(--n150)}
+.nav button{display:flex;width:100%;gap:8px;align-items:center;padding:10px 14px;border:0;border-bottom:1px solid var(--n100);background:none;text-align:left;font:inherit;font-weight:700;color:var(--b950);cursor:pointer}
+.nav button:hover{background:var(--n100)}.nav button[aria-current=true]{background:var(--b900);color:#fff}.nav button small{margin-left:auto;font-size:11px;opacity:.75}
+.nav .baru{font-size:9px;background:var(--gold);color:#fff;border-radius:6px;padding:1px 5px;margin-left:6px}
+.kartu{background:var(--w);border:1px solid var(--n150);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.kartu h2{margin:0 0 4px;font-size:16px;color:var(--b950)}.kartu .sub{margin:0 0 12px;font-size:12.5px;color:var(--n500)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.tabs button{border:1px solid var(--n150);background:var(--n50);border-radius:999px;padding:6px 14px;font:inherit;font-weight:800;font-size:12.5px;color:var(--n700);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--b900);border-color:var(--b900);color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.bar input[type=search]{flex:1;min-width:160px}
+input,select{font:inherit;padding:7px 9px;border:1px solid var(--n150);border-radius:8px;background:#fff;color:var(--b950);min-width:0}input:focus,select:focus{outline:2px solid var(--b700);border-color:var(--b700)}
+label.lk{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--n500)}
+.btn{border:0;border-radius:9px;padding:8px 14px;font:inherit;font-weight:800;cursor:pointer;background:var(--b700);color:#fff}.btn:hover{background:var(--b900)}.btn.ghost{background:var(--n100);color:var(--b950)}.btn.ghost:hover{background:var(--n150)}.btn.kecil{padding:4px 9px;font-size:12px}.btn[disabled]{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:13px}th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--n500);text-align:left;padding:7px 8px;border-bottom:1px solid var(--n150);background:var(--n50)}
+td{padding:8px;border-bottom:1px solid var(--n100);vertical-align:middle}tr.off td{opacity:.5}tr:hover td{background:var(--b50)}td.aksi{white-space:nowrap;text-align:right}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:800;margin:1px 2px 1px 0}.c-ok{background:var(--b100);color:var(--ok)}.c-off{background:var(--n150);color:var(--n500)}.c-g{background:var(--gold-bg);color:#7a5a0b}.c-b{background:#e6edf7;color:#27487a}
+.form{border:1px dashed var(--b700);background:var(--b50);border-radius:12px;padding:12px 14px;margin:0 0 12px}.form h4{margin:0 0 8px;font-size:13px;color:var(--b950)}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.f label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:800;color:var(--n700)}.f label small{font-weight:500;color:var(--n500)}
+.g{color:var(--red);font-size:12px;font-weight:700}.f .lebar{grid-column:1/-1}
+.pil{display:flex;gap:10px;flex-wrap:wrap}.pil label{flex-direction:row;align-items:center;gap:5px;font-weight:600}
+.info{background:var(--b50);border:1px solid #c8e2d1;border-radius:10px;padding:8px 12px;font-size:12.5px;margin:0 0 12px}.info.w{background:var(--gold-bg);border-color:#ecd28f;color:#6b4e08}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.stat div{border:1px solid var(--n150);border-radius:12px;padding:10px 12px;background:var(--n50)}.stat b{display:block;font-size:20px;color:var(--b950)}.stat span{font-size:12px;color:var(--n500)}
+.hijau{color:var(--ok)}.merah{color:var(--red)}.lamp{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--b950);color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:9}.toast.t{opacity:1}
+.hp{max-width:340px;border:8px solid #222;border-radius:28px;background:#fff;margin:10px 0}.hp h5{margin:0;background:var(--b900);color:#fff;padding:10px 14px;font-size:13px;border-radius:18px 18px 0 0}.hp ul{margin:0;padding:6px 0;list-style:none}.hp li{padding:9px 14px;border-bottom:1px solid var(--n100);font-size:13px}
+.hp .btn{margin:8px 14px}
+.dua{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}@media(max-width:1000px){.dua{grid-template-columns:1fr}}
+</style></head><body>
+<div class="top"><b>SiSi · Web Admin</b><span>Mockup, bukan kode produksi. Data contoh, tombol bisa dicoba.</span></div>
+<div class="cat">Mockup rombak halaman Pengaturan: menu kiri berkelompok (Master data, Pemeliharaan, Status sistem), dua master baru (Jenis pekerjaan, Jenis temuan), tampilan HP petugas di bawah. Yang sudah ada dipakai ulang: kartu, tabel, form sebaris, nonaktif, urut.</div>
+<div class="wrap">
+<div class="hd"><span class="lab">Sistem</span><h1>Pengaturan</h1><p>Master data pilihan (dropdown di HP dan web), pemeliharaan data, dan status sistem. Hanya Admin dan Super yang bisa mengubah.</p></div>
+<div class="grid">
+<nav class="nav" id="nav"></nav>
+<main id="isi"></main>
+</div></div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const MOD={ROW:{label:'ROW (rabas / tebang)',kol:['nama','satuan','diameter_min','diameter_max','urutan'],bantu:'Diameter menentukan jenis otomatis di HP. Rentang tidak boleh tumpang tindih antar baris aktif.'},
+HARTEK:{label:'HARTEK (pemeliharaan)',kol:['nama','satuan','jenis_pekerjaan','kolom_gaspol','urutan'],bantu:'Kolom GASPOL menentukan ke kolom mana jumlah pekerjaan masuk di laporan GASPOL.'},
+YANDAL:{label:'YANDAL (pengaduan)',kol:['nama','bobot','urutan'],bantu:'Bobot dipakai menghitung point P0. Kosongkan bobot hanya untuk baris “Lain - Lain” (diisi admin saat approval).'}};
+const H={nama:'Nama pekerjaan',satuan:'Satuan',diameter_min:'Diameter min (cm)',diameter_max:'Diameter maks (cm)',urutan:'Urutan',bobot:'Bobot',jenis_pekerjaan:'Kelompok pekerjaan',kolom_gaspol:'Kolom GASPOL'};
+let D={
+ pekerjaan:[
+ {id:'JP-001',modul:'ROW',nama:'Rabas',satuan:'Btg',diameter_min:0,diameter_max:25,urutan:1,aktif:true},
+ {id:'JP-002',modul:'ROW',nama:'Tebang Sedang',satuan:'Btg',diameter_min:25,diameter_max:50,urutan:2,aktif:true},
+ {id:'JP-003',modul:'ROW',nama:'Tebang Besar',satuan:'Btg',diameter_min:50,diameter_max:200,urutan:3,aktif:true},
+ {id:'JP-101',modul:'HARTEK',nama:'Ganti Isolator Tumpu',satuan:'Bh',jenis_pekerjaan:'Pemeliharaan Rutin',kolom_gaspol:'Isolator',urutan:1,aktif:true},
+ {id:'JP-102',modul:'HARTEK',nama:'Pasang Cross Arm',satuan:'Bh',jenis_pekerjaan:'Perbaikan',kolom_gaspol:'Cross Arm',urutan:2,aktif:true},
+ {id:'JP-103',modul:'HARTEK',nama:'Tarik Kabel Twisted',satuan:'M',jenis_pekerjaan:'Perbaikan',kolom_gaspol:'',urutan:3,aktif:false},
+ {id:'JP-201',modul:'YANDAL',nama:'Perbaikan Kabel Putus',bobot:3,urutan:1,aktif:true},
+ {id:'JP-202',modul:'YANDAL',nama:'Ganti Fuse Cut Out',bobot:2,urutan:2,aktif:true},
+ {id:'JP-203',modul:'YANDAL',nama:'Lain - Lain',bobot:'',urutan:9,aktif:true}],
+ temuan:[
+ {id:'JT-001',nama:'Isolator pecah',objek:['Jaringan'],tier:['1','2'],satuan:'Bh',urutan:1,aktif:true,uiw:'A1 · Komponen'},
+ {id:'JT-002',nama:'Pohon dekat jaringan',objek:['Jaringan'],tier:['1'],satuan:'Btg',urutan:2,aktif:true,uiw:'C2 · Pohon'},
+ {id:'JT-003',nama:'Hotspot sambungan',objek:['Jaringan'],tier:['2'],satuan:'Titik',urutan:3,aktif:true,uiw:''},
+ {id:'JT-004',nama:'Pintu gardu rusak',objek:['Gardu'],tier:['1','2'],satuan:'Bh',urutan:4,aktif:true,uiw:''},
+ {id:'JT-005',nama:'Tiang miring',objek:['Jaringan'],tier:['1'],satuan:'Tiang',urutan:5,aktif:false,uiw:''}]};
+const GRUP=[{j:'Master data pilihan',m:[['pekerjaan','Jenis pekerjaan',1],['temuan','Jenis temuan',1],['ukuran','Ukuran tiang'],['konstruksi','Konstruksi'],['jaringan','Section / penyulang'],['peralatan','Peralatan jaringan']]},
+{j:'Pemeliharaan',m:[['cache','Bersihkan cache data']]},{j:'Status sistem',m:[['status','Pemicu, ruang foto, properti']]}];
+let aktif='pekerjaan',modul='ROW',temu='',tampilOff=false,edit=null,galat={};
+function nav(){$('#nav').innerHTML=GRUP.map(g=>`<h3>${g.j}</h3>`+g.m.map(m=>`<button aria-current="${aktif===m[0]}" onclick="aktif='${m[0]}';edit=null;galat={};R()">${m[1]}${m[2]?'<span class="baru">BARU</span>':''}<small>${jml(m[0])}</small></button>`).join('')).join('')}
+function jml(k){if(k==='pekerjaan')return D.pekerjaan.filter(x=>x.aktif).length;if(k==='temuan')return D.temuan.filter(x=>x.aktif).length;return {ukuran:12,konstruksi:9,jaringan:84,peralatan:15}[k]||''}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('t');setTimeout(()=>e.classList.remove('t'),2400)}
+function R(){nav();const f={pekerjaan:vPekerjaan,temuan:vTemuan,cache:vCache,status:vStatus}[aktif]||vLama;$('#isi').innerHTML=f()}
+function kosong(){return {id:'',nama:'',satuan:'',diameter_min:'',diameter_max:'',urutan:'',bobot:'',jenis_pekerjaan:'',kolom_gaspol:'',aktif:true}}
+function vPekerjaan(){
+ const rows=D.pekerjaan.filter(x=>x.modul===modul&&(tampilOff||x.aktif)&&(!temu||x.nama.toLowerCase().includes(temu.toLowerCase()))).sort((a,b)=>a.urutan-b.urutan);
+ const kol=MOD[modul].kol;
+ return `<section class="kartu"><h2>Jenis pekerjaan</h2><p class="sub">Daftar pekerjaan yang dipilih petugas di HP. Kolom menyesuaikan modul.</p>
+ <div class="tabs">${Object.keys(MOD).map(k=>`<button aria-pressed="${modul===k}" onclick="modul='${k}';edit=null;galat={};R()">${MOD[k].label}</button>`).join('')}</div>
+ <div class="info">${MOD[modul].bantu}</div>
+ <div class="bar"><input type="search" placeholder="Cari nama pekerjaan" value="${temu}" oninput="temu=this.value;R2()"><label class="lk"><input type="checkbox" ${tampilOff?'checked':''} onchange="tampilOff=this.checked;R()"> tampilkan nonaktif</label><button class="btn" onclick="edit=kosong();galat={};R()">+ Tambah jenis pekerjaan</button></div>
+ ${edit?formPekerjaan():''}
+ <table><thead><tr>${kol.map(k=>`<th>${H[k]}</th>`).join('')}<th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.aktif?'':'off'}">${kol.map(k=>`<td>${k==='urutan'?r[k]:(r[k]??'')===''?'<span class="chip c-g">kosong</span>':r[k]}</td>`).join('')}<td><span class="chip ${r.aktif?'c-ok':'c-off'}">${r.aktif?'Aktif':'Nonaktif'}</span></td><td class="aksi"><button class="btn ghost kecil" onclick="geser('${r.id}',-1)" title="Naik">↑</button> <button class="btn ghost kecil" onclick="geser('${r.id}',1)" title="Turun">↓</button> <button class="btn ghost kecil" onclick="ubah('${r.id}')">Ubah</button> <button class="btn ghost kecil" onclick="sakel('${r.id}')">${r.aktif?'Nonaktifkan':'Aktifkan'}</button></td></tr>`).join('')||`<tr><td colspan="${kol.length+2}">Belum ada data.</td></tr>`}</tbody></table>
+ ${infoHP()}</section>`}
+function R2(){const p=document.activeElement;R();const i=document.querySelector('input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+function inp(k,lbl,tipe,bantu){return `<label>${lbl}<input ${tipe||'type=text'} value="${edit[k]??''}" oninput="edit['${k}']=this.value"><small>${bantu||''}</small>${galat[k]?`<span class="g">${galat[k]}</span>`:''}</label>`}
+function formPekerjaan(){const kol=MOD[modul].kol;const b={nama:['Nama pekerjaan'],satuan:['Satuan','','Contoh: Btg, Bh, M'],diameter_min:['Diameter min (cm)','type=number','Batas bawah, termasuk'],diameter_max:['Diameter maks (cm)','type=number','Batas atas, tidak termasuk'],urutan:['Urutan','type=number','Kosong = paling akhir'],bobot:['Bobot','type=number','Kosong hanya untuk “Lain - Lain”'],jenis_pekerjaan:['Kelompok pekerjaan','','Contoh: Perbaikan'],kolom_gaspol:['Kolom GASPOL','','Boleh kosong']};
+ return `<div class="form"><h4>${edit.id?'Ubah':'Tambah'} jenis pekerjaan · modul ${modul}</h4><div class="f">${kol.map(k=>inp(k,...b[k])).join('')}</div><p class="sub" style="margin:8px 0 0">ID dibuat server, modul = ${modul}, status awal Aktif.</p><div style="margin-top:10px"><button class="btn" onclick="simpanP()">Simpan</button> <button class="btn ghost" onclick="edit=null;galat={};R()">Batal</button></div></div>`}
+function simpanP(){galat={};const e=edit,r=D.pekerjaan;const nama=(e.nama||'').trim().replace(/\s+/g,' ');
+ if(!nama)galat.nama='Nama wajib diisi.';else if(r.some(x=>x.modul===modul&&x.id!==e.id&&x.nama.toLowerCase()===nama.toLowerCase()))galat.nama='Nama sudah ada di modul ini.';
+ if(modul==='ROW'){const a=+e.diameter_min,b=+e.diameter_max;if(e.diameter_min===''||e.diameter_max==='')galat.diameter_min='Diameter wajib diisi.';else if(!(b>a))galat.diameter_max='Maks harus lebih besar dari min.';else if(r.some(x=>x.modul==='ROW'&&x.aktif&&x.id!==e.id&&a<x.diameter_max&&b>x.diameter_min))galat.diameter_min='Tumpang tindih dengan jenis ROW aktif lain.'}
+ if(modul==='YANDAL'&&e.bobot===''&&nama.toLowerCase().replace(/\s/g,'')!=='lain-lain')galat.bobot='Bobot wajib diisi.';
+ if(Object.keys(galat).length){R();return}
+ if(e.id){Object.assign(r.find(x=>x.id===e.id),e,{nama})}else r.push({...e,nama,modul,id:'JP-'+(300+r.length),aktif:true,urutan:e.urutan||99,diameter_min:e.diameter_min===''?undefined:+e.diameter_min,diameter_max:e.diameter_max===''?undefined:+e.diameter_max});
+ edit=null;toast('Tersimpan. Tampil di HP maksimal 10 menit lagi.');R()}
+function ubah(id){const l=aktif==='pekerjaan'?D.pekerjaan:D.temuan;edit=JSON.parse(JSON.stringify(l.find(x=>x.id===id)));galat={};R()}
+function sakel(id){const l=aktif==='pekerjaan'?D.pekerjaan:D.temuan;const x=l.find(y=>y.id===id);x.aktif=!x.aktif;toast(x.aktif?'Diaktifkan.':'Dinonaktifkan. Data lama tetap menunjuk baris ini.');R()}
+function geser(id,d){const l=aktif==='pekerjaan'?D.pekerjaan.filter(x=>x.modul===modul):D.temuan;l.sort((a,b)=>a.urutan-b.urutan);const i=l.findIndex(x=>x.id===id),j=i+d;if(j<0||j>=l.length)return;const t=l[i].urutan;l[i].urutan=l[j].urutan;l[j].urutan=t;if(l[i].urutan===l[j].urutan){l[i].urutan=j+1;l[j].urutan=i+1}R()}
+const SAT=['Bh','Btg','Titik','Tiang','Gwg','M'];
+function vTemuan(){
+ const rows=D.temuan.filter(x=>(tampilOff||x.aktif)&&(!temu||x.nama.toLowerCase().includes(temu.toLowerCase()))).sort((a,b)=>a.urutan-b.urutan);
+ return `<section class="kartu"><h2>Jenis temuan</h2><p class="sub">Daftar jenis temuan inspeksi yang dipilih petugas di HP. Objek dan tier menentukan di form mana ia muncul.</p>
+ <div class="info">Kosongkan objek atau tier = tampil di semua. ID dan nilai aktif dibuat sistem, jadi baris yang ditambah dari sini <b>tidak</b> hilang seperti baris yang diketik manual di Sheet.</div>
+ <div class="bar"><input type="search" placeholder="Cari jenis temuan" value="${temu}" oninput="temu=this.value;R2()"><label class="lk"><input type="checkbox" ${tampilOff?'checked':''} onchange="tampilOff=this.checked;R()"> tampilkan nonaktif</label><button class="btn" onclick="edit={id:'',nama:'',objek:['Jaringan'],tier:[],satuan:'',urutan:'',uiw:'',aktif:true};galat={};R()">+ Tambah jenis temuan</button></div>
+ ${edit?formTemuan():''}
+ <table><thead><tr><th>Jenis temuan</th><th>Objek</th><th>Tier</th><th>Satuan</th><th>Urutan</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.aktif?'':'off'}"><td><b>${r.nama}</b>${r.uiw?`<br><span class="chip c-b">UIW ${r.uiw}</span>`:''}</td><td>${r.objek.map(o=>`<span class="chip c-g">${o}</span>`).join('')}</td><td>${r.tier.length?r.tier.map(t=>`<span class="chip c-b">Tier ${t}</span>`).join(''):'<span class="chip c-off">semua</span>'}</td><td>${r.satuan||'<span class="chip c-g">kosong</span>'}</td><td>${r.urutan}</td><td><span class="chip ${r.aktif?'c-ok':'c-off'}">${r.aktif?'Aktif':'Nonaktif'}</span></td><td class="aksi"><button class="btn ghost kecil" onclick="geser('${r.id}',-1)">↑</button> <button class="btn ghost kecil" onclick="geser('${r.id}',1)">↓</button> <button class="btn ghost kecil" onclick="ubah('${r.id}')">Ubah</button> <button class="btn ghost kecil" onclick="sakel('${r.id}')">${r.aktif?'Nonaktifkan':'Aktifkan'}</button></td></tr>`).join('')}</tbody></table>
+ ${infoHP()}</section>`}
+function cb(arr,v,f){return `<label><input type="checkbox" ${arr.includes(v)?'checked':''} onchange="tgl('${f}','${v}',this.checked)"> ${v}</label>`}
+function tgl(f,v,on){const a=edit[f];if(on&&!a.includes(v))a.push(v);if(!on)edit[f]=a.filter(x=>x!==v)}
+function formTemuan(){return `<div class="form"><h4>${edit.id?'Ubah':'Tambah'} jenis temuan</h4><div class="f">
+ <label class="lebar">Nama jenis temuan<input value="${edit.nama}" oninput="edit.nama=this.value"><small>Contoh: Isolator pecah</small>${galat.nama?`<span class="g">${galat.nama}</span>`:''}</label>
+ <label>Objek inspeksi<span class="pil">${cb(edit.objek,'Jaringan','objek')}${cb(edit.objek,'Gardu','objek')}</span>${galat.objek?`<span class="g">${galat.objek}</span>`:''}</label>
+ <label>Tier<span class="pil">${cb(edit.tier,'1','tier')}${cb(edit.tier,'2','tier')}</span><small>Kosong = semua tier</small></label>
+ <label>Satuan<select onchange="edit.satuan=this.value"><option value="">pilih</option>${SAT.map(s=>`<option ${edit.satuan===s?'selected':''}>${s}</option>`).join('')}</select><small>Dipakai rekap dan laporan WA</small>${galat.satuan?`<span class="g">${galat.satuan}</span>`:''}</label>
+ <label>Urutan<input type="number" value="${edit.urutan}" oninput="edit.urutan=this.value"><small>Kosong = paling akhir</small></label></div>
+ <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:800;font-size:12.5px">Padanan UIW dan Papan Periksa (opsional)</summary><div class="f" style="margin-top:8px"><label>Kode UIW<input placeholder="A1"></label><label>Kategori UIW<select><option>-</option><option>Komponen</option><option>Peralatan</option><option>Pohon</option></select></label><label>Nama temuan UIW<input></label><label>Pakai jumlah<select><option>TIDAK</option><option>YA</option></select></label></div></details>
+ <div style="margin-top:10px"><button class="btn" onclick="simpanT()">Simpan</button> <button class="btn ghost" onclick="edit=null;galat={};R()">Batal</button></div></div>`}
+function simpanT(){galat={};const e=edit;const nama=(e.nama||'').trim().replace(/\s+/g,' ');
+ if(!nama)galat.nama='Nama wajib diisi.';else if(D.temuan.some(x=>x.id!==e.id&&x.nama.toLowerCase()===nama.toLowerCase()))galat.nama='Nama sudah ada.';
+ if(!e.objek.length)galat.objek='Pilih minimal satu objek.';if(!e.satuan)galat.satuan='Pilih satuan.';
+ if(Object.keys(galat).length){R();return}
+ if(e.id)Object.assign(D.temuan.find(x=>x.id===e.id),e,{nama});else D.temuan.push({...e,nama,id:'JT-'+(100+D.temuan.length),aktif:true,urutan:e.urutan||99});
+ edit=null;toast('Tersimpan. Tampil di HP maksimal 10 menit lagi.');R()}
+function infoHP(){const t=aktif==='temuan';const l=t?D.temuan.filter(x=>x.aktif&&x.objek.includes('Jaringan')).sort((a,b)=>a.urutan-b.urutan).map(x=>x.nama):D.pekerjaan.filter(x=>x.modul===modul&&x.aktif).sort((a,b)=>a.urutan-b.urutan).map(x=>x.nama);
+ return `<h3 style="margin:16px 0 4px;font-size:13px;color:var(--b950)">Pratinjau di HP petugas</h3><div class="dua"><div class="hp"><h5>${t?'Input temuan · pilih jenis temuan':'Pilih jenis pekerjaan ('+modul+')'}</h5><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul><button class="btn" onclick="toast('Tombol Download Master Data di HP kini mengunduh daftar ini juga.')">Download Master Data</button></div>
+ <div class="info w">Alur ke HP: simpan di web → Sheet master → salinan Hostinger (pemicu 10 menit) → HP. Tombol <b>Download Master Data</b> di Pengaturan HP kini juga mengunduh jenis temuan dan segar otomatis saat admin menaikkan revisi master. Petugas tidak perlu menunggu 30 menit.<br><br>Tidak ada hapus permanen: nonaktif saja, supaya temuan lama tetap terbaca.</div></div>`}
+function vLama(){const m={ukuran:'Ukuran tiang',konstruksi:'Konstruksi',jaringan:'Section / penyulang',peralatan:'Peralatan jaringan'}[aktif];return `<section class="kartu"><h2>${m}</h2><p class="sub">Tampilan sama seperti sekarang (tabel + form sebaris). Hanya dipindah ke kelompok menu kiri.</p><div class="info">Tidak ada perubahan fungsi pada master ini.</div></section>`}
+function vCache(){return `<section class="kartu"><h2>Bersihkan cache data</h2><p class="sub">Jawaban baca website disimpan 5 menit di server. Gunakan setelah mengubah Sheet manual agar layar membaca ulang.</p><button class="btn" onclick="toast('Cache dibersihkan (contoh).')">Bersihkan sekarang</button></section>`}
+function vStatus(){return `<section class="kartu"><h2>Status sistem</h2><p class="sub">Hanya baca. Menggantikan kebiasaan membuka editor Apps Script untuk memeriksa.</p><div class="stat"><div><b class="hijau">4 / 4</b><span>Pemicu terpasang</span></div><div><b>472 MB</b><span>Ruang foto Hostinger (batas 30.000 MB)</span></div><div><b class="hijau">OK</b><span>Cadangan tiang terakhir 11 Des 02.00</span></div><div><b>2.870</b><span>Foto Drive menunggu diimpor</span></div></div>
+ <table style="margin-top:12px"><thead><tr><th>Pemicu</th><th>Jadwal</th><th>Status</th></tr></thead><tbody><tr><td>ADMIN_pemicuInspeksi</td><td>10 menit</td><td><span class="lamp" style="background:var(--ok)"></span>ADA</td></tr><tr><td>ADMIN_pemicuTiangJam</td><td>1 jam</td><td><span class="lamp" style="background:var(--ok)"></span>ADA</td></tr><tr><td>ADMIN_pemicuTiangMalam</td><td>01.30</td><td><span class="lamp" style="background:var(--ok)"></span>ADA</td></tr><tr><td>ADMIN_pemicuImporFotoInspeksi</td><td>10 menit</td><td><span class="lamp" style="background:var(--ok)"></span>ADA</td></tr></tbody></table>
+ <div class="info" style="margin-top:12px">Properti Script ditampilkan sebagai jumlah slot (mis. 14 / 50), nilainya tidak pernah ditampilkan.</div></section>`}
+R();
+</script></body></html>

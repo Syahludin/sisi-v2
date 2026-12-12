@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../diagnosis/diagnosis_ui.dart';
 import '../../core/navigasi.dart';
 
 import '../yandal/approval_p0_repository.dart';
@@ -16,6 +17,8 @@ import '../gardu/gardu_repository.dart';
 import 'download_master_card.dart';
 import 'download_master_gardu_card.dart';
 import 'ganti_password_screen.dart';
+import 'peta_offline_screen.dart';
+import '../../core/peta_offline_kendali.dart';
 import '../../widgets/sisi_loader.dart';
 
 /// Pengaturan: kartu akun, Master Data, Keluar dari Akun. Sinkron data hanya di Beranda.
@@ -34,6 +37,22 @@ class PengaturanScreen extends StatefulWidget {
 
 class _PengaturanScreenState extends State<PengaturanScreen> {
   bool _keluar = false;
+
+  /// Menu Diagnosis tersembunyi: 5 ketukan pada kartu versi dalam 4 detik. Listener tidak ikut berebut dengan ketukan kartu (cek update).
+  int _ketukVersi = 0;
+  DateTime _ketukAwal = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void _hitungKetukVersi() {
+    final n = DateTime.now();
+    if (n.difference(_ketukAwal) > const Duration(seconds: 4)) {
+      _ketukAwal = n;
+      _ketukVersi = 0;
+    }
+    if (++_ketukVersi >= 5) {
+      _ketukVersi = 0;
+      bukaForm(context, MaterialPageRoute<void>(builder: (_) => DiagnosisScreen(api: widget.deps.api, sesi: widget.sesi)));
+    }
+  }
 
   Future<void> _logout() async {
     final ctl = widget.deps.syncCtl;
@@ -119,6 +138,9 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
             const JudulSeksiSisi('Data & Master', keterangan: 'disimpan di HP untuk kerja offline'),
             if (ApprovalP0Repository.bolehUbah(s)) KartuAturanGardu(deps: widget.deps, sesi: s),
             DownloadMasterCard(deps: widget.deps, sesi: s),
+            // 10 Des 2026: Peta Offline Pulau Bangka (kartu seperti Master Data; "Tersinkron" = master peta lengkap)
+            const SizedBox(height: 12),
+            DownloadPetaOfflineCard(kendali: KendaliPetaOffline.i),
             // v0.69.0: Master Gardu (akun dengan menu Pengukuran Gardu / Berita Acara)
             if (GarduRepository.bolehUnduh(s)) ...[
               const SizedBox(height: 12),
@@ -138,7 +160,7 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
             const SizedBox(height: 22),
             const JudulSeksiSisi('Aplikasi'),
             // v1.0.17: kartu versi tepat sebelum Keluar dari Akun
-            const KartuVersiAplikasi(), // v0.81.1: tanda versi aplikasi (ketuk = cek / update)
+            Listener(onPointerUp: (_) => _hitungKetukVersi(), child: const KartuVersiAplikasi()), // v0.81.1: ketuk = cek / update; 5 ketukan = Diagnosis
             const SizedBox(height: 18),
             // v1.0.19: tombol keluar jelas di bawah (garis + teks merah)
             OutlinedButton.icon(

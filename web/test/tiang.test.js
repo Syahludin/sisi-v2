@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cekPeralatan, isianSirkuit, kandidatHulu, kunciKosongSirkuit, namaTiang, pilihHulu, huluBenar, titikAwal, pilihSwitching, segmenDari, sectionDari, bentukPayloadVerifikasi, bolehEdit, bungkusFoto, cekIsianTiang, isianDariTiang, labelBukaIsian, nomorTiangSah, statusTiang, terkunciTiang, ukuranKecil, cekSegmen, saringTiang, kpiTiang, isianSegmenBaru, isianSegmenDari, kabelTanah, payloadSegmen, persenJalur, saringSegmen, totalJalur } from '../src/tiang.js';
+import { cekPeralatan, isianTiangBaru, isianSirkuit, kandidatHulu, kunciKosongSirkuit, namaTiang, pilihHulu, huluBenar, titikAwal, pilihSwitching, segmenDari, sectionDari, bentukPayloadVerifikasi, bolehEdit, bungkusFoto, cekIsianTiang, isianDariTiang, labelBukaIsian, nomorTiangSah, statusTiang, terkunciTiang, ukuranKecil, cekSegmen, saringTiang, kpiTiang, isianSegmenBaru, isianSegmenDari, kabelTanah, payloadSegmen, persenJalur, saringSegmen, totalJalur } from '../src/tiang.js';
 
 const JAR = [{ sectionId: 's1', penyulang: 'TOBOALI 1', section: 'PMT TOBOALI 1' }, { sectionId: 's3', penyulang: 'PAYUNG', section: 'PMT PAYUNG' }];
 
@@ -107,6 +107,15 @@ test('cekIsianTiang: nomor wajib berpola (kosong boleh), koordinat wajib, selisi
   assert.ok(jauh.dasarKoordinat, '11 m dari koordinat terdaftar');
   assert.deepEqual(cekIsianTiang({ ...i, koordinat: '-3.0002, 106.5005', dasarKoordinat: 'LAPANGAN' }), {});
   assert.deepEqual(cekIsianTiang({ ...i, statusVerifikasi: 'TIDAK_DITEMUKAN', koordinat: '' }), {});
+});
+
+// 9 Des 2026 (Ketua): tiang baru — "Nama / nomor ITB" sudah diisi tetapi tetap ditolak "wajib diisi"
+test('cekIsianTiang tiang baru: nama dibaca dari isian `nama` (yang diketik di layar), bukan dari objek tiang lama', () => {
+  const baru = { ...isianTiangBaru('PLS'), statusVerifikasi: 'PERLU_PERBAIKAN' };
+  baru.sirkuit = [{ ...baru.sirkuit[0], penyulang: 'TOBOALI 1', sectionId: 's1' }];
+  assert.ok(cekIsianTiang(baru).nama, 'nama kosong memang wajib');
+  assert.equal(cekIsianTiang({ ...baru, nama: 'PLS0009.C0301.B0001' }).nama, undefined, 'nama yang diketik lolos');
+  assert.equal(bentukPayloadVerifikasi({ ...baru, nama: 'PLS0009.C0301.B0001' }).nama, 'PLS0009.C0301.B0001', 'nama ikut dikirim untuk tiang baru');
 });
 
 test('tiang terkunci: detail baca-saja, hanya akses UBAH melihat tombol Edit; DATA_AWAL berlabel Verifikasi', () => {

@@ -1,0 +1,40 @@
+/* Workplan UP3 tampilan mingguan + popup rincian harian (desain 26 Nov 2026: docs/superpowers/specs/mockup/workplan-rincian-popup.html). */
+.wm { font-family: var(--font-teks); color: #1b2a22; font-variant-numeric: tabular-nums; }
+.wm-aksi { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.wm-petunjuk { margin-left: auto; font-size: 12px; color: #5b6b62; }
+.wm-gulir { overflow-x: auto; border: 1px solid #d5ddd8; border-radius: 8px; }
+.wm-tabel { border-collapse: collapse; width: 100%; background: #fff; }
+.wm-tabel th, .wm-tabel td { border: 1px solid #d5ddd8; padding: 6px 10px; text-align: center; }
+.wm-tabel th { background: #1f5f3f; color: #fff; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+.wm-tabel .wm-kiri { text-align: left; white-space: nowrap; }
+.wm-peny td { background: #e6f1ea; font-weight: 700; cursor: pointer; font-size: 16px; }
+.wm-peny td.wm-kiri { font: 700 15px var(--font-judul); letter-spacing: .04em; }
+.wm-peny button { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.wm-peny small { margin-left: 10px; font: 400 12px var(--font-teks); color: #5b6b62; }
+.wm-nama { padding-left: 24px !important; font-weight: 600; background: #fafcfb; vertical-align: middle; }
+.wm-nomor { display: inline-block; min-width: 18px; margin-right: 6px; color: #1f5f3f; }
+.wm-angka { border: 0; background: none; color: #0b63c5; font: 700 16px var(--font-teks); cursor: pointer; text-decoration: underline; padding: 1px 6px; border-radius: 4px; }
+.wm-angka:hover { background: #dcebfb; }
+.wm-nol { color: #b6c2bb; }
+.wm-total { background: #f3f7f4; font-weight: 700; font-size: 16px; }
+.wm-jenis { font-weight: 600; }
+.wm-jenis--pangkas { color: #1f5f3f; } .wm-jenis--tebang { color: #7a5600; }
+
+.wp-pop-minggu { margin: 4px 0 6px; text-align: center; color: #5b6b62; font-size: 13px; }
+.wp-pop-jalur { display: flex; position: relative; margin: 12px 0 14px; }
+.wp-pop-jalur::before { content: ''; position: absolute; left: 4%; right: 4%; top: 17px; height: 3px; background: #b6c2bb; border-radius: 2px; }
+.wp-pop-hari { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; text-align: center; }
+.wp-pop-hari small { font-size: 11px; color: #5b6b62; }
+.wp-pop-titik { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #b6c2bb; margin-top: 12px; }
+.wp-pop-bulat { min-width: 36px; height: 36px; padding: 0 4px; box-sizing: border-box; border-radius: 18px; background: #8cc3a3; color: #1b2a22; font: 700 15px var(--font-teks); border: 3px solid #fff; box-shadow: 0 0 0 2px #8cc3a3; cursor: pointer; }
+.wp-pop-bulat--aktif { background: #1f5f3f; color: #fff; box-shadow: 0 0 0 2px #1f5f3f; }
+.wp-pop-kartu { background: linear-gradient(135deg, #fff 60%, #eef6f1); border: 1px solid #d5ddd8; border-radius: 12px; padding: 10px 14px; box-shadow: 0 2px 6px rgba(31, 95, 63, .1); }
+.wp-pop-kartu-kepala { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wp-pop-kartu-kepala span { background: #1f5f3f; color: #fff; border-radius: 12px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+.wp-pop-kartu p { margin: 6px 0 0; font-size: 14px; }
+.wp-pop-jumlah { margin: 10px 0 0; padding: 6px 10px; background: #f3f7f4; border-left: 3px solid #1f5f3f; font-size: 13.5px; }
+.wp-pop-foto { margin: 10px 0 0; text-align: center; }
+
+/* 26 Nov 2026: angka yang membuka kartu = pil berpembungkus */
+.wm-angka { display: inline-block; min-width: 34px; border: 1px solid #b9d2f3; background: #e3eefb; color: #0b4a95; border-radius: 12px; padding: 2px 11px; font: 700 14px var(--font-teks); text-decoration: none; cursor: pointer; }
+.wm-angka:hover { background: #cfe2fa; border-color: #0b63c5; }

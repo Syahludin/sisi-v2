@@ -2,8 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sisi_row/core/api_client.dart';
 import 'package:sisi_row/features/wo/wo_sinkron.dart';
 
-Map<String, dynamic> t(String id, [String status = '']) =>
-    {'temuanId': id, 'kodeTemuan': 'K-$id', 'tanggal': '2026-11-01', 'wo': {'status': status}};
+Map<String, dynamic> t(String id, [String status = '']) => {
+      'temuanId': id,
+      'kodeTemuan': 'K-$id',
+      'tanggal': '2026-11-01',
+      'wo': {'status': status}
+    };
 
 const ringkas0 = {'baru': 0, 'terkirim': 0, 'dikerjakan': 0, 'selesai': 0, 'ganda': 0};
 
@@ -41,14 +45,26 @@ class Dunia {
 }
 
 ({Map<String, dynamic> data, int waktu}) lokalAda() => (
-      data: {'status': 'SEMUA', 'kursor': 'k1', 'ringkas': ringkas0, 'tim': [], 'temuan': [t('a')]},
+      data: {
+        'status': 'SEMUA',
+        'kursor': 'k1',
+        'ringkas': ringkas0,
+        'tim': [],
+        'temuan': [t('a')]
+      },
       waktu: 111,
     );
 
 void main() {
   test('v1.0.58 sinkronDaftarWo: tanpa simpanan = satu panggilan penuh, simpanan ditulis, ditandai penuh', () async {
     final w = Dunia(jawaban: [
-      {'status': 'SEMUA', 'kursor': 'k1', 'ringkas': ringkas0, 'tim': [], 'temuan': [t('a')]}
+      {
+        'status': 'SEMUA',
+        'kursor': 'k1',
+        'ringkas': ringkas0,
+        'tim': [],
+        'temuan': [t('a')]
+      }
     ]);
     final h = await sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {'dari': '2026-11-01'}, api: w.api, store: w.store);
     expect(w.panggilan.length, 1);
@@ -60,7 +76,13 @@ void main() {
 
   test('v1.0.58 sinkronDaftarWo: ada simpanan tapi belum penuh di peluncuran ini = panggilan penuh, bukan selisih', () async {
     final w = Dunia(lokal: lokalAda(), jawaban: [
-      {'status': 'SEMUA', 'kursor': 'k2', 'ringkas': ringkas0, 'tim': [], 'temuan': [t('a'), t('b')]}
+      {
+        'status': 'SEMUA',
+        'kursor': 'k2',
+        'ringkas': ringkas0,
+        'tim': [],
+        'temuan': [t('a'), t('b')]
+      }
     ]);
     final h = await sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {}, api: w.api, store: w.store);
     expect(w.panggilan[0].data.containsKey('sejak'), false);
@@ -70,7 +92,14 @@ void main() {
 
   test('v1.0.58 sinkronDaftarWo: simpanan + sudah penuh = selisih (sejak = kursor), hasil digabung', () async {
     final w = Dunia(lokal: lokalAda(), penuh: true, jawaban: [
-      {'status': 'SEMUA', 'selisih': true, 'kursor': 'k2', 'ringkas': {...ringkas0, 'terkirim': 1}, 'tim': [], 'temuan': [t('a', 'TERKIRIM')]}
+      {
+        'status': 'SEMUA',
+        'selisih': true,
+        'kursor': 'k2',
+        'ringkas': {...ringkas0, 'terkirim': 1},
+        'tim': [],
+        'temuan': [t('a', 'TERKIRIM')]
+      }
     ]);
     final h = await sinkronDaftarWo(kunci: 'k', aksi: 'getWoPindah', param: {}, api: w.api, store: w.store);
     expect(w.panggilan[0].aksi, 'getWoPindah');
@@ -90,7 +119,8 @@ void main() {
     expect(h.data['temuan'], isEmpty);
   });
 
-  test('v1.0.58 sinkronDaftarWo: panggilan gagal dengan simpanan = data lokal kembali (gagal true), simpanan tidak ditimpa, tidak ditandai penuh', () async {
+  test('v1.0.58 sinkronDaftarWo: panggilan gagal dengan simpanan = data lokal kembali (gagal true), simpanan tidak ditimpa, tidak ditandai penuh',
+      () async {
     final w = Dunia(lokal: lokalAda(), jawaban: [ApiException('HTTP_500')]);
     final h = await sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {}, api: w.api, store: w.store);
     expect(h.gagal, true);
@@ -102,16 +132,14 @@ void main() {
 
   test('v1.0.58 sinkronDaftarWo: penolakan server (AKSES_DITOLAK) dengan simpanan tetap dilempar, simpanan tidak ditandai penuh', () async {
     final w = Dunia(lokal: lokalAda(), jawaban: [ApiException('AKSES_DITOLAK')]);
-    await expectLater(
-        sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {}, api: w.api, store: w.store),
+    await expectLater(sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {}, api: w.api, store: w.store),
         throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'AKSES_DITOLAK')));
     expect(w.penuh.contains('k'), false);
   });
 
   test('v1.0.58 sinkronDaftarWo: gagal tanpa simpanan = ApiException asli dilempar', () async {
     final w = Dunia(jawaban: [ApiException('HTTP_500')]);
-    await expectLater(
-        sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {}, api: w.api, store: w.store),
+    await expectLater(sinkronDaftarWo(kunci: 'k', aksi: 'getWoAdmin', param: {}, api: w.api, store: w.store),
         throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'HTTP_500')));
   });
 
@@ -121,13 +149,19 @@ void main() {
     ]);
     final urut = <Object>[];
     await sinkronDaftarWo(
-      kunci: 'k', aksi: 'getWoAdmin', param: {}, store: w.store,
+      kunci: 'k',
+      aksi: 'getWoAdmin',
+      param: {},
+      store: w.store,
       api: (a, d) {
         urut.add('api');
         return w.api(a, d);
       },
       tampilLokal: (d, waktu) => urut.add(['lokal', d['kursor'], waktu]),
     );
-    expect(urut, [['lokal', 'k1', 111], 'api']);
+    expect(urut, [
+      ['lokal', 'k1', 111],
+      'api'
+    ]);
   });
 }

@@ -136,6 +136,25 @@ const List<IsianHartek> isianLaporanUtama = [
   IsianHartek('kendala', 'Kendala & catatan (opsional)', multi: true, maks: 500, grup: 'Catatan'),
 ];
 
+/// 4 Des 2026: "Mulai inspeksi" Inspeksi Jaringan = Tier + KM awal SAJA (tanpa koordinat, tanpa GPS; server mengisi koordinat dari tiang).
+/// Daftar sendiri supaya [isianLaporanUtama] (Hartek, Inspeksi Gardu) tidak ikut berubah.
+const List<IsianHartek> isianMulaiInsJar = [
+  IsianHartek('tier', 'Tier inspeksi', wajib: true, segmen: true, pilihan: ['Tier 1', 'Tier 2'], grup: 'Tier dan KM awal'),
+  IsianHartek('kmAwal', 'KM awal (odometer)', wajib: true, angka: true, max: 100000, akhiran: 'km'),
+];
+
+/// Ubah KM awal satu Tier (boleh selama KM akhir belum diisi).
+const List<IsianHartek> isianKmAwalInsJar = [
+  IsianHartek('kmAwal', 'KM awal (odometer)', wajib: true, angka: true, max: 100000, akhiran: 'km', grup: 'KM awal'),
+];
+
+/// KM pulang (KM akhir) satu Tier: menutup laporan Tier itu. KM awal hanya ditampilkan.
+const List<IsianHartek> isianKmAkhirInsJar = [
+  IsianHartek('kmAwal', 'KM awal (odometer)', bacaSaja: true, angka: true, akhiran: 'km', grup: 'KM pulang · menutup Tier ini'),
+  IsianHartek('kmAkhir', 'KM akhir (odometer)', wajib: true, angka: true, max: 100000, akhiran: 'km'),
+  IsianHartek('kendala', 'Kendala & catatan (opsional)', multi: true, maks: 500),
+];
+
 num? angkaDari(String? s) {
   final n = num.tryParse((s ?? '').trim().replaceAll(',', '.'));
   return n != null && n.isFinite ? n : null;
@@ -530,6 +549,7 @@ class _FormHartekPageState extends State<FormHartekPage> {
             'PEKERJAAN_BEDA_JENIS': 'pekerjaan',
             'JENIS_TEMUAN_TIDAK_VALID': 'jenisTemuan', // v1.0.0: form Inspeksi Jaringan
             'REALISASI_GANDA': 'tier',
+            'TIER1_BELUM_DITUTUP': 'tier',
           }[e.kode];
       final refresh = const {
         'LAPORAN_UTAMA_SUDAH_DIBUAT',
@@ -1223,6 +1243,15 @@ String pesanHartek(String kode) {
       return 'Jenis temuan tidak aktif atau tidak ada di db_Jenis_Temuan. Pilih dari daftar.';
     case 'FOTO_SUDAH_ADA':
       return 'Foto ini sudah ada.';
+    // 4 Des 2026: Inspeksi Jaringan per Tier
+    case 'TIER1_BELUM_DITUTUP':
+      return 'Tier 2 baru bisa dimulai setelah Tier 1 ditutup (isi KM akhir Tier 1 dulu).';
+    case 'ANTREAN_BELUM_KOSONG':
+      return 'Masih ada data Tier ini yang menunggu dikirim. Tunggu sampai terkirim, lalu isi KM akhir.';
+    case 'KM_AKHIR_ONLINE':
+      return 'KM akhir menutup Tier dan harus dikirim saat ada sinyal. Sambungkan internet lalu simpan lagi.';
+    case 'LAPORAN_SUDAH_DIKIRIM':
+      return 'Tier ini sudah ditutup (KM akhir diisi), data tidak bisa diubah lagi.';
     default:
       return KodeError.pesan(kode);
   }

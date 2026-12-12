@@ -180,7 +180,7 @@ function ubahBaGarduPenggantian_(sesi, data, awal, tahunIni, platform) {
     merkSesudah: { tipe: 'teks', wajib: true, maks: 60 },
     seriSesudah: { tipe: 'teks', wajib: true, maks: 60 },
     tahunSesudah: { tipe: 'angka', wajib: true, bulat: true, min: 1950, max: tahunIni + 1 },
-    asalTrafo: { tipe: 'teks', wajib: true, maks: 80 },
+    asalTrafo: { tipe: 'teks', maks: 80 },   // 23 Nov 2026: kosong bila konstruksi sesudah Beton
     sectionIdSesudah: { tipe: 'uuid' },   // 21 Nov 2026: section sesudah (sectionId lama = sama)
     phbDiganti: { tipe: 'bool' },
     merkPhbSesudah: { tipe: 'teks', maks: 60 },
@@ -200,6 +200,7 @@ function ubahBaGarduPenggantian_(sesi, data, awal, tahunIni, platform) {
   var jenis = 'Penggantian Trafo';
   var idSes = d.sectionIdSesudah || d.sectionId;
   var sec = idSes ? sectionBa_(idSes) : null;   // section SESUDAH; lokasi sebelum di baris BA tetap
+  var secSeb = d.sectionId ? sectionBa_(d.sectionId) : null;   // koreksi penyulang / section SEBELUM (baris BA saja)
   var pj = pejabatBa_(d.petugas1Id, d.petugas2Id);
   var revisi = fotoRevisiBa_(awal, jenis, d.baId);
 
@@ -213,6 +214,7 @@ function ubahBaGarduPenggantian_(sesi, data, awal, tahunIni, platform) {
     if ((Number(r.revision) || 0) !== d.revision) throw new SisiError_('DATA_BERUBAH', teksBa_(r['ID BA']));
     var sekarang = sekarangIso_(), oleh = sesi.userId || sesi.username;
     var loc = lokasiSesudahBa_(acuanSesudahBa_(r), sec);
+    var locSeb = secSeb && String(secSeb.section_id) !== teksBa_(r.section_id) ? lokasiSesudahBa_(r, secSeb) : null;
     var mPhbSeb = d.merkPhb !== undefined ? d.merkPhb : teksBa_(r['Merk PHB-TR']);
     var sPhbSeb = d.seriPhb !== undefined ? d.seriPhb : teksBa_(r['Nomor Seri PHB-TR']);
     var tPhbSeb = d.tahunPhb !== undefined ? d.tahunPhb : (angkaBa_(r['Tahun PHB-TR']) || '');
@@ -227,6 +229,8 @@ function ubahBaGarduPenggantian_(sesi, data, awal, tahunIni, platform) {
     var konsSeb = d.konstruksi || teksBa_(r.Konstruksi) || 'Portal';
     var konsSesLama = teksBa_(r['Konstruksi Sesudah']);
     var konsSes = d.konstruksiSesudah || konsSesLama || konsSeb;
+    var asalTrafo = konsSes === 'Beton' ? '' : d.asalTrafo;
+    if (konsSes !== 'Beton' && !asalTrafo) throw new SisiError_('FIELD_WAJIB', 'asalTrafo');
     var kubDigantiLama = teksBa_(r['Kubikel Diganti']).toUpperCase() === 'YA';
     var ctxKons = { konstruksi: konsSeb, konstruksiSesudah: konsSes, kubikelDiganti: d.kubikelDiganti !== undefined ? d.kubikelDiganti : kubDigantiLama };
     var kubikelBaru = kubikelSesudahWajib_(ctxKons), phbBaru = konsSeb === 'Beton' && konsSes !== 'Beton';
@@ -265,11 +269,11 @@ function ubahBaGarduPenggantian_(sesi, data, awal, tahunIni, platform) {
       'Nomor Seri': d.seri !== undefined ? d.seri : teksBa_(r['Nomor Seri']),
       Tahun: d.tahun !== undefined ? d.tahun : r.Tahun,
       'Jurusan Terpasang': jurSeb,
-      Kepemilikan: d.kepemilikan || teksBa_(r.Kepemilikan),
+      Kepemilikan: konsSes === 'Beton' ? 'Non-PLN' : (d.kepemilikan || teksBa_(r.Kepemilikan)),
       'Merk PHB-TR': konsSeb === 'Beton' ? '' : mPhbSeb, 'Nomor Seri PHB-TR': konsSeb === 'Beton' ? '' : sPhbSeb, 'Tahun PHB-TR': konsSeb === 'Beton' ? '' : tPhbSeb,
       'Kapasitas Sesudah (kVA)': d.kvaSesudah, 'Merk Sesudah': d.merkSesudah,
       'Nomor Seri Sesudah': d.seriSesudah, 'Tahun Sesudah': d.tahunSesudah,
-      'Asal Peralatan': d.asalTrafo,
+      'Asal Peralatan': asalTrafo,
       'PHB-TR Diganti': d.phbDiganti || phbBaru ? 'YA' : 'TIDAK',
       'Merk PHB-TR Sesudah': konsSes === 'Beton' ? '' : mPhbSes, 'Nomor Seri PHB-TR Sesudah': konsSes === 'Beton' ? '' : sPhbSes,
       'Tahun PHB-TR Sesudah': konsSes === 'Beton' ? '' : tPhbSes, 'Jurusan Terpasang Sesudah': jurSes,
@@ -280,16 +284,17 @@ function ubahBaGarduPenggantian_(sesi, data, awal, tahunIni, platform) {
       pejabat_id_1: String(pj.p1.pejabat_id), pejabat_id_2: pj.p2 ? String(pj.p2.pejabat_id) : ''
     };
     Object.assign(u, kolomKub(kubSeb, konsSeb === 'Beton', ''), kolomKub(kubSes, konsSes === 'Beton', ' Sesudah'), kolomLokasiSesudahBa_(loc));
+    if (locSeb) Object.assign(u, { Penyulang: locSeb.penyulang, Section: locSeb.section, section_id: locSeb.sectionId, OwnerId: locSeb.ownerId, 'External Reference': locSeb.externalReference });
     var ubahan = tulisUbahBa_(tR, r, u, revisi, sekarang, oleh, ['pejabat_id_1', 'pejabat_id_2', 'section_id', 'section_id_sesudah']);
     if (!ubahan) return Object.assign(jawabBa_(r, 'TIDAK_BERUBAH'), { revision: Number(r.revision) || 0, diubah: [] });
     var beda = ubahan.beda;
-    var peringatan = loc.peringatan.slice();
+    var peringatan = loc.peringatan.concat(locSeb ? locSeb.peringatan : []);
     var g = tG.rows.filter(function (x) { return String(x.gardu_id) === teksBa_(r.gardu_id); })[0] || null;
     if (g && String(g.ba_id_terakhir) === d.baId) {
       var ug = {
         Alamat: u.Alamat, Lat: u.Lat, Long: u.Long,
         'Kapasitas (kVA)': d.kvaSesudah, Merk: d.merkSesudah, 'Nomor Seri': d.seriSesudah, Tahun: d.tahunSesudah,
-        'Asal Trafo': d.asalTrafo, 'Jurusan Terpasang': jurSes,
+        'Asal Trafo': asalTrafo, 'Jurusan Terpasang': jurSes,
         Kepemilikan: u.Kepemilikan, 'Diubah Oleh': sesi.username || '', 'Timestamp Update': sekarang, diubah_oleh: oleh
       };
       Object.assign(ug, masterLokasiBa_(loc, g['PTS/LBS']));
@@ -397,6 +402,7 @@ function ubahBaGardu_(sesi, data, platform) {
     petugas2Id: { tipe: 'uuid' }
   }, kubikelSebelumBa_(tahunIni)));
   if (d.kepemilikan === 'Non-PLN (Lisdes)') d.kepemilikan = 'Non-PLN';
+  if (d.konstruksi === 'Beton') d.kepemilikan = 'Non-PLN';   // 23 Nov 2026: gardu Beton = Non-PLN otomatis
   if (d.petugas2Id && d.petugas2Id === d.petugas1Id) throw new SisiError_('PEJABAT_TIDAK_VALID', 'petugas2Id sama dengan petugas1Id');
   if (d.konstruksi === 'Beton') KUBIKEL_KUNCI_.forEach(function (k) { if (d[k] === undefined || d[k] === '') throw new SisiError_('FIELD_WAJIB', k); });
   var awal = barisBaAktif_(cekStrukturGardu_('GARDU_SHEET_ID', 'Rekap_BA').rows, d.baId);

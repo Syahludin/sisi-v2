@@ -5,6 +5,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/tiang_master.php';
+
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
 const TIANG_KODE_LAIN = 'LAINNYA';
@@ -126,18 +128,46 @@ function kurangLengkapTiang(array $t): array
     return array_column(kurangTiangField($t), 1);
 }
 
+/**
+ * 6 Des 2026: baris master db_jenis_peralatan. Salinannya disimpan Apps Script ke ins_salinan_master (tabel = 'db_jenis_peralatan', kolom data = JSON baris
+ * sheet), BUKAN ke tabel bernama db_jenis_peralatan: dulu kueri ke tabel itu selalu gagal sehingga HP menampilkan "Belum ada master peralatan".
+ * Tabel lama db_jenis_peralatan tetap dicoba sebagai cadangan (bila suatu saat ada).
+ */
+function barisMasterPeralatan(PDO $pdo): array
+{
+    try {
+        $q = $pdo->prepare('SELECT data FROM ins_salinan_master WHERE tabel = ? ORDER BY kunci');
+        $q->execute(['db_jenis_peralatan']);
+        $rows = array_values(array_filter(array_map(fn ($d) => json_decode((string)$d, true), $q->fetchAll(PDO::FETCH_COLUMN)), 'is_array'));
+        if ($rows) return $rows;
+    } catch (Throwable $e) {
+        // tabel salinan belum ada: coba cadangan di bawah
+    }
+    try {
+        return $pdo->query('SELECT * FROM db_jenis_peralatan')->fetchAll();
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
 /** 1 Des 2026: peta peralatan_id => nama (db_jenis_peralatan), untuk menampilkan nama peralatan tiang tanpa kueri berulang. */
 function petaPeralatanTiang(): array
+{
+    return array_map(fn ($x) => $x['nama'], petaPeralatanLengkap());
+}
+
+/** 3 Des 2026: peta peralatan_id => ['nama', 'tingkat'] (satu kueri per permintaan). */
+function petaPeralatanLengkap(): array
 {
     static $peta = null;
     if ($peta !== null) return $peta;
     $peta = [];
     try {
-        foreach (db()->query('SELECT * FROM db_jenis_peralatan')->fetchAll() as $r) {
+        foreach (barisMasterPeralatan(db()) as $r) {
             $id = teks($r['peralatan_id'] ?? null);
             if ($id === '') continue;
             $nm = teks($r['jenis_peralatan'] ?? null) ?: teks($r['nama_peralatan'] ?? null) ?: teks($r['nama'] ?? null);
-            $peta[$id] = $nm;
+            $peta[$id] = ['nama' => $nm, 'tingkat' => tingkatPeralatan($r['tingkat'] ?? null, $nm)];
         }
     } catch (Throwable $e) {
         $peta = [];
@@ -145,10 +175,46 @@ function petaPeralatanTiang(): array
     return $peta;
 }
 
+/**
+ * 3 Des 2026 (aturan v21-J): TIANG (GSW, IGSW -> tiang_tiang.peralatan_tiang) / PENYULANG (Arrester, Gardu, Switching, Lainnya ->
+ * tiang_sirkuit.peralatan_sirkuit). Kolom master `tingkat` kosong = menurut nama. Cermin tingkatPeralatan_ (0701_Hartek.js).
+ */
+function tingkatPeralatan($tingkat, string $nama): string
+{
+    $t = strtoupper(teks($tingkat));
+    if ($t === 'TIANG' || $t === 'PENYULANG') return $t;
+    return preg_match('/^I?GSW\b/i', trim($nama)) ? 'TIANG' : 'PENYULANG';
+}
+
 /** Daftar id peralatan tersimpan (dipisah '|') pada satu baris tiang. */
 function peralatanBarisTiang(array $r): array
 {
-    return array_values(array_filter(array_map('trim', explode('|', teks($r['peralatan_tiang'] ?? null))), fn ($x) => $x !== ''));
+    return pecahIdPeralatan($r['peralatan_tiang'] ?? null);
+}
+
+function pecahIdPeralatan($v): array
+{
+    return array_values(array_filter(array_map('trim', explode('|', teks($v))), fn ($x) => $x !== ''));
+}
+
+/**
+ * Peralatan satu penyulang (sirkuit) untuk API. Data lama (sebelum 3 Des 2026) mencatat semua peralatan di tiang: id tingkat PENYULANG
+ * yang masih ada di peralatan_tiang dibaca sebagai peralatan tiap penyulang (aturan v19-7: 1 penyulang = miliknya; 2+ penyulang = semua
+ * penyulang, ditandai perlu dicek). Tidak ditulis balik: tersimpan per penyulang saat tiang disimpan dengan form baru.
+ */
+function peralatanSirkuitKeApi(array $c, array $tiang, int $jumlahSirkuit): array
+{
+    $peta = petaPeralatanLengkap();
+    $ids = pecahIdPeralatan($c['peralatan_sirkuit'] ?? null);
+    $turunan = false;
+    if (!$ids) {
+        foreach (peralatanBarisTiang($tiang) as $id) if (($peta[$id]['tingkat'] ?? 'PENYULANG') === 'PENYULANG') $ids[] = $id;
+        $turunan = (bool)$ids;
+    }
+    return ['peralatan' => $ids, 'peralatanNama' => array_values(array_filter(array_map(fn ($id) => (string)($peta[$id]['nama'] ?? ''), $ids), fn ($x) => $x !== '')),
+        'peralatanKeterangan' => teks($c['peralatan_keterangan'] ?? null), 'peralatanTurunan' => $turunan, 'peralatanPerluCek' => $turunan && $jumlahSirkuit > 1,
+        // Switching tercatat juga lewat switching_di_tiang (master switching): dipakai item Switching / komponen suhu Switching
+        'adaSwitching' => teks($c['switching_di_tiang'] ?? null) !== ''];
 }
 
 function tiangKeApi(array $r, array $sirkuit): array
@@ -162,17 +228,28 @@ function tiangKeApi(array $r, array $sirkuit): array
         'jumlahSirkuit' => angka($r['jumlah_sirkuit']) ?: 1, 'tandaCek' => teks($r['tanda_cek']), 'statusVerifikasi' => teks($r['status_verifikasi']) ?: 'BELUM',
         'verifikasiTerakhir' => teks($r['verifikasi_terakhir']), 'keteranganSumber' => teks($r['keterangan_sumber']),
         'foto' => ['TIANG' => teks($r['foto_tiang_id']) !== '', 'KEPALA' => teks($r['foto_kepala_id']) !== ''], 'revision' => (int)($r['revision'] ?? 0),
-        'sirkuit' => array_map(fn ($c) => sirkuitKeApi($c, $r), $sirkuit),
+        // 11 Des 2026: kapan + siapa terakhir mengganti foto (History Tiang HP: "foto sebelumnya · tanggal"); kosong = foto asli
+        'fotoTiangPada' => teks($r['foto_tiang_pada'] ?? null), 'fotoTiangOleh' => teks($r['foto_tiang_oleh'] ?? null),
+        'fotoKepalaPada' => teks($r['foto_kepala_pada'] ?? null), 'fotoKepalaOleh' => teks($r['foto_kepala_oleh'] ?? null),
+        'sirkuit' => array_map(fn ($c) => sirkuitKeApi($c, $r) + peralatanSirkuitKeApi($c, $r, count($sirkuit)), $sirkuit),
     ];
     // alur verifikasi baru: nomor berformat baru (nama = nomor ITB, tetap), kategori tiang baru, tanda review, kunci setelah TERVERIFIKASI
-    $o += ['nomorTiang' => teks($r['nomor_tiang']), 'nomorUsulan' => teks($r['nomor_usulan']), 'kategoriTiang' => teks($r['kategori_tiang']), 'kategoriLain' => teks($r['kategori_lain']),
+    // 9 Des 2026: nomor baru <TOKEN>.<JALUR>-<JURUSAN>.<NOMOR>; nomor lama disimpan apa adanya, token diambil dari nomor baru
+    $nomorBaru = pecahNomorTiangBaru(teks($r['nomor_tiang']));
+    $o += ['nomorTiang' => teks($r['nomor_tiang']), 'nomorLama' => teks($r['nomor_lama'] ?? null), 'tokenPenyulang' => $nomorBaru['token'] ?? '',
+        'nomorUsulan' => teks($r['nomor_usulan']), 'kategoriTiang' => teks($r['kategori_tiang']), 'kategoriLain' => teks($r['kategori_lain']),
         'refSebelumId' => teks($r['ref_sebelum_id']), 'refSesudahId' => teks($r['ref_sesudah_id']), 'perluReview' => teks($r['perlu_review']) === '1',
-        'dataAwalOleh' => teks($r['data_awal_oleh']), 'dataAwalPada' => teks($r['data_awal_pada']), 'akurasiM' => angka($r['akurasi_m']), 'terkunci' => $o['statusVerifikasi'] === 'TERVERIFIKASI'];
+        'dataAwalOleh' => teks($r['data_awal_oleh']), 'dataAwalNama' => teks($r['data_awal_nama'] ?? null),
+        'dataAwalPada' => teks($r['data_awal_pada']), 'akurasiM' => angka($r['akurasi_m']), 'terkunci' => $o['statusVerifikasi'] === 'TERVERIFIKASI'];
     // 1 Des 2026: peralatan di tiang — id untuk chip, nama untuk daftar/rincian, keterangan bebas
     $alat = peralatanBarisTiang($r);
     $petaAlat = petaPeralatanTiang();
     $o += ['peralatan' => $alat, 'peralatanNama' => array_values(array_filter(array_map(fn ($id) => (string)($petaAlat[$id] ?? ''), $alat), fn ($x) => $x !== '')),
         'peralatanKeterangan' => teks($r['peralatan_keterangan'] ?? null)];
+    // 3 Des 2026: peralatan tingkat TIANG saja (GSW / IGSW) untuk form baru; tanda cek lapangan; usulan perubahan menunggu admin
+    $o['peralatanTiang'] = array_values(array_filter($alat, fn ($id) => (petaPeralatanLengkap()[$id]['tingkat'] ?? 'PENYULANG') === 'TIANG'));
+    $o['perluCekLapangan'] = strtoupper(teks($r['perlu_cek_lapangan'] ?? null)) === 'YA';
+    $o['usulan'] = usulanTiangKeApi($r);
     if (count($o['sirkuit']) === 1) $o['sirkuit'][0]['posisi'] = TIANG_POSISI[0];
     if ($o['statusVerifikasi'] === 'TERVERIFIKASI') $o['kurang'] = kurangLengkapTiang($o);   // hijau di HP hanya bila kosong
     return $o;
@@ -187,7 +264,7 @@ function daftarKonstruksi(PDO $pdo): array
 
 function daftarUkuranTiang(PDO $pdo): array
 {
-    $rows = array_filter(barisTiang($pdo, 'tiang_ukuran'), fn ($r) => teks($r['nama']) !== '' && aktif($r['aktif']));
+    $rows = array_filter(barisTiang($pdo, 'tiang_ukuran'), fn ($r) => teks($r['nama']) !== '' && aktifAtauKosong($r['aktif']));
     usort($rows, fn ($a, $b) => (angka($a['urutan']) ?: 0) <=> (angka($b['urutan']) ?: 0));
     return array_map(fn ($r) => teks($r['nama']), array_values($rows));
 }
@@ -197,11 +274,7 @@ function daftarUkuranTiang(PDO $pdo): array
  *  hasilnya kosong dan HP menampilkan catatan "master belum diisi", bukan galat. */
 function daftarPeralatanTiang(PDO $pdo): array
 {
-    try {
-        $rows = $pdo->query('SELECT * FROM db_jenis_peralatan')->fetchAll();
-    } catch (Throwable $e) {
-        return [];
-    }
+    $rows = barisMasterPeralatan($pdo);
     $hasil = [];
     foreach ($rows as $r) {
         if (!aktif($r['aktif'] ?? null)) continue;
@@ -212,10 +285,25 @@ function daftarPeralatanTiang(PDO $pdo): array
         if ($id === '' || $nm === '') continue;
         $pakai = strtoupper(teks($r['dipakai'] ?? null));
         if ($pakai !== 'INSJAR' && $pakai !== 'KEDUANYA') continue;
-        $hasil[] = ['peralatanId' => $id, 'nama' => $nm];
+        $hasil[] = ['peralatanId' => $id, 'nama' => $nm, 'tingkat' => tingkatPeralatan($r['tingkat'] ?? null, $nm)];
     }
     usort($hasil, fn ($a, $b) => bandingNama($a['nama'], $b['nama']));
     return $hasil;
+}
+
+/**
+ * 3 Des 2026: usulan perubahan data tiang yang menunggu admin -> { oleh, pada, alasan, beda: [teks], data: isian } atau null.
+ * `usulan_data` = JSON { data, beda } yang ditulis kirimUsulanTiang.
+ */
+/** [$nama] = peta user_id -> nama (tiang_pengguna); 'olehNama' kosong bila belum tercatat. */
+function usulanTiangKeApi(array $r, array $nama = []): ?array
+{
+    if (teks($r['usulan_pada'] ?? null) === '') return null;
+    $j = json_decode(teks($r['usulan_data'] ?? null), true);
+    $j = is_array($j) ? $j : [];
+    $oleh = teks($r['usulan_oleh'] ?? null);
+    return ['oleh' => $oleh, 'olehNama' => teks($r['usulan_oleh_nama'] ?? null) ?: ($nama[$oleh] ?? ''), 'pada' => teks($r['usulan_pada']), 'alasan' => teks($r['usulan_alasan'] ?? null),
+        'beda' => array_values(array_map('strval', (array)($j['beda'] ?? []))), 'data' => is_array($j['data'] ?? null) ? $j['data'] : (object)[]];
 }
 
 /** Perbandingan nama seperti localeCompare untuk huruf Latin: tanpa beda besar-kecil dulu, lalu besar-kecil. */
@@ -386,18 +474,120 @@ function aksiGetTiangDataAwal(array $d, array $tiket): array
 function aksiGetAntrianTiang(array $d, array $tiket): array
 {
     $pdo = db();
-    $q = $pdo->query("SELECT * FROM tiang_tiang WHERE aktif = 1 AND (status_verifikasi = 'DATA_AWAL' OR perlu_review = '1') ORDER BY data_awal_pada, tiang_id");
+    // 3 Des 2026: + usulan perubahan tiang terverifikasi (petugas inspeksi) dan tanda tiang tidak ditemukan (perlu_cek_lapangan)
+    $q = $pdo->query("SELECT * FROM tiang_tiang WHERE aktif = 1 AND (status_verifikasi = 'DATA_AWAL' OR perlu_review = '1'"
+        . " OR COALESCE(usulan_pada, '') <> '' OR perlu_cek_lapangan = 'YA') ORDER BY data_awal_pada, tiang_id");
+    $baris = $q->fetchAll();
+    $petaNama = [];
+    try {
+        // 8 Des 2026 (Ketua): antrean menampilkan NAMA petugas, bukan id hash
+        $petaNama = namaPenggunaTiang($pdo, array_merge(array_column($baris, 'data_awal_oleh'), array_column($baris, 'usulan_oleh')));
+    } catch (Throwable $e) { /* tabel nama belum ada: tampilkan id seperti dulu */ }
     $tiang = [];
-    foreach ($q->fetchAll() as $r) {
+    foreach ($baris as $r) {
         [$lat, $lng] = [angka($r['lat']), angka($r['lng'])];
         if ($lat === null || $lng === null) [$lat, $lng] = koordinatTerdaftar($r) ?? [null, null];
         $tiang[] = ['tiangId' => teks($r['tiang_id']), 'nama' => teks($r['nama']), 'kode' => kodeJalurTiang($r), 'nomorUsulan' => teks($r['nomor_usulan']), 'perluReview' => teks($r['perlu_review']) === '1',
-            'kategoriTiang' => teks($r['kategori_tiang']), 'dataAwalOleh' => teks($r['data_awal_oleh']), 'dataAwalPada' => teks($r['data_awal_pada']), 'lat' => $lat, 'lng' => $lng];
+            'kategoriTiang' => teks($r['kategori_tiang']), 'dataAwalOleh' => teks($r['data_awal_oleh']), 'dataAwalPada' => teks($r['data_awal_pada']),
+            'dataAwalNama' => teks($r['data_awal_nama'] ?? null) ?: ($petaNama[teks($r['data_awal_oleh'] ?? null)] ?? ''), 'lat' => $lat, 'lng' => $lng,
+            'statusVerifikasi' => teks($r['status_verifikasi']) ?: 'BELUM', 'usulan' => usulanTiangKeApi($r), 'perluCekLapangan' => strtoupper(teks($r['perlu_cek_lapangan'] ?? null)) === 'YA'];
     }
     return ['tiang' => $tiang];
 }
 
-/** getUsulNomorTiang { tiangId } (admin): usulan nomor dihitung ulang dari keadaan terkini + kode cabang berikutnya di jalur itu. */
+/**
+ * getTiangInspeksi { kode } (petugas inspeksi jaringan, 3 Des 2026): satu jalur LENGKAP (bentuk tiangKeApi: sirkuit, peralatan per
+ * penyulang, foto, usulan) untuk daftar tiang Inspeksi Tiang. getTiangJalur tetap khusus admin (petugas ditolak 403).
+ */
+function aksiGetTiangInspeksi(array $d, array $tiket): array
+{
+    if (isset($d['kode']) && $d['kode'] !== '') return aksiGetTiangJalur($d, $tiket);
+    // semua = seluruh tiang aktif untuk simpanan lokal HP (5 Des 2026); versi sama = jawaban ringkas tanpa daftar
+    if (($d['semua'] ?? false) === true) return aksiGetTiangSemua($d);
+    // dengan penyulang = semua tiang penyulang itu (APK 1.0.99+); tanpa kode dan penyulang = daftar jalur + penyulang
+    if (isset($d['penyulang']) && $d['penyulang'] !== '') {
+        $p = $d['penyulang'];
+        if (!is_string($p) || trim($p) === '' || mb_strlen(trim($p)) > 100) {
+            $g = new KumpulGalat();
+            $g->tambah('penyulang', 'Penyulang wajib diisi (maks 100 karakter).');
+            $g->keluar();
+        }
+        return aksiGetTiangPenyulang(trim($p));
+    }
+    // tanpa kode = daftar jalur (kode + jumlah tiang): getPilihanTiang petugas tidak membawa jalur
+    $jumlah = [];
+    foreach (db()->query('SELECT kode_nama_aset FROM tiang_tiang WHERE aktif = 1')->fetchAll() as $r) {
+        $k = kodeJalurTiang($r);
+        $jumlah[$k] = ($jumlah[$k] ?? 0) + 1;
+    }
+    ksort($jumlah, SORT_STRING);
+    return [
+        'jalur' => array_map(fn ($k) => ['kode' => (string)$k, 'jumlah' => $jumlah[$k]], array_keys($jumlah)),
+        'penyulang' => daftarPenyulangInspeksi(),
+    ];
+}
+
+/** getTiangInspeksi { semua:true, versi? }: semua tiang aktif (LIMIT 30000) + versi data; versi sama = tanpa daftar. */
+function aksiGetTiangSemua(array $d): array
+{
+    $pdo = db();
+    $v = versiDataTiang($pdo);
+    if (isset($d['versi']) && is_string($d['versi']) && $d['versi'] === $v) return ['semua' => true, 'versi' => $v, 'tidakBerubah' => true];
+    $sirkuit = sirkuitAktifPerTiang($pdo, 'SELECT tiang_id FROM tiang_tiang WHERE aktif = 1');
+    $tiang = [];
+    foreach ($pdo->query('SELECT * FROM tiang_tiang WHERE aktif = 1 ORDER BY urut, tiang_id LIMIT 30000')->fetchAll() as $r) {
+        if (teks($r['tiang_id']) !== '') $tiang[] = tiangKeApi($r, $sirkuit[teks($r['tiang_id'])] ?? []);
+    }
+    return ['semua' => true, 'versi' => $v, 'tiang' => $tiang];
+}
+
+/** Sidik data tiang: jumlah tiang/sirkuit aktif + waktu ubah terakhir kedua tabel. Berubah bila ada tambah, ubah, atau cabut. */
+function versiDataTiang(PDO $pdo): string
+{
+    $r = $pdo->query('SELECT (SELECT COUNT(*) FROM tiang_tiang WHERE aktif = 1) AS nt, (SELECT MAX(diubah_pada) FROM tiang_tiang) AS mt,'
+        . ' (SELECT COUNT(*) FROM tiang_sirkuit WHERE aktif = 1) AS ns, (SELECT MAX(diubah_pada) FROM tiang_sirkuit) AS ms')->fetch();
+    return md5($r['nt'] . '|' . $r['mt'] . '|' . $r['ns'] . '|' . $r['ms']);
+}
+
+/** Penyulang aktif (huruf besar-kecil sama; penulisan pertama) dengan jumlah tiang aktif, urut nama. */
+function daftarPenyulangInspeksi(): array
+{
+    $per = [];
+    $q = db()->query('SELECT s.tiang_id, s.penyulang FROM tiang_sirkuit s JOIN tiang_tiang t ON t.tiang_id = s.tiang_id'
+        . ' WHERE s.aktif = 1 AND t.aktif = 1');
+    foreach ($q->fetchAll() as $r) {
+        $nama = teks($r['penyulang']);
+        if ($nama === '') continue;
+        $k = strtoupper($nama);
+        $per[$k]['nama'] ??= $nama;
+        $per[$k]['tiang'][teks($r['tiang_id'])] = true;
+    }
+    $daftar = array_map(fn ($p) => ['nama' => $p['nama'], 'jumlah' => count($p['tiang'])], $per);
+    usort($daftar, fn ($a, $b) => strnatcasecmp($a['nama'], $b['nama']));
+    return $daftar;
+}
+
+/** Semua tiang aktif yang punya sirkuit aktif di penyulang itu (termasuk penyulang lain pada tiang yang sama). */
+function aksiGetTiangPenyulang(string $penyulang): array
+{
+    $pdo = db();
+    $sub = 'SELECT tiang_id FROM tiang_sirkuit WHERE aktif = 1 AND UPPER(TRIM(penyulang)) = UPPER(TRIM(?))';
+    $filter = "aktif = 1 AND tiang_id IN ($sub)";
+    $param = [$penyulang];
+    $sirkuit = sirkuitAktifPerTiang($pdo, "SELECT tiang_id FROM tiang_tiang WHERE $filter", $param);
+    $tiang = [];
+    foreach (barisTiang($pdo, 'tiang_tiang', $filter, $param) as $r) {
+        if (teks($r['tiang_id']) !== '') $tiang[] = tiangKeApi($r, $sirkuit[teks($r['tiang_id'])] ?? []);
+    }
+    return ['penyulang' => $penyulang, 'tiang' => $tiang];
+}
+
+/**
+ * getUsulNomorTiang { tiangId } (admin): usulan nomor format final (spec 2026-12-09 §1, §2.1).
+ * Token = penyulang aktif tiang (tiang_penyulang, beku). Tanpa induk aktif = jalur utama (TOKEN.NNNN).
+ * Dengan induk aktif = cabang: induk jalur utama (induk bernomor utama) atau grup asal induk (induk cabang), arah = kuadran
+ * bearing induk->tiang. Nomor berikutnya / huruf sisip dihitung usulNomorBaru.
+ */
 function aksiGetUsulNomorTiang(array $d, array $tiket): array
 {
     $id = $d['tiangId'] ?? null;
@@ -407,10 +597,41 @@ function aksiGetUsulNomorTiang(array $d, array $tiket): array
     $q->execute([$id]);
     $r = $q->fetch();
     if (!$r) throw new TiangGalat(404, 'DATA_TIDAK_DITEMUKAN');
-    $usul = usulNomorTiang($pdo, $r);
-    $p = $usul['nomor'] !== null ? pecahNomorTiang($usul['nomor']) : null;
-    $usul['kodeCabangBerikut'] = $p ? kodeCabangBerikut($pdo, $p['awalan']) : null;
-    return $usul;
+    $koor = koordinatTerdaftar($r);
+    $awalan = polaNomorBaris($r)['awalan'] ?? null;
+    $kodeCabang = $awalan !== null ? kodeCabangBerikut($pdo, $awalan) : null;   // kompatibel dengan klien lama
+    $q = $pdo->prepare('SELECT p.token FROM tiang_sirkuit s JOIN tiang_penyulang p ON p.nama = s.penyulang WHERE s.tiang_id = ? AND s.aktif = 1 ORDER BY s.sirkuit_id LIMIT 1');
+    $q->execute([$id]);
+    $token = (string)($q->fetchColumn() ?: '');
+    if ($token === '') return ['nomor' => null, 'token' => '', 'induk' => '', 'arah' => '', 'sisip' => false, 'terdekatId' => null, 'jarakM' => null,
+        'peringatan' => 'penyulang belum dipetakan ke token, nomor diisi manual', 'kodeCabangBerikut' => $kodeCabang];
+
+    // induk aktif: jalur utama asal = nomor utama induk, atau grup asal bila induk sendiri cabang
+    $induk = '';
+    $arah = '';
+    $q = $pdo->prepare('SELECT t.* FROM tiang_sirkuit s JOIN tiang_tiang t ON t.tiang_id = s.induk_tiang_id WHERE s.tiang_id = ? AND s.aktif = 1 AND s.induk_tiang_id <> \'\' ORDER BY s.sirkuit_id LIMIT 1');
+    $q->execute([$id]);
+    $indukRow = $q->fetch(PDO::FETCH_ASSOC);
+    if ($indukRow) {
+        $pInduk = pecahNomorTiangBaru((string)($indukRow['nomor_tiang'] ?? ''));
+        if ($pInduk === null) return ['nomor' => null, 'token' => $token, 'induk' => '', 'arah' => '', 'sisip' => false, 'terdekatId' => null, 'jarakM' => null,
+            'peringatan' => 'induk belum bernomor baru, nomor diisi manual', 'kodeCabangBerikut' => $kodeCabang];
+        $induk = $pInduk['utama'] ? $pInduk['nomor'] : $pInduk['induk'];
+        $arah = arahNomorTiang(koordinatTerdaftar($indukRow), $koor);
+    }
+
+    $sekitar = $pdo->prepare('SELECT nomor_tiang FROM tiang_tiang WHERE aktif = 1 AND tiang_id <> ? AND nomor_tiang LIKE ?');
+    $sekitar->execute([$id, $token . '.%']);
+    $daftarSekitar = array_column($sekitar->fetchAll(PDO::FETCH_ASSOC), 'nomor_tiang');
+    $dekat = [];
+    $la = angka($r['lat']); $ln = angka($r['lng']);
+    $terdekat = ($la !== null && $ln !== null) ? tiangTerdekat($pdo, (float)$la, (float)$ln, (string)$id) : null;
+    if ($terdekat !== null && $terdekat[1] < TIANG_JARAK_DEKAT_M) $dekat[] = (string)$terdekat[0]['nomor_tiang'];
+    $nomor = usulNomorBaru($daftarSekitar, $dekat, $token, $induk, $arah);
+    $pecah = pecahNomorTiangBaru($nomor);
+    return ['nomor' => $nomor, 'token' => $token, 'induk' => $induk, 'arah' => $arah, 'sisip' => $pecah['sisip'] !== '',
+        'terdekatId' => $terdekat !== null ? (string)$terdekat[0]['tiang_id'] : null,
+        'jarakM' => $terdekat !== null ? round($terdekat[1], 2) : null, 'peringatan' => '', 'kodeCabangBerikut' => $kodeCabang];
 }
 
 function aksiGetPetaTiang(array $d, array $tiket): array
@@ -434,7 +655,9 @@ function aksiGetPetaTiang(array $d, array $tiket): array
             if ($p !== '' && !in_array($p, $pny, true)) $pny[] = $p;
         }
         $ada[$id] = true;
-        $titik[] = ['tiangId' => $id, 'nama' => teks($r['nama']), 'kode' => kodeJalurTiang($r), 'lat' => $lat, 'lng' => $lng, 'penyulang' => $pny];
+        $titik[] = ['tiangId' => $id, 'nama' => teks($r['nama']), 'nomorTiang' => teks($r['nomor_tiang']),
+            'kode' => kodeJalurTiang($r), 'lat' => $lat, 'lng' => $lng, 'penyulang' => $pny,
+            'jenisTiang' => teks($r['jenis_tiang']), 'verifikasiTerakhir' => teks($r['verifikasi_terakhir'])];
     }
     $garis = [];
     foreach ($titik as $t) {
@@ -516,6 +739,54 @@ function aksiGetMasterSwitching(array $d, array $tiket): array
     ];
 }
 
+/** 9 Des 2026 (Ketua): baris satu master untuk halaman Pengaturan (dan jumlah tiap master). */
+function tabelMasterAda(PDO $pdo, string $tabel): bool
+{
+    try { $pdo->query("SELECT 1 FROM $tabel LIMIT 1"); return true; } catch (Throwable $e) { return false; }
+}
+
+function masterBarisTiang(PDO $pdo, string $master): array
+{
+    $def = masterDef($master);
+    if (!tabelMasterAda($pdo, $def['tabel'])) throw new TiangGalat(409, 'MASTER_BELUM_TERSEDIA');
+    $rows = $master === 'peralatan' ? barisMasterPeralatan($pdo) : barisTiang($pdo, $def['tabel']);
+    $hasil = [];
+    foreach ($rows as $r) {
+        $kunci = teks($r[$def['kunci']] ?? null);
+        $nama = namaBarisMaster($master, $r);
+        if ($kunci === '' || $nama === '') continue;
+        $o = ['kunci' => $kunci, 'nama' => $nama, 'urutan' => (int)($r['urutan'] ?? 0), 'aktif' => aktifAtauKosong($r['aktif'] ?? null)];
+        foreach ($def['extra'] as $k) $o[$k] = teks($r[$k] ?? null);
+        $hasil[] = $o;
+    }
+    usort($hasil, fn ($a, $b) => [$a['urutan'], mb_strtolower($a['nama'])] <=> [$b['urutan'], mb_strtolower($b['nama'])]);
+    return $hasil;
+}
+
+function aksiGetMasterTiang(array $d, array $tiket): array
+{
+    $pdo = db();
+    $master = teks($d['master'] ?? null);
+    $daftar = [];
+    foreach (MASTER_TIANG as $k => $def) {
+        $ada = tabelMasterAda($pdo, $def['tabel']);
+        $jumlah = -1;
+        if ($ada) { try { $jumlah = count(masterBarisTiang($pdo, $k)); } catch (Throwable $e) { $jumlah = -1; } }
+        $daftar[] = ['master' => $k, 'label' => $def['label'], 'jumlah' => $jumlah,
+            'bolehUbah' => $k === 'peralatan' ? $ada : true];
+    }
+    $hasil = ['daftar' => $daftar, 'master' => $master, 'baris' => [], 'bolehUbah' => false];
+    if ($master !== '') {
+        $def = masterDef($master);
+        $hasil['baris'] = masterBarisTiang($pdo, $master);
+        $hasil['bolehUbah'] = $master === 'peralatan' ? tabelMasterAda($pdo, $def['tabel']) : true;
+        $hasil['label'] = $def['label'];
+        foreach (MASTER_TIANG[$master]['extra'] as $k) $hasil['kolomEkstra'][] = $k;
+    }
+    $hasil['waktu'] = gmdate('Y-m-d\TH:i:s\Z');
+    return $hasil;
+}
+
 return [
     'getVerifikasiTiang' => ['menu' => TIANG_MENU, 'ubah' => false, 'fn' => 'aksiGetVerifikasiTiang'],
     'getTiangJalur' => ['menu' => TIANG_MENU, 'ubah' => false, 'fn' => 'aksiGetTiangJalur'],
@@ -523,8 +794,11 @@ return [
     'getAntrianTiang' => ['menu' => TIANG_MENU, 'ubah' => false, 'fn' => 'aksiGetAntrianTiang'],
     'getUsulNomorTiang' => ['menu' => TIANG_MENU, 'ubah' => false, 'fn' => 'aksiGetUsulNomorTiang'],
     'getTiangDataAwal' => ['menu' => ['OPS_TIANG_DATA_AWAL', TIANG_MENU], 'ubah' => false, 'petugas' => true, 'fn' => 'aksiGetTiangDataAwal'],
-    'getPetaTiang' => ['menu' => SWITCHING_MENU, 'ubah' => false, 'fn' => 'aksiGetPetaTiang'],
+    'getTiangInspeksi' => ['menu' => ['OPS_TIANG_DATA_AWAL', 'OPS_INSJAR_INPUT', TIANG_MENU], 'ubah' => false, 'petugas' => true, 'fn' => 'aksiGetTiangInspeksi'],
+    // 9 Des 2026 (Ketua): Peta Aset di menu Data Aset memakai data yang sama (hanya tiang TERVERIFIKASI)
+    'getPetaTiang' => ['menu' => [SWITCHING_MENU, 'OPS_DATA_ASET'], 'ubah' => false, 'fn' => 'aksiGetPetaTiang'],
     'getPetaKoordinatTiang' => ['menu' => SWITCHING_MENU, 'ubah' => false, 'fn' => 'aksiGetPetaKoordinatTiang'],
     'getSegmen' => ['menu' => SWITCHING_MENU, 'ubah' => false, 'fn' => 'aksiGetSegmen'],
     'getMasterSwitching' => ['menu' => SWITCHING_MENU, 'ubah' => false, 'fn' => 'aksiGetMasterSwitching'],
+    'getMasterTiang' => ['menu' => TIANG_MENU, 'ubah' => false, 'fn' => 'aksiGetMasterTiang'],
 ];

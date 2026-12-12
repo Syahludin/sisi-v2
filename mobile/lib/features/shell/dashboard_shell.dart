@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 
 import '../../core/api_client.dart';
 import '../../core/deps.dart';
+import '../../core/diagnosis.dart';
 import '../../core/kode_error.dart';
 import '../../core/lonceng.dart';
 import '../../core/sesi.dart';
 import '../../theme/app_colors.dart';
 import '../arsip/arsip_tim.dart';
+import '../diagnosis/diagnosis_ui.dart';
 import '../arsip/arsip_tim_view.dart';
 import '../kamera/kamera_bebas_screen.dart';
 import '../hartek/hartek_screen.dart';
@@ -40,7 +42,7 @@ class DashboardShell extends StatefulWidget {
   State<DashboardShell> createState() => _DashboardShellState();
 }
 
-class _DashboardShellState extends State<DashboardShell> with SingleTickerProviderStateMixin {
+class _DashboardShellState extends State<DashboardShell> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   /// v1.0.27 (permintaan Master Guswan 23 Okt 2026): bar bawah muncul (naik + pudar) SEKALI saat dashboard pertama dibuka;
   /// [_masukBeranda] naik setiap tab Beranda dibuka lagi (Beranda mengulang animasi pop up kartunya).
   late final AnimationController _barMasuk = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..forward();
@@ -109,6 +111,11 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
   void initState() {
     super.initState();
     _segarkanSesi();
+    // 25 Nov 2026: diagnosis. Alasan app berhenti dibaca saat dibuka; kejadian baru / galat Dart menanyakan "Kirim laporan?"
+    Diagnosis.catat('beranda dibuka');
+    WidgetsBinding.instance.addObserver(this);
+    Diagnosis.aktif.menunggu.addListener(_tawarkanLaporan);
+    unawaited(Diagnosis.aktif.periksaKeluar().then((_) => _tawarkanLaporan()));
     // v1.0.19: lonceng notifikasi header (P0 / temuan untuk admin, WO untuk tim)
     Lonceng.i
       ..mulai(widget.deps.api, widget.sesi)
@@ -121,8 +128,20 @@ class _DashboardShellState extends State<DashboardShell> with SingleTickerProvid
     if (lama.sesi.token != widget.sesi.token) Lonceng.i.mulai(widget.deps.api, widget.sesi);
   }
 
+  void _tawarkanLaporan() {
+    if (!mounted) return;
+    unawaited(tawarkanLaporanDiagnosis(context, widget.deps.api, widget.sesi));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _tawarkanLaporan();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    Diagnosis.aktif.menunggu.removeListener(_tawarkanLaporan);
     Lonceng.i.berhenti();
     _barMasuk.dispose();
     _masukBeranda.dispose();

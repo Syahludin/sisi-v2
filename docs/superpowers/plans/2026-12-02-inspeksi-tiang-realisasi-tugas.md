@@ -1,7 +1,7 @@
 # Rencana tugas: Inspeksi Tiang + realisasi dari tiang (2 Des 2026)
 
 Dasar: `docs/superpowers/specs/2026-12-01-realisasi-tiang-design.md` (aturan v19-v27) dan mockup
-`mockup/inspeksi-tiang-tim-dan-c4a-hp.html`. Status: **menunggu persetujuan Ketua per tugas**. Tidak ada kode yang diubah oleh dokumen ini.
+`mockup/inspeksi-tiang-tim-dan-c4a-hp.html`. Status (3 Des 2026): **A, B, C, D1-D3, E dikerjakan; F1 selesai, F2 (staging + APK + versi) menunggu persetujuan Ketua.** D4 (offline), layar Tier 2 di HP, bagian Data Tiang satu layar, dan peralatan per penyulang BELUM. Rincian, tes, dan keputusan: `docs/pratinjau-mingguan/2026-12-03.md`.
 
 Aturan panjang (v25-v27, disetujui): panjang realisasi = total jarak jalan tiang ke tiang, urutan hulu -> hilir (bukan urutan waktu),
 per `tanggal + tier + penyulang`. Tiang tanpa koordinat diganti tiang terverifikasi sebelumnya. Km awal/akhir = odometer kendaraan saja.

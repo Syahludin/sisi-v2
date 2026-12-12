@@ -452,3 +452,32 @@ test('imporMasterTiang_: keempat tab master diimpor satu per satu', () => {
   assert.deepStrictEqual(Object.keys(h), ['tiang_jaringan', 'tiang_konstruksi', 'tiang_ukuran', 'tiang_pemetaan']);
   assert.deepStrictEqual(kirim.map((k) => k.body.tabel), ['tiang_jaringan'], 'hanya tab yang ada di Sheet yang dikirim');
 });
+
+test('tiket HP data awal: petugas inspeksi jaringan menerima menu tiang + menu inspeksinya (sejak modul inspeksi di Hostinger); petugas tanpa menu keduanya ditolak; admin tidak ikut menu itu bila tidak berhak', () => {
+  const g = buatKonteks(PROPS);
+  g.menuUntuk_ = () => [{ kode: 'OPS_TIANG_DATA_AWAL', aksi: 'UBAH' }, { kode: 'OPS_INSJAR_INPUT', aksi: 'UBAH' }];
+  const isi = bacaTiket(g.getTiketApi_({ role: 'PETUGAS', userId: 'p1' }, {}, 'MOBILE').tiket);
+  assert.deepStrictEqual([isi.role, Array.from(isi.m), Array.from(isi.t)], ['PETUGAS', ['OPS_TIANG_DATA_AWAL', 'OPS_INSJAR_INPUT'], ['OPS_TIANG_DATA_AWAL', 'OPS_INSJAR_INPUT']]);
+  g.menuUntuk_ = () => [{ kode: 'OPS_ABSENSI', aksi: 'UBAH' }];
+  assert.strictEqual(kodeError(() => g.getTiketApi_({ role: 'PETUGAS', userId: 'p2' }, {}, 'MOBILE')), 'AKSES_DITOLAK');
+  g.menuUntuk_ = () => MENU;
+  assert.deepStrictEqual(Array.from(bacaTiket(g.getTiketApi_({ role: 'ADMIN', userId: 'u1' }, {}, 'MOBILE').tiket).m), ['OPS_VERIFIKASI_TIANG', 'OPS_MASTER_SWITCHING']);
+});
+
+test('isiAwalanTiang_: tolak awalan bukan 3 huruf + 4 angka, ganda, tanpa penyulang; benar = upsert tiang_awalan lewat impor.php', () => {
+  const { g, kirim } = duniaImpor({});
+  for (const salah of [[{ awalan: 'PL0001', penyulang: 'X' }], [{ awalan: 'PLS0001', penyulang: '' }], [{ awalan: 'PLS0001', penyulang: 'A' }, { awalan: 'pls0001', penyulang: 'B' }], []]) {
+    assert.strictEqual(kodeError(() => g.isiAwalanTiang_(salah)), 'DATA_TIDAK_VALID');
+  }
+  assert.strictEqual(kirim.length, 0);
+  const h = g.isiAwalanTiang_([{ awalan: 'pls0001', penyulang: 'TOBOALI 1' }]);
+  assert.strictEqual(h.ditulis, 1);
+  assert.deepStrictEqual([kirim[0].body.tabel, kirim[0].body.baris[0].awalan, kirim[0].body.baris[0].aktif], ['tiang_awalan', 'PLS0001', 'TRUE']);
+});
+
+test('getTiketApi WEB: tiket memuat t = menu berhak UBAH (admin memverifikasi tiang dari website)', () => {
+  const g = buatKonteks(PROPS);
+  g.menuUntuk_ = () => [{ kode: 'OPS_VERIFIKASI_TIANG', aksi: 'UBAH' }, { kode: 'OPS_MASTER_SWITCHING', aksi: 'LIHAT' }];
+  const isi = bacaTiket(g.getTiketApi_({ role: 'ADMIN', userId: 'u1' }, {}, 'WEB').tiket);
+  assert.deepStrictEqual([Array.from(isi.m), Array.from(isi.t)], [['OPS_VERIFIKASI_TIANG', 'OPS_MASTER_SWITCHING'], ['OPS_VERIFIKASI_TIANG']]);
+});

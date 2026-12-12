@@ -2,7 +2,7 @@ import 'peta_tile.dart';
 
 /// Versi app yang tampil di Pengaturan (sejak v0.62.4). WAJIB sama dengan `version:` di pubspec.yaml (tanpa +build)
 /// DAN dengan VERSI_BACKEND_ di backend/src/09_Versi.js (v0.81.0); test backend gagal kalau lupa diubah.
-const String versiApp = '1.0.94';
+const String versiApp = '1.2.2';
 
 /// "0.81.0" -> [0, 81, 0]. Tidak valid = null.
 List<int>? pecahVersi(String v) {
@@ -25,7 +25,7 @@ enum StatusVersi { sama, updateTersedia, wajibUpdate, serverLama, tidakDiketahui
 
 /// Info versi dari ping (backend infoVersi_).
 class InfoVersi {
-  const InfoVersi({required this.server, required this.minimum, this.linkUnduh = '', this.catatan = '', this.notifikasi = true, this.tiangApi = '', this.inspeksiApi = '', this.petaTileUrl = ''});
+  const InfoVersi({required this.server, required this.minimum, this.linkUnduh = '', this.catatan = '', this.notifikasi = true, this.tiangApi = '', this.inspeksiApi = '', this.petaTileUrl = '', this.petaOfflineUrl = ''});
   final String server;
   final String minimum;
   final String linkUnduh;
@@ -43,6 +43,9 @@ class InfoVersi {
   /// Alamat tile peta (Script Property PETA_TILE_URL, https + {z}{x}{y}). Kosong = OpenStreetMap bawaan.
   final String petaTileUrl;
 
+  /// 10 Des 2026: manifest Peta Offline (Script Property PETA_OFFLINE_URL, https + .json). Kosong = unduh peta tidak ditawarkan.
+  final String petaOfflineUrl;
+
   static InfoVersi? dariJson(Object? j) {
     if (j is! Map) return null;
     final server = '${j['server'] ?? ''}';
@@ -57,6 +60,7 @@ class InfoVersi {
       tiangApi: '${j['tiangApi'] ?? ''}'.startsWith('https://') ? '${j['tiangApi']}'.replaceAll(RegExp(r'/+$'), '') : '',
       inspeksiApi: '${j['inspeksiApi'] ?? ''}'.startsWith('https://') ? '${j['inspeksiApi']}'.replaceAll(RegExp(r'/+$'), '') : '',
       petaTileUrl: PetaTile.alamat('${j['petaTileUrl'] ?? ''}') == PetaTile.urlOsm ? '' : PetaTile.alamat('${j['petaTileUrl'] ?? ''}'),
+      petaOfflineUrl: RegExp(r'^https://\S+\.json$').hasMatch('${j['petaOfflineUrl'] ?? ''}'.trim()) ? '${j['petaOfflineUrl']}'.trim() : '',
     );
   }
 

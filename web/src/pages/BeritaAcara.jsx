@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { BA_BONGKAR } from '../baForm.js';
+import { BA_BONGKAR, slotDetailBa } from '../baForm.js';
 import { bukaDiTabBaru, unduhBase64 } from '../berkas.js';
 import {
   aksiBa, ARTI_TAHAP_BA, BADGE_TAHAP_BA, bagianUploadTtd, BATAS_FILE_MS, BATAS_PDF_MS, dataDaftarBa, gabungInfoBa, galatFileTtd, galatFilterBa,
-  barisKubikelBa, JENIS_BA, JENIS_BA_MASTER, JENIS_BA_SIAP, LABEL_TAHAP_BA, MENU_BA, nomorBa, SLOT_FOTO_BA, TAHAP_BA, tahapItemBa,
+  barisKubikelBa, JENIS_BA, JENIS_BA_MASTER, JENIS_BA_SIAP, LABEL_TAHAP_BA, MENU_BA, nomorBa, TAHAP_BA, tahapItemBa,
 } from '../beritaAcara.js';
 import Dialog, { Konfirmasi } from '../components/Dialog.jsx';
 import Ikon from '../components/Ikon.jsx';
@@ -317,7 +317,7 @@ function DetailBa({ item, api, bolehUbah, onItem, onTutup, onEdit }) {
     return r;
   });
 
-  const slot = SLOT_FOTO_BA[x.jenis] || [];
+  const slot = slotDetailBa(x.jenis, d);
   const tr = d && (d.kvaSesudah || d.merkSesudah);
   const sw = JENIS_BA.SWITCHING.includes(x.jenis);   // v1.0.49
   // 21 Nov 2026: Penggantian (section berubah) / Relokasi menampilkan lokasi sebelum + sesudah

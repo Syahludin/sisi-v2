@@ -479,8 +479,13 @@ class _WoAdminScreenState extends State<WoAdminScreen> {
                       if (teksWo(petaWo(p['foto'])[sl]).isEmpty) return;
                       unawaited(FotoServerWo.lihat(ctx, _muatFoto, {'temuanId': id, 'tlId': teksWo(p['tlId']), 'slot': sl}, labelFotoWo[sl] ?? sl));
                     },
-                    gambarServer: (sl) =>
-                        GambarServerWo(key: ValueKey('adm-${teksWo(p['tlId'])}-$sl'), muat: _muatFoto, data: {'temuanId': id, 'tlId': teksWo(p['tlId']), 'slot': sl}),
+                    // 9 Des 2026 (Ketua): admin bisa mengunduh tiap foto pekerjaan tim ke folder unduhan browser/HP
+                    gambarServer: (sl) => GambarServerWoUnduh(
+                      key: ValueKey('adm-${teksWo(p['tlId'])}-$sl'),
+                      muat: _muatFoto,
+                      data: {'temuanId': id, 'tlId': teksWo(p['tlId']), 'slot': sl},
+                      nama: namaUnduhFotoWo(teksWo(t['kodeTemuan']), pekerjaan: pekerjaan.indexOf(p) + 1, slot: sl),
+                    ),
                   ),
                 ]),
               ),

@@ -8,17 +8,43 @@ void main() {
   setUp(() => WidgetController.hitTestWarningShouldBeFatal = true);
   tearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
 
-  Map<String, dynamic> pk(String id, String nama, List<Map<String, dynamic>> material, {String jumlah = '', String satuan = ''}) =>
-      {'pekerjaanId': id, 'pekerjaan': nama, 'jumlahPekerjaan': jumlah, 'satuanPekerjaan': satuan,
-       'material': material, 'grounding': <dynamic>[], 'pemerataan': <dynamic>[]};
+  Map<String, dynamic> pk(String id, String nama, List<Map<String, dynamic>> material, {String jumlah = '', String satuan = ''}) => {
+        'pekerjaanId': id,
+        'pekerjaan': nama,
+        'jumlahPekerjaan': jumlah,
+        'satuanPekerjaan': satuan,
+        'material': material,
+        'grounding': <dynamic>[],
+        'pemerataan': <dynamic>[]
+      };
   Map<String, dynamic> mt(String nama, num jumlah, String satuan, [String milik = '']) =>
       {'material': nama, 'jumlah': jumlah, 'satuan': satuan, 'kepemilikan': milik};
 
   final objek = <Map<String, dynamic>>[
-    {'pgId': 'pg1', 'jenisPekerjaan': 'Jaringan', 'penyulang': 'PNY-A', 'section': 'SEC-1', 'daerah': 'Toboali', 'jumlahGawang': 4,
-     'pekerjaan': [{...pk('k1', 'Ganti Isolator', [mt('Isolator Tumpu', 3, 'buah', 'PLN')], jumlah: '3', satuan: 'buah'), 'labelGaspol': 'HARKOM · Isolator'}]},
-    {'pgId': 'pg2', 'jenisPekerjaan': 'Gardu', 'noGardu': 'TB0001', 'daerah': 'Jl. Merdeka',
-     'pekerjaan': [pk('k2', 'Ganti Arrester', [mt('Arrester', 3, 'buah'), mt('Kabel NYY', 12, 'm')]), pk('k3', 'Pemerataan Beban Gardu', [])]},
+    {
+      'pgId': 'pg1',
+      'jenisPekerjaan': 'Jaringan',
+      'penyulang': 'PNY-A',
+      'section': 'SEC-1',
+      'daerah': 'Toboali',
+      'jumlahGawang': 4,
+      'pekerjaan': [
+        {
+          ...pk('k1', 'Ganti Isolator', [mt('Isolator Tumpu', 3, 'buah', 'PLN')], jumlah: '3', satuan: 'buah'),
+          'labelGaspol': 'HARKOM · Isolator'
+        }
+      ]
+    },
+    {
+      'pgId': 'pg2',
+      'jenisPekerjaan': 'Gardu',
+      'noGardu': 'TB0001',
+      'daerah': 'Jl. Merdeka',
+      'pekerjaan': [
+        pk('k2', 'Ganti Arrester', [mt('Arrester', 3, 'buah'), mt('Kabel NYY', 12, 'm')]),
+        pk('k3', 'Pemerataan Beban Gardu', [])
+      ]
+    },
   ];
 
   Future<_Catat> pasang(WidgetTester t, List<Map<String, dynamic>> data, {bool boleh = true, double lebar = 400}) async {
@@ -60,8 +86,14 @@ void main() {
   test('rekap total material dijumlah per material + satuan, urut nama', () {
     final ob = [
       ...objek,
-      {'pgId': 'pg3', 'jenisPekerjaan': 'Non - Teknik', 'noGardu': 'TB0002',
-       'pekerjaan': [pk('k4', 'Bersih Gardu', [mt('Kabel NYY', 3, 'm'), mt('Kabel NYY', 1, 'roll')])]},
+      {
+        'pgId': 'pg3',
+        'jenisPekerjaan': 'Non - Teknik',
+        'noGardu': 'TB0002',
+        'pekerjaan': [
+          pk('k4', 'Bersih Gardu', [mt('Kabel NYY', 3, 'm'), mt('Kabel NYY', 1, 'roll')])
+        ]
+      },
     ];
     expect(rekapMaterialHartek(ob), [('Arrester', '3 buah'), ('Isolator Tumpu', '3 buah'), ('Kabel NYY', '15 m'), ('Kabel NYY', '1 roll')]);
     expect(lokasiHartek(objek[0]), 'PNY-A · SEC-1');
@@ -126,9 +158,18 @@ void main() {
 
   testWidgets('layar sempit 320 px semua jenis terbuka tidak overflow', (t) async {
     final panjang = [
-      {'pgId': 'pg9', 'jenisPekerjaan': 'Jaringan', 'penyulang': 'PENYULANG SANGAT PANJANG SEKALI', 'section': 'SECTION PANJANG 01',
-       'daerah': 'Desa dengan nama yang panjang sekali di Toboali', 'jumlahGawang': 120,
-       'pekerjaan': [pk('k9', 'Pemeliharaan jaringan dengan nama pekerjaan sangat panjang', [mt('Kabel twisted 3x70+1x50 mm2', 1250.5, 'meter', 'Pelanggan')], jumlah: '1250', satuan: 'meter')]},
+      {
+        'pgId': 'pg9',
+        'jenisPekerjaan': 'Jaringan',
+        'penyulang': 'PENYULANG SANGAT PANJANG SEKALI',
+        'section': 'SECTION PANJANG 01',
+        'daerah': 'Desa dengan nama yang panjang sekali di Toboali',
+        'jumlahGawang': 120,
+        'pekerjaan': [
+          pk('k9', 'Pemeliharaan jaringan dengan nama pekerjaan sangat panjang', [mt('Kabel twisted 3x70+1x50 mm2', 1250.5, 'meter', 'Pelanggan')],
+              jumlah: '1250', satuan: 'meter')
+        ]
+      },
       ...objek,
     ];
     await pasang(t, panjang, lebar: 320);

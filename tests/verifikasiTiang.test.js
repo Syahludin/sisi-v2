@@ -172,7 +172,7 @@ test('tiang: yang sudah Terverifikasi sebelum aturan ini tampil dengan daftar ke
   sh.data.forEach((b) => b.splice(n - 4));
   assert.strictEqual(x.diam(() => x.g.ADMIN_cekSheetTiang()), 1);
   assert.strictEqual(x.diam(() => x.g.ADMIN_siapkanSheetTiang()), 0);
-  assert.deepStrictEqual(sh.data[0].slice(-4), ['induk_status', 'induk_keterangan', 'switching_keterangan', 'konstruksi_id']);
+  assert.deepStrictEqual(sh.data[0].slice(-6), ['induk_status', 'induk_keterangan', 'switching_keterangan', 'konstruksi_id', 'peralatan_sirkuit', 'peralatan_keterangan']);
   assert.strictEqual(x.diam(() => x.g.ADMIN_cekSheetTiang()), 0);
 });
 
@@ -196,21 +196,21 @@ test('tiang: selisih koordinat > 10 m dari koordinat terdaftar wajib memilih das
   assert.ok(sg.segmenId);
 });
 
-test('tiang: koordinat terdaftar = GIS bila ada; jadi dasar selisih, TERDAFTAR, dan latAset ke klien', () => {
+test('tiang: koordinat terdaftar = ITB saja; kolom GIS yang terisi tidak dipakai untuk selisih, TERDAFTAR, dan latAset ke klien', () => {
   const x = dunia();
   const sg = x.segmen();
   const H = x.g.TIANG_HEADER_.db_Tiang, b1 = x.sheets.t.db_Tiang.data[1];
-  assert.deepStrictEqual([x.jalur()[0].latAset, x.jalur()[0].lngAset], [-3, 106.5], 'tanpa GIS: koordinat ITB');
+  assert.deepStrictEqual([x.jalur()[0].latAset, x.jalur()[0].lngAset], [-3, 106.5], 'koordinat ITB');
   b1[H.indexOf('lat_gis')] = -3.001; b1[H.indexOf('lng_gis')] = 106.5;   // GIS ±111 m di selatan koordinat ITB
   const t = x.jalur()[0];
-  assert.deepStrictEqual([t.latAset, t.lngAset], [-3.001, 106.5], 'GIS menggantikan ITB di latAset / lngAset');
+  assert.deepStrictEqual([t.latAset, t.lngAset], [-3, 106.5], 'GIS tidak menggantikan ITB di latAset / lngAset');
   const kirim = (koordinat, o = {}) => x.verif({ tiangId: t.tiangId, revision: x.jalur()[0].revision, statusVerifikasi: 'PERLU_PERBAIKAN', koordinat, ...o,
     sirkuit: [{ sirkuitId: t.sirkuit[0].sirkuitId, penyulang: 'TOBOALI 1' }] });
   const baris = () => x.baris('db_Tiang').find((b) => String(b.tiang_id) === '1001');
-  assert.strictEqual(kodeError(() => kirim('-3.0001, 106.5')), 'FIELD_WAJIB', 'dekat koordinat ITB tapi jauh dari GIS');
-  assert.strictEqual(kirim('-3.00105, 106.5').selisihM, 6, 'dekat GIS: dalam toleransi');
+  assert.strictEqual(kodeError(() => kirim('-3.001, 106.5')), 'FIELD_WAJIB', 'dekat GIS tapi jauh dari koordinat ITB');
+  assert.strictEqual(kirim('-3.00005, 106.5').selisihM, 6, 'dekat ITB: dalam toleransi');
   kirim('-3.0001, 106.5', { dasarKoordinat: 'TERDAFTAR', akurasiM: 4 });
-  assert.deepStrictEqual([baris().lat, baris().lng, baris().sumber_koordinat], [-3.001, 106.5, 'aset'], 'TERDAFTAR memakai GIS');
+  assert.deepStrictEqual([baris().lat, baris().lng, baris().sumber_koordinat], [-3, 106.5, 'aset'], 'TERDAFTAR memakai ITB');
   assert.deepStrictEqual([baris().lat_aset, baris().lng_aset], [-3, 106.5], 'koordinat ITB tidak diubah');
   assert.ok(sg.segmenId);
 });

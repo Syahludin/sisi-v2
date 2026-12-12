@@ -149,3 +149,22 @@
 .pt-filter:has(.prt-isian) { align-items: flex-end; }
 .prt-rentang { margin: 0 0 0 auto; font-size: 12.5px; color: var(--neutral-500); }
 .prt-rentang b { color: var(--neutral-900); }
+
+/* 9 Des 2026 (Ketua, mockup peta-temuan-switching): lapisan aset switching di Peta Temuan */
+.pt-sw-toggle {
+  position: absolute; top: 10px; right: 56px; z-index: 900; display: inline-flex; align-items: center; gap: 7px;
+  height: 38px; padding: 0 12px 0 8px; border: 0; border-radius: 4px; background: var(--putih);
+  color: var(--neutral-700); font: 700 12px/1 inherit; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); cursor: pointer;
+}
+.pt-sw-toggle.on { color: var(--brand-950); }
+.pt-sw-saklar { width: 26px; height: 15px; border-radius: 99px; background: var(--neutral-200); position: relative; transition: background .15s; }
+.pt-sw-saklar::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: left .15s; }
+.pt-sw-toggle.on .pt-sw-saklar { background: var(--brand-700); }
+.pt-sw-toggle.on .pt-sw-saklar::after { left: 13px; }
+.pt-sw-ikon span {
+  display: block; padding: 2px 4px; border-radius: 3px; color: #fff; font: 800 9px/1 'Segoe UI', sans-serif;
+  text-align: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transform: rotate(0deg);
+}
+.pt-legenda-judul { display: block; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--neutral-150); font: 800 9.5px/1.4 'Segoe UI', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-700); }
+.pt-legenda .pt-sw-kotak { border-radius: 2px; transform: rotate(45deg); border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); }
+@media (max-width: 640px) { .pt-sw-toggle { top: auto; bottom: 168px; right: 10px; } }

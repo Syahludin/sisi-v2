@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { BATAS_WAKTU_MS, panggil } from '../api.js';
-import { bacaMysql, bacaTiang, bolehBacaMysql, bolehBacaTiang, lupakanTiket, tiangDiHostinger, tiketBaca } from '../apiBaca.js';
+import { BATAS_WAKTU_MS, GalatApi, panggil } from '../api.js';
+import { bacaInspeksi, unduhInspeksi, bacaMysql, bacaTiang, bolehBacaMysql, bolehBacaTiang, bolehInspeksi, bolehTulisTiang, bolehWoBaca, bolehWoTulis, inspeksiDiHostinger, lupakanTiket, tiangDiHostinger, tiketBaca } from '../apiBaca.js';
 import { SESI_HABIS } from '../pesan.js';
 import { aset, navigasi, useRute } from '../rute.js';
 import { bacaTembolok, bolehTembolok, kosongkanTembolok, kunciSesi, tulisTembolok } from '../tembolok.js';
@@ -16,6 +16,7 @@ import './dashboard.css';
 
 // v1.0.36: kode tiap halaman diunduh saat halaman itu dibuka pertama kali
 const LaporanUp3Uiw = lazy(() => import('./LaporanUp3Uiw.jsx'));
+const RekapPetugas = lazy(() => import('./RekapPetugas.jsx'));
 const JadwalPadam = lazy(() => import('./JadwalPadam.jsx'));
 const ApprovalP0 = lazy(() => import('./ApprovalP0.jsx'));
 const BeritaAcara = lazy(() => import('./BeritaAcara.jsx'));
@@ -23,15 +24,19 @@ const PengukuranGardu = lazy(() => import('./PengukuranGardu.jsx'));
 const HistoriGangguan = lazy(() => import('./HistoriGangguan.jsx'));
 const MaterialGudang = lazy(() => import('./MaterialGudang.jsx'));   // v1.0.57 menu Material Gudang
 const MasterSwitching = lazy(() => import('./MasterSwitching.jsx'));   // 1.0.63 menu Master Switching
+const EksporFoto = lazy(() => import('./ekspor/EksporFoto.jsx'));   // 25 Nov 2026 menu Ekspor Foto (ZIP + CSV)
+const KoreksiData = lazy(() => import('./KoreksiData.jsx'));   // 25 Nov 2026 menu Koreksi Data (inspeksi.php)
 const VerifikasiTiang = lazy(() => import('./VerifikasiTiang.jsx'));   // menu Verifikasi Tiang + Segmen
 const DataAset = lazy(() => import('./DataAset.jsx'));   // v1.0.56 menu Data Aset (ITB)
 const PenerusanWo = lazy(() => import('./PenerusanWo.jsx'));
 const GaspolUp3 = lazy(() => import('./GaspolUp3.jsx'));
+const HasilC4a = lazy(() => import('./HasilC4a.jsx'));   // 26 Nov 2026 menu Hasil C4A
 const WorkplanUp3 = lazy(() => import('./WorkplanUp3.jsx'));   // v1.0.60 menu Workplan UP3
 const LaporanGangguan = lazy(() => import('./LaporanGangguan.jsx'));   // v1.0.59 menu Laporan Gangguan Penyulang
 const PetaTemuan = lazy(() => import('./PetaTemuan.jsx'));
 const Checkpoint = lazy(() => import('./Checkpoint.jsx'));   // v1.0.51 menu Checkpoint Jaringan   // v1.0.50 (Leaflet ikut terpisah, diunduh saat dibuka)
-const HALAMAN = ['laporan-up3', 'laporan-uiw', 'jadwal-padam', 'approval-p0', 'berita-acara', 'ukur-gardu', 'histori-gangguan', 'penerusan-wo', 'gaspol-up3', 'workplan-up3', 'laporan-gangguan', 'temuan-inspeksi', 'checkpoint', 'data-aset', 'material-gudang', 'master-switching', 'verifikasi-tiang'];
+const Pengaturan = lazy(() => import('./Pengaturan.jsx'));   // 1 Des 2026 halaman Pengaturan (bersihkan cache) dari menu akun
+const HALAMAN = ['laporan-up3', 'laporan-uiw', 'jadwal-padam', 'approval-p0', 'berita-acara', 'ukur-gardu', 'histori-gangguan', 'penerusan-wo', 'koreksi-data', 'ekspor-foto', 'gaspol-up3', 'workplan-up3', 'hasil-c4a', 'laporan-gangguan', 'temuan-inspeksi', 'checkpoint', 'data-aset', 'material-gudang', 'master-switching', 'verifikasi-tiang', 'rekap-petugas', 'pengaturan'];
 const dalamProses = new Map();   // kunci baca -> Promise (panggilan sama bersamaan = satu permintaan)
 
 const LABEL_ROLE = { ADMIN: 'Admin', ADMIN_ES: 'Admin ES', SUPER: 'Super Admin' };
@@ -48,6 +53,8 @@ const LABEL_ROLE = { ADMIN: 'Admin', ADMIN_ES: 'Admin ES', SUPER: 'Super Admin' 
  */
 export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) {
   const [keluar, setKeluar] = useState(false);
+  const [akunBuka, setAkunBuka] = useState(false);
+  const akunRef = useRef(null);
   const penjaga = useRef(false);
   const ruteMentah = useRute();
   const [rute, setRute] = useState(ruteMentah);   // rute yang diterima (Back ditolak penjaga = tetap)
@@ -71,8 +78,9 @@ export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) 
   }, [halaman, menuSiap]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const api = useCallback(async (action, data, opsi = {}) => {
-    const { awal, langsung, tanpaTembolok, ...lain } = opsi;   // langsung = lewati API baca MySQL (muat ulang paksa dari Sheet)
+    const { awal, langsung, tanpaTembolok, jalur, ...lain } = opsi;   // langsung = lewati API baca MySQL (muat ulang paksa dari Sheet)
     // v1.0.58 tanpaTembolok = baca yang disimpan pemanggil sendiri (daftar WO: simpananWo.js); tidak membaca / menulis / membuang tembolok
+    const paksaAppsScript = jalur === 'appsscript';   // 11 Des 2026: foto hanya di Drive = baca lewat Apps Script, lewati semua jalur Hostinger
     const baca = bolehTembolok(action) && !tanpaTembolok;
     const kunci = baca ? kunciSesi(sesi, action, data) : '';
     if (baca && awal) {
@@ -83,9 +91,68 @@ export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) 
     const janji = (async () => {
       try {
         let j = null;
+        // 24 Nov 2026: admin memverifikasi tiang dari website. Tulis hanya lewat Hostinger (satu aturan dengan HP), tiket kedaluwarsa diminta sekali lagi
+        if (!paksaAppsScript && bolehTulisTiang(action)) {
+          if (!config.apiBacaUrl) throw new GalatApi('TIANG_BELUM_DI_HOSTINGER');
+          for (let coba = 0; !j; coba++) {
+            try {
+              const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
+              if (!tiangDiHostinger(sesi.token)) throw new GalatApi('TIANG_BELUM_DI_HOSTINGER');
+              j = await bacaTiang(config.apiBacaUrl, action, data, t, lain);
+            } catch (e) {
+              if (e && /^TIKET_/.test(e.kode)) lupakanTiket();
+              if (!(e && /^TIKET_/.test(e.kode) && coba === 0)) throw e;
+            }
+          }
+          kosongkanTembolok();
+          return j;
+        }
+        // 11 Des 2026 (Ketua): tulis WO admin hanya lewat Hostinger (data WO yang dibaca HP); tanpa jalur mundur ke Apps Script (menulis ke Sheet = WO tidak sampai ke tim)
+        if (!paksaAppsScript && bolehWoTulis(action)) {
+          if (!config.apiBacaUrl) throw new GalatApi('INSPEKSI_BELUM_DI_HOSTINGER');
+          for (let coba = 0; !j; coba++) {
+            try {
+              const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
+              if (!inspeksiDiHostinger(sesi.token)) throw new GalatApi('INSPEKSI_BELUM_DI_HOSTINGER');
+              j = await bacaInspeksi(config.apiBacaUrl, action, data, t, lain);
+            } catch (e) {
+              if (e && /^TIKET_/.test(e.kode)) lupakanTiket();
+              if (!(e && /^TIKET_/.test(e.kode) && coba === 0)) throw e;
+            }
+          }
+          kosongkanTembolok();
+          return j;
+        }
+        // daftar WO admin: dari Hostinger (sama dengan yang dilihat HP dan tim) untuk ADMIN / SUPER; gagal apa pun = Apps Script seperti biasa
+        if (!paksaAppsScript && config.apiBacaUrl && bolehWoBaca(action, p.role)) {
+          try {
+            const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
+            if (inspeksiDiHostinger(sesi.token)) j = await bacaInspeksi(config.apiBacaUrl, action, data, t, lain);
+          } catch (e) {
+            if (e && SESI_HABIS.has(e.kode)) throw e;
+            if (e && /^TIKET_/.test(e.kode)) lupakanTiket();
+            console.warn('Daftar WO Hostinger tidak dipakai (' + ((e && e.kode) || 'galat') + '), membaca lewat Apps Script.');
+          }
+        }
+        // 25 Nov 2026: Koreksi Data (inspeksi.php) hanya lewat Hostinger; tiket kedaluwarsa diminta sekali lagi
+        if (!paksaAppsScript && bolehInspeksi(action)) {
+          if (!config.apiBacaUrl) throw new GalatApi('INSPEKSI_BELUM_DI_HOSTINGER');
+          for (let coba = 0; !j; coba++) {
+            try {
+              const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
+              if (!inspeksiDiHostinger(sesi.token)) throw new GalatApi('INSPEKSI_BELUM_DI_HOSTINGER');
+              j = await bacaInspeksi(config.apiBacaUrl, action, data, t, lain);
+            } catch (e) {
+              if (e && /^TIKET_/.test(e.kode)) lupakanTiket();
+              if (!(e && /^TIKET_/.test(e.kode) && coba === 0)) throw e;
+            }
+          }
+          if (action === 'simpanKoreksi') kosongkanTembolok();
+          return j;
+        }
         // v1.0.38: baca berat lewat API MySQL Hostinger bila diatur; gagal apa pun = Apps Script seperti biasa
         // modul tiang: dari Hostinger bila backend sudah memakainya (tiket bertanda tiang); "langsung" tidak perlu, MySQL selalu terkini
-        if (config.apiBacaUrl && bolehBacaTiang(action)) {
+        if (!paksaAppsScript && config.apiBacaUrl && bolehBacaTiang(action)) {
           try {
             const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
             if (tiangDiHostinger(sesi.token)) j = await bacaTiang(config.apiBacaUrl, action, data, t, lain);
@@ -95,7 +162,7 @@ export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) 
             console.warn('API tiang Hostinger tidak dipakai (' + ((e && e.kode) || 'galat') + '), membaca lewat Apps Script.');
           }
         }
-        if (!j && config.apiBacaUrl && !langsung && bolehBacaMysql(action, data)) {
+        if (!j && !paksaAppsScript && config.apiBacaUrl && !langsung && bolehBacaMysql(action, data)) {
           try {
             const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
             j = await bacaMysql(config.apiBacaUrl, action, data, t, lain);
@@ -172,14 +239,42 @@ export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) 
     await onKeluar();
   };
 
-  const props = { sesi, config, api, penjaga, rute, keRute };
+  // 1 Des 2026: tombol akun (Keluar) kini menu dua pilihan - Pengaturan / Keluar
+  const pilihPengaturan = () => { setAkunBuka(false); if (!bolehTinggal()) return; pindah('pengaturan'); };
+  useEffect(() => {
+    if (!akunBuka) return undefined;
+    const luar = (e) => { if (akunRef.current && !akunRef.current.contains(e.target)) setAkunBuka(false); };
+    const esc = (e) => { if (e.key === 'Escape') setAkunBuka(false); };
+    document.addEventListener('mousedown', luar);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', luar); document.removeEventListener('keydown', esc); };
+  }, [akunBuka]);
+
+  // unduh berkas dari inspeksi.php (ZIP / CSV): { blob, nama }; tiket kedaluwarsa diminta sekali lagi
+  const unduh = useCallback(async (action, data) => {
+    if (!config.apiBacaUrl) throw new GalatApi('INSPEKSI_BELUM_DI_HOSTINGER');
+    for (let coba = 0; ; coba++) {
+      try {
+        const t = await tiketBaca(sesi.token, async () => (await panggil(config.apiUrl, 'getTiketApi', { token: sesi.token })).data);
+        if (!inspeksiDiHostinger(sesi.token)) throw new GalatApi('INSPEKSI_BELUM_DI_HOSTINGER');
+        return await unduhInspeksi(config.apiBacaUrl, action, data, t);
+      } catch (e) {
+        if (e && /^TIKET_/.test(e.kode)) lupakanTiket();
+        if (!(e && /^TIKET_/.test(e.kode) && coba === 0)) throw e;
+      }
+    }
+  }, [config, sesi]);
+
+  const props = { sesi, config, api, unduh, penjaga, rute, keRute };
   const konten = (() => {
     switch (halaman) {
       case 'laporan-up3': return <LaporanUp3Uiw key="UP3" {...props} bagian="UP3" />;
       case 'gaspol-up3': return <GaspolUp3 {...props} />;
       case 'workplan-up3': return <WorkplanUp3 {...props} />;
+      case 'hasil-c4a': return <HasilC4a {...props} />;
       case 'laporan-gangguan': return <LaporanGangguan {...props} />;
       case 'laporan-uiw': return <LaporanUp3Uiw key="UIW" {...props} bagian="UIW" />;
+      case 'rekap-petugas': return <RekapPetugas key="REKAP" {...props} />;
       case 'jadwal-padam': return <JadwalPadam {...props} />;
       case 'approval-p0': return <ApprovalP0 {...props} />;
       case 'berita-acara': return <BeritaAcara {...props} />;
@@ -192,6 +287,9 @@ export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) 
       case 'material-gudang': return <MaterialGudang {...props} />;
       case 'master-switching': return <MasterSwitching {...props} />;
       case 'verifikasi-tiang': return <VerifikasiTiang {...props} />;
+      case 'koreksi-data': return <KoreksiData {...props} />;
+      case 'pengaturan': return <Pengaturan {...props} />;
+      case 'ekspor-foto': return <EksporFoto {...props} />;
       default: return <Beranda sesi={sesi} feeder={feeder} rel={rel} segera={menuSegera} onPilih={pindah} />;
     }
   })();
@@ -215,10 +313,20 @@ export default function Dashboard({ sesi, env, config, onKeluar, onSesiHabis }) 
           <div className="db-akun">
             <span className="db-avatar" aria-hidden="true">{(p.nama || p.username || '?').trim().charAt(0).toUpperCase()}</span>
             <span className="db-nama"><b>{p.nama || p.username}</b><small>{p.username} · {role}</small></span>
-            <button type="button" className="db-keluar" onClick={klikKeluar} disabled={keluar}>
-              {keluar ? <SisiLoader ukuran={16} warna="var(--brand-700)" label="Keluar" /> : <Ikon nama="keluar" ukuran={16} />}
-              <span className="db-keluar-teks">Keluar</span>
-            </button>
+            <div className="db-akun-bungkus" ref={akunRef}>
+              <button type="button" className="db-keluar db-akun-tombol" aria-haspopup="menu" aria-expanded={akunBuka}
+                aria-label="Pengaturan dan keluar" title="Pengaturan" onClick={() => setAkunBuka((v) => !v)} disabled={keluar}>
+                {keluar ? <SisiLoader ukuran={16} warna="var(--bar-teks)" label="Keluar" /> : <Ikon nama="gear" ukuran={17} />}
+              </button>
+              {akunBuka && (
+                <div className="db-akun-menu" role="menu" aria-label="Akun">
+                  <button type="button" role="menuitem" onClick={pilihPengaturan}><Ikon nama="gear" ukuran={16} />Pengaturan</button>
+                  <button type="button" role="menuitem" className="db-akun-keluar" onClick={() => { setAkunBuka(false); klikKeluar(); }} disabled={keluar}>
+                    <Ikon nama="keluar" ukuran={16} />Keluar
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </MenuAtas>
       </header>

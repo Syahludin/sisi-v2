@@ -71,7 +71,7 @@ jalankan(function (): void {
     if (!is_array($d)) galat(400, 'DATA_TIDAK_VALID');
     $hapus = $d['hapus'] ?? [];
     $simpan = $d['simpan'] ?? null;
-    $grupSah = fn ($g) => is_string($g) && preg_match('/^[a-z]{1,20}:[A-Za-z0-9_*-]{1,70}$/', $g);
+    $grupSah = fn ($g) => is_string($g) && preg_match('/^[a-z][a-z0-9]{0,19}:[A-Za-z0-9_*-]{1,70}$/', $g);
     if (!is_array($hapus)) galat(400, 'DATA_TIDAK_VALID');
     foreach ($hapus as $g => $ver) if (!$grupSah($g) || !is_int($ver)) galat(400, 'DATA_TIDAK_VALID');
     if ($simpan !== null && (!is_array($simpan) || !isset(AKSI_JAWABAN[$simpan['aksi'] ?? '']) || !is_string($simpan['data'] ?? null)

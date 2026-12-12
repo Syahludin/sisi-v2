@@ -72,16 +72,12 @@ function angkaKoordTiang_(v) {
 }
 
 /**
- * Koordinat terdaftar sebuah tiang: GIS (lat_gis / lng_gis, paling akurat) bila keduanya ada, kalau tidak taksiran dari tetangga
- * (lat_taksir / lng_taksir, 1110_Tiang_Gis.js), kalau tidak koordinat aset ITB. Hasil { lat, lng } angka, atau null bila tidak ada
+ * Koordinat terdaftar sebuah tiang = koordinat aset ITB (lat_aset / lng_aset), sama dengan data production. Kolom GIS / taksiran
+ * (1110_Tiang_Gis.js) tetap tersimpan tetapi tidak dipakai (keputusan 25 Nov 2026). Hasil { lat, lng } angka, atau null bila tidak ada
  * koordinat. Koordinat verifikasi lapangan (lat / lng) tidak termasuk.
  */
 function koordinatTerdaftarTiang_(o) {
-  var la, ln;
-  ['gis', 'taksir', 'aset'].some(function (j) {
-    la = angkaKoordTiang_(o['lat_' + j]); ln = angkaKoordTiang_(o['lng_' + j]);
-    return la !== null && ln !== null;
-  });
+  var la = angkaKoordTiang_(o.lat_aset), ln = angkaKoordTiang_(o.lng_aset);
   return la === null || ln === null ? null : { lat: la, lng: ln };
 }
 
@@ -151,8 +147,104 @@ function petakanHeaderTiang_(nilai, aturan) {
 }
 
 /** "TIANG TM PLS0908.C0215.B0071A" -> { bersih: 'PLS0908.C0215.B0071A', kode: 'PLS', segmen: [{h,n}...], sisip: 'A' }. Tidak baku: segmen null. */
+/** Pola nomor tiang baru (spec 2026-12-09 §1), sama dengan POLA_NOMOR_BARU (PHP tiang_nomor.php dan web). */
+var POLA_NOMOR_BARU_ = /^[A-Z][A-Z0-9]{2,11}\.\d{4}(?:-[A-D]\.\d{4})?(?:[A-Z]{1,2})?$/;
+var PECAH_NOMOR_BARU_ = /^([A-Z][A-Z0-9]{2,11})\.(\d{4})(?:-([A-D])\.(\d{4}))?([A-Z]{1,2})?$/;
+var TIANG_JARAK_DEKAT_M_ = 5;
+
+/** BIKANG.0071 -> utama; BIKANG.0071-B.0021A -> cabang { token, induk, arah, nomor, sisip, utama }; bukan pola baru = null. */
+function pecahNomorBaru_(nomor) {
+  var m = PECAH_NOMOR_BARU_.exec(String(nomor || '').trim());
+  if (!m) return null;
+  var sisip = m[5] || '';
+  if (!m[3]) return { token: m[1], induk: '', arah: '', nomor: m[2], sisip: sisip, utama: true };
+  return { token: m[1], induk: m[2], arah: m[3], nomor: m[4], sisip: sisip, utama: false };
+}
+
+/** Token penyulang = nama huruf besar, hanya A-Z dan 0-9 (PUDING BESAR -> PUDINGBESAR). */
+function tokenPenyulang_(nama) {
+  return String(nama || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Membentuk nomor baru: utama TOKEN.NNNN, cabang TOKEN.INDUK-ARAH.NNNN (+ sisip). Di luar aturan = galat; penuh ditolak, tidak dipotong. */
+function bentukNomorTiang_(token, nomor, induk, arah, sisip) {
+  induk = induk || ''; arah = arah || ''; sisip = sisip || '';
+  if (!/^[A-Z][A-Z0-9]{2,11}$/.test(token)) throw new Error('TOKEN_PENYULANG_TIDAK_VALID');
+  if (nomor < 1) throw new Error('NOMOR_TIANG_TIDAK_VALID');
+  if (nomor > 9999) throw new Error('NOMOR_TIANG_PENUH');
+  if (sisip !== '' && !/^[A-Z]{1,2}$/.test(sisip)) throw new Error('SISIP_TIDAK_VALID');
+  var n = ('0000' + nomor).slice(-4);
+  if (arah === '') {
+    if (induk !== '') throw new Error('ARAH_WAJIB_UNTUK_CABANG');
+    return token + '.' + n + sisip;
+  }
+  if (!/^\d{4}$/.test(induk)) throw new Error('INDUK_TIDAK_VALID');
+  if (!/^[A-D]$/.test(arah)) throw new Error('ARAH_TIDAK_VALID');
+  return token + '.' + induk + '-' + arah + '.' + n + sisip;
+}
+
+/** Kunci keunikan (tanpa sisip): TOKEN|NNNN atau TOKEN|INDUK|ARAH|NNNN; null bila bukan pola baru. */
+function kunciNomorTiang_(nomor) {
+  var p = pecahNomorBaru_(nomor);
+  if (!p) return null;
+  // 9 Des 2026: sisip ikut di kunci (BIKANG.0071A tidak boleh bentrok dengan BIKANG.0071)
+  var kunci = p.utama ? p.token + '|' + p.nomor : p.token + '|' + p.induk + '|' + p.arah + '|' + p.nomor;
+  return p.sisip ? kunci + '|' + p.sisip : kunci;
+}
+
+/** Huruf sisip berikut yang belum dipakai: A..Z, lalu AA.. (sama dengan hurufSisipBerikut di PHP). */
+function hurufSisipBerikut_(terpakai) {
+  var pakai = {};
+  (terpakai || []).forEach(function (s) { pakai[String(s).toUpperCase()] = true; });
+  for (var n = 1; ; n++) {
+    var h = '';
+    for (var i = n; i > 0; i = Math.floor((i - 1) / 26)) h = String.fromCharCode(65 + ((i - 1) % 26)) + h;
+    if (!pakai[h]) return h;
+  }
+}
+
+/**
+ * Arah mata angin (spec 2026-12-09 §4.1): bearing induk->tiang, 0 = utara. A utara, B timur, C selatan, D barat.
+ * Salah satu koordinat kosong = A (pemanggil mencatat tanpa koordinat).
+ */
+function arahNomorTiang_(latInduk, lngInduk, lat, lng) {
+  if ([latInduk, lngInduk, lat, lng].some(function (v) { return v === null || v === undefined || v === ''; })) return 'A';
+  var rad = Math.PI / 180;
+  var la1 = latInduk * rad, la2 = lat * rad, dLon = (lng - lngInduk) * rad;
+  var y = Math.sin(dLon) * Math.cos(la2);
+  var x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLon);
+  var theta = (Math.atan2(y, x) / rad + 360) % 360;
+  var n = (theta + 45) % 360;
+  return ['A', 'B', 'C', 'D'][Math.floor(n / 90)];
+}
+
+/**
+ * Usul nomor baru (spec §2.1), port dari usulNomorBaru PHP. Grup = token + induk + arah ('' = jalur utama).
+ * Tidak menyentuh sheet: pemanggil menyiapkan kedua daftar.
+ */
+function usulNomorBaru_(nomorSekitar, nomorDekat, token, induk, arah) {
+  induk = induk || ''; arah = arah || '';
+  function seGrup(nomor) {
+    var p = pecahNomorBaru_(nomor);
+    return p && p.token === token && p.induk === induk && p.arah === arah ? p : null;
+  }
+  var pola = [];
+  (nomorSekitar || []).forEach(function (n) { var p = seGrup(n); if (p) pola.push(p); });
+  var dekat = null;
+  (nomorDekat || []).some(function (n) { var p = seGrup(n); if (p) { dekat = p; return true; } return false; });
+  if (dekat) {
+    var sisip = [];
+    pola.concat([dekat]).forEach(function (p) { if (p.nomor === dekat.nomor && p.sisip !== '') sisip.push(p.sisip); });
+    return bentukNomorTiang_(token, Number(dekat.nomor), induk, arah, hurufSisipBerikut_(sisip));
+  }
+  var maks = 0;
+  pola.forEach(function (p) { maks = Math.max(maks, Number(p.nomor)); });
+  return bentukNomorTiang_(token, maks + 1, induk, arah, '');
+}
 function uraiNamaTiang_(deskripsi) {
   var bersih = teksTiang_(deskripsi).replace(/^TIANG (TM|TR) /i, '');
+  var baru = pecahNomorBaru_(bersih);
+  if (baru) return { bersih: bersih, kode: '', segmen: null, sisip: baru.sisip, baru: baru };   // pola baru dikenali dulu
   var m = /^([A-Z]{3})(\d{4})((?:\.[A-Z]\d{4})*)([A-Z]?)$/.exec(bersih.toUpperCase());
   if (!m) return { bersih: bersih, kode: '', segmen: null, sisip: '' };
   var segmen = [{ h: m[1], n: Number(m[2]) }];
@@ -240,7 +332,8 @@ function tandaCekTiang_(tiang) {
       if (dekat) tanda.push('kemungkinan_double_feeder');
     }
     if (t.nama_ganda) tanda.push('nama_ganda');
-    if (!uraiNamaTiang_(t.nama).segmen) tanda.push('nama_tidak_baku');
+    var uraiNama = uraiNamaTiang_(t.nama);
+    if (!uraiNama.segmen && !uraiNama.baru) tanda.push('nama_tidak_baku');
     if (t.status_aset === 'INVALID') tanda.push('status_invalid');
     hasil[t.tiang_id] = tanda.join('|');
   });
@@ -334,12 +427,12 @@ function barisSirkuitBaru_(s, topo, ctx, no) {
  * Kolom verifikasi tidak disentuh; baris lama hanya berubah bila kolom yang dikelola berubah (revision + 1).
  */
 function gabungMigrasiTiang_(sumber, lamaTiang, lamaSirkuit, ctx) {
-  // jarak gawang + tanda cek + koordinat berlaku memakai koordinat terdaftar (GIS dulu); kolom lat_aset / lng_aset tetap koordinat ITB
+  // jarak gawang + tanda cek + koordinat berlaku memakai koordinat terdaftar (= ITB saja sejak 25 Nov 2026; GIS / taksiran tidak dipakai); kolom lat_aset / lng_aset tetap koordinat ITB
   var gisLama = {};
   lamaTiang.forEach(function (o) { gisLama[String(o.tiang_id)] = o; });
   var gisPeta = {}, terdaftar = {}, sumberTerdaftar = sumber.map(function (s) {
     var o = gisLama[s.tiang_id], k = o ? koordinatTerdaftarTiang_({ lat_gis: o.lat_gis, lng_gis: o.lng_gis, lat_aset: s.lat_aset, lng_aset: s.lng_aset }) : null;
-    if (k && angkaKoordTiang_(o.lat_gis) !== null && angkaKoordTiang_(o.lng_gis) !== null) gisPeta[s.tiang_id] = k;
+    // gisPeta sengaja kosong: tanpa GIS yang dipakai, tidak ada selisih GIS - ITB untuk dipinjam, jadi tidak ada taksiran
     return k ? Object.assign({}, s, { lat_aset: k.lat, lng_aset: k.lng }) : s;
   });
   // tiang tanpa GIS meminjam selisih GIS - ITB dari tetangga satu jalur (taksiran; lat_taksir / lng_taksir, bukan lat_gis)

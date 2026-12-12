@@ -23,6 +23,7 @@ import '../gardu/pengukuran_gardu_screen.dart';
 import '../insjar/input_temuan_inspeksi_screen.dart';
 import '../jadwal_padam/jadwal_padam_screen.dart';
 import '../switching/master_jaringan_screen.dart';
+import '../tiang/tiang_data_awal_screen.dart';
 import '../tiang/verifikasi_tiang_screen.dart';
 import '../wo/wo_admin_screen.dart';
 import '../wo/wo_ganda_screen.dart';
@@ -112,6 +113,8 @@ class _OperasiScreenState extends State<OperasiScreen> {
         await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => GudangAdminScreen(deps: widget.deps, sesi: widget.sesi)));
       case 'OPS_VERIFIKASI_TIANG':
         await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => VerifikasiTiangScreen(deps: widget.deps, sesi: widget.sesi)));
+      case 'OPS_TIANG_DATA_AWAL': // 24 Nov 2026
+        await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TiangDataAwalScreen(deps: widget.deps, sesi: widget.sesi)));
       case 'OPS_MASTER_SWITCHING': // 1.0.63
         await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MasterJaringanScreen(deps: widget.deps, sesi: widget.sesi)));
       case 'OPS_VERIFIKASI_P0': // v0.75.0

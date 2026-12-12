@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  aksiJadwal, dampak, daftarPenyulangJp, daftarSectionJp, durasiJam, durasiTeks, ensRupiah, gabungJadwal, galatIsi, geserBulan,
+  aksiJadwal, dampak, kpiJadwal, daftarPenyulangJp, daftarSectionJp, durasiJam, durasiTeks, ensRupiah, gabungJadwal, galatIsi, geserBulan,
   gridBulan, isiAwal, labelTanggalJp, payloadJadwal, perTanggal, rentangBulan, ringkasJadwal, rupiah, saringJadwal, tandaKalender,
 } from '../src/jadwalPadam.js';
 import { aksiMenu } from '../src/katalog.js';
@@ -89,4 +89,12 @@ test('gabung hasil simpan: ganti yang sama, tambah baru, urut tanggal + jam', ()
   const l = [J({ jadwalId: 'a', jamPadam: '10:00' }), J({ jadwalId: 'b', tanggal: '2026-10-28' })];
   assert.deepEqual(gabungJadwal(l, J({ jadwalId: 'c', jamPadam: '08:00' })).map((j) => j.jadwalId), ['c', 'a', 'b']);
   assert.equal(gabungJadwal(l, J({ jadwalId: 'a', status: 'Terealisasi', jamPadam: '10:00' }))[0].status, 'Terealisasi');
+});
+
+test('kpiJadwal: jadwal (rincian status di subbaris), pemadaman, pelanggan, ENS rupiah', () => {
+  const k = kpiJadwal({ total: 4, terjadwal: 2, terealisasi: 1, batal: 1, padam: 2, pelanggan: 1200, ens: 10000 });
+  assert.deepEqual(k.map((x) => x.kunci), ['jadwal', 'padam', 'pelanggan', 'ens']);
+  assert.deepEqual(k.map((x) => x.nilai), [4, 2, '1.200', 'Rp 10.000']);
+  assert.equal(k[0].sub, '2 terjadwal · 1 terealisasi · 1 batal');
+  assert.ok(k.every((x) => x.bahaya === false));
 });

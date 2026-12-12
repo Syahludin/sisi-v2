@@ -224,7 +224,10 @@ class HartekLokal {
   /// v1.0.2: slot wajib yang belum punya foto sama sekali (tidak di HP, tidak di server).
   static List<String> fotoKurang(List<String> slot, Map<String, dynamic> n) {
     final hp = fotoDiHp(n), srv = fotoDiServer(n);
-    return [for (final s in slot) if ((hp[s] ?? '').isEmpty && (srv[s] ?? '').isEmpty) s];
+    // 6 Des 2026: foto yang SUDAH diterima server tetapi belum diarsip ke Drive tidak punya link (peta `foto` kosong); server menyebut slotnya
+    // di daftar `fotoServer`. Dulu daftar ini diabaikan sehingga laporan WA "belum siap" walau semua foto sudah lengkap.
+    final ada = {for (final s in (n['fotoServer'] is List ? n['fotoServer'] as List : const [])) '$s'};
+    return [for (final s in slot) if ((hp[s] ?? '').isEmpty && (srv[s] ?? '').isEmpty && !ada.contains(s)) s];
   }
 
   /// v1.0.2: jumlah rincian grounding / pemerataan di dokumen yang fotonya belum lengkap.

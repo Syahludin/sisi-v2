@@ -27,6 +27,16 @@ export const KRITERIA_HAR = [
     ['rekonektorSr', 'Rekonektor SR']] },
 ];
 
+/** Satuan tiap kriteria Har (label kolom GASPOL: kmS, Gwg, Btg, Bh, Set, Titik). */
+export const SATUAN_HAR = {
+  insSutmKms: 'kmS', insSutmTier1: 'Gwg', insSutmTier2: 'Gwg', insGarduTier1: 'Bh', insGarduTier2: 'Bh',
+  rowRabas: 'Gwg', rowSedang: 'Btg', rowBesar: 'Btg', rehabSutm: 'kmS', penyulangBaruSutm: 'kmS', jurusanBaruPecahBeban: 'kmS', srSeri: 'kmS',
+  manajemenGardu: 'Bh', tapChanger: 'Bh', penyeimbanganBeban: 'Bh', lostContactPhbTr: 'Bh', coverGardu: 'Set',
+};
+export const satuanHar = (kunci) => SATUAN_HAR[kunci] || 'Titik';
+/** Sumber data kriteria menurut grupnya: Inspeksi / ROW / Hartek (HARKOM, HARKONS, Gardu, SUTR / SR). */
+export const sumberHar = (grup) => (grup === 'Inspeksi' ? 'Inspeksi' : grup === 'ROW' ? 'ROW' : 'Hartek');
+
 /** Nama penyulang format proper (Palas, bukan PALAS / palas): huruf pertama tiap kata kapital, sisanya kecil. */
 export const properNama = (s) => String(s || '').trim().toLowerCase().replace(/(^|[\s\-/.(])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 
@@ -63,6 +73,33 @@ export function matriksHar(har, f = {}) {
     });
   });
   return { data, total };
+}
+
+/**
+ * Rincian harian satu sel minggu matriks Har (klik angka M1..M5). Dihitung dari har.baris yang sama dengan matriksHar, jadi total sama
+ * dengan sel. bulan0 0..11, minggu 1..5 (minggu = ceil(tanggal / 7)). Semua hari minggu itu ikut tercantum (jumlah 0 bila kosong).
+ * -> { dari, sampai, hari: [{ tanggal, jumlah, baris: [{ penyulang, section, nilai }] }], total, kegiatan }, ikut filter penyulang + section.
+ */
+export function rincianHariHar(har, tahun, kriteria, bulan0, minggu, f = {}) {
+  const akhirBulan = new Date(Date.UTC(tahun, bulan0 + 1, 0)).getUTCDate();
+  const awal = (minggu - 1) * 7 + 1, akhir = Math.min(minggu * 7, akhirBulan);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const tgl = (d) => `${tahun}-${p2(bulan0 + 1)}-${p2(d)}`;
+  const hari = [];
+  for (let d = awal; d <= akhir; d += 1) hari.push({ tanggal: tgl(d), jumlah: 0, baris: [] });
+  let total = 0, kegiatan = 0;
+  if (har && awal <= akhirBulan) {
+    const ix = Object.fromEntries((har.kolom || []).map((k, i) => [k, i]));
+    (har.baris || []).forEach((b, i) => {
+      if (!cocokCp(har.penyulang?.[i], b[ix.section], f)) return;
+      const t = String(b[ix.tanggal] || '').slice(0, 10), h = hari.find((x) => x.tanggal === t), v = Number(b[ix[kriteria]]) || 0;
+      if (!h || !v) return;
+      h.jumlah += v; total += v; kegiatan += 1;
+      h.baris.push({ penyulang: har.penyulang?.[i] || '', section: b[ix.section] || '', nilai: v });
+    });
+    hari.forEach((h) => { h.baris.sort((a, b) => String(a.penyulang).localeCompare(b.penyulang, 'id') || String(a.section).localeCompare(b.section, 'id')); });
+  }
+  return { dari: hari[0]?.tanggal || '', sampai: hari[hari.length - 1]?.tanggal || '', hari, total, kegiatan };
 }
 
 /** Bulatkan 2 desimal untuk tampilan (kmS). */

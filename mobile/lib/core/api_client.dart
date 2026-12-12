@@ -17,11 +17,20 @@ class ApiException implements Exception {
   String toString() => 'ApiException($kode)';
 }
 
+/// Pengarah panggilan ke server lain (mis. API inspeksi di Hostinger): [ApiClient.call] bertoken diteruskan ke sini bila [menangani] aksinya.
+abstract interface class PengarahApi {
+  bool menangani(String aksi, [Map<String, dynamic>? data]);
+  Future<Map<String, dynamic>> panggil(String aksi, String token, Map<String, dynamic> data, [Duration timeout = const Duration(seconds: 60)]);
+}
+
 /// Satu-satunya pintu ke backend. Semua request: POST JSON {action, token, data}.
 /// Respons: {ok, env, data} atau {ok:false, kode}.
 class ApiClient {
   ApiClient({http.Client? client}) : _client = client ?? http.Client();
   final http.Client _client;
+
+  /// 25 Nov 2026: SATU titik pengarah ke API Hostinger (inspeksi). null / tidak menangani = Apps Script seperti biasa.
+  PengarahApi? pengarah;
 
   /// v0.62.4: dipanggil sekali untuk tiap respons "sesi habis" dari panggilan bertoken, dari layar MANA PUN
   /// (dulu hanya lewat SyncController, yang tidak jalan untuk admin, jadi admin tidak pernah dilempar ke login).
@@ -47,6 +56,20 @@ class ApiClient {
     Duration timeout = const Duration(seconds: 60), // Apps Script ~3-9 s per panggilan (keputusan 3 Okt 2026)
   }) async {
     // v1.0.22: aplikasi wajib update dan kartu update ditutup = data tidak dikirim (tetap aman di HP), baca tetap boleh
+    if (KunciUpdate.aktif.value && !KunciUpdate.bolehAksi(action)) throw ApiException('UPDATE_APLIKASI_DULU');
+    final p = pengarah;
+    if (p != null && token != null && p.menangani(action, data)) return p.panggil(action, token, data, timeout);
+    return callAppsScript(action, token: token, data: data, timeout: timeout);
+  }
+
+  /// Selalu lewat Apps Script, TANPA pengarah (11 Des 2026): jalur mundur baca foto yang hanya ada di Drive ([InspeksiApi]);
+  /// lewat [call] aksi yang sama akan kembali ke pengarah (berulang tanpa henti).
+  Future<Map<String, dynamic>> callAppsScript(
+    String action, {
+    String? token,
+    Map<String, dynamic> data = const {},
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
     if (KunciUpdate.aktif.value && !KunciUpdate.bolehAksi(action)) throw ApiException('UPDATE_APLIKASI_DULU');
     final req = http.Request('POST', Uri.parse(Env.apiUrl))
       ..followRedirects = false

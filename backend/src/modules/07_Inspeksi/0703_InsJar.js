@@ -29,7 +29,9 @@
  */
 
 var INSJAR_SHEET_ = {
-  HEADER: 'insjar_header', REALISASI: 'insjar_realisasi', TEMUAN: 'db_temuan_inspeksi', JENIS_TEMUAN: 'db_Jenis_Temuan'
+  HEADER: 'insjar_header', REALISASI: 'insjar_realisasi', TEMUAN: 'db_temuan_inspeksi', JENIS_TEMUAN: 'db_Jenis_Temuan',
+  TIANG: 'insjar_tiang', TIANG_ITEM: 'insjar_tiang_item', TIANG_SUHU: 'insjar_tiang_suhu',
+  CHECKLIST: 'db_Checklist_Tiang', BATAS_SUHU: 'db_Batas_Suhu', JENIS_SAMBUNGAN: 'db_Jenis_Sambungan'
 };
 
 var INSJAR_AUDIT_ = ['dibuat_oleh', 'diubah_oleh', 'timestamp', 'timestamp_update', 'revision'];
@@ -39,7 +41,10 @@ var INSJAR_HEADER_ = {
   // = db_Hartek_Header (kolom & urutan sama persis)
   insjar_header: ['nomor', 'kode_header', 'ulp', 'hari', 'tanggal', 'tim', 'koordinat_awal', 'koordinat_akhir',
     'km_awal', 'km_akhir', 'kendala', 'wa_text', 'timestamp', 'input_by', 'timestamp_update',
-    'header_id', 'tim_id', 'status', 'revision', 'dibuat_oleh', 'waktu_perangkat', 'diubah_oleh'],
+    'header_id', 'tim_id', 'status', 'revision', 'dibuat_oleh', 'waktu_perangkat', 'diubah_oleh',
+    // 4 Des 2026 (keputusan Ketua K18/K22, rilis R1.1): header Inspeksi Jaringan SATU PER TIER per hari per tim. 'Tier 1' / 'Tier 2', kosong = header lama.
+    // Kolom W di UJUNG supaya sheet lama hanya perlu menambah satu kolom (ADMIN_siapkanSheetInsJar); db_insdu_header TIDAK ikut (lihat 0704).
+    'tier'],
   // penyulang utama yang diinspeksi (v1 db_InsJar_Realisasi: Penyulang, Section, Segmen, Tier, Total Tiang, Jumlah Temuan)
   // v1.0.5: satu kolom section (section_awal / section_akhir / segmen dihapus)
   insjar_realisasi: ['nomor', 'kode_header', 'kode_realisasi', 'tanggal', 'hari', 'ulp', 'tim', 'penyulang', 'tier',
@@ -47,6 +52,26 @@ var INSJAR_HEADER_ = {
     'realisasi_id', 'header_id', 'tim_id'].concat(INSJAR_AUDIT_)
         // 1 Des 2026: realisasi dihitung dari tiang yang diinspeksi (bukan total tiang x 0,05)
         .concat(['panjang_km', 'metode_panjang', 'status_panjang', 'tiang_awal_id', 'tiang_akhir_id'])
+        // 3 Des 2026 (aturan v22-v25): laporan per Tier. km_awal / km_akhir = odometer kendaraan (catatan, bukan panjang)
+        .concat(['km_awal', 'km_akhir', 'kendala', 'ditutup_pada']),
+  // 3 Des 2026: inspeksi per tiang (spec realisasi-tiang, huruf kolom A..BE). Satu baris per tiang + penyulang + tier.
+  insjar_tiang: ['nomor', 'kode_header', 'kode_realisasi', 'kode_tiang_realisasi', 'tanggal', 'jam', 'hari', 'ulp', 'tim',
+    'penyulang', 'tier', 'section', 'segmen', 'nomor_tiang', 'urutan_jalur', 'urutan_inspeksi',
+    'hasil', 'ada_temuan', 'jumlah_temuan', 'jumlah_item_baik', 'jumlah_item_temuan', 'jumlah_item_tidak_dicek',
+    'keterangan', 'alasan_tidak_ditemukan', 'lat', 'lng', 'akurasi_m', 'sumber_koordinat',
+    'foto_tiang_file_id', 'foto_tiang_link', 'foto_kepala_file_id', 'foto_kepala_link',
+    'penghubung', 'status_verifikasi_tiang', 'ada_perubahan_data', 'induk_tiang_id', 'induk_status',
+    'jumlah_titik_suhu', 'jumlah_waspada', 'jumlah_kritis', 'beban_a', 'tanpa_sambungan', 'alat_ukur', 'arrester_diukur', 'switching_diukur']
+    .concat(INSJAR_AUDIT_, ['tiang_realisasi_id', 'tiang_id', 'realisasi_id', 'header_id', 'tim_id', 'section_id', 'segmen_id']),
+  // satu baris per item periksa per tiang (Tier 1)
+  insjar_tiang_item: ['nomor', 'kode_tiang_realisasi', 'item_id', 'label', 'kelompok', 'fasa', 'status', 'keterangan',
+    'jumlah_temuan_baru', 'jumlah_temuan_terbuka'].concat(INSJAR_AUDIT_, ['item_realisasi_id', 'tiang_realisasi_id', 'tiang_id', 'realisasi_id']),
+  // satu baris per fasa per titik ukur (Tier 2)
+  insjar_tiang_suhu: ['nomor', 'kode_suhu', 'kode_tiang_realisasi', 'tanggal', 'jam_ukur', 'tim', 'penyulang', 'section', 'segmen',
+    'nomor_tiang', 'lokasi', 'gawang_dari', 'gawang_ke', 'jarak_dari_tiang_m', 'komponen', 'jenis_sambungan', 'titik_ke', 'fasa',
+    'suhu_c', 'acuan_c', 'sumber_acuan', 'dt_c', 'status', 'dt_waspada_c', 'dt_kritis_c', 'jenis_temuan_id',
+    'foto_thermal_file_id', 'foto_thermal_link', 'sumber_temuan'].concat(INSJAR_AUDIT_,
+    ['suhu_id', 'tiang_realisasi_id', 'tiang_id', 'realisasi_id', 'temuan_id', 'batas_id', 'jenis_sambungan_id'])
 };
 
 /** v1.0.5: kolom lama yang dihapus ADMIN_siapkanSheetInsJar (sesudah cadangan spreadsheet dibuat). */
@@ -61,7 +86,8 @@ var TEMUAN_HEADER_ = {
     'jenis_temuan', 'deskripsi',
     'koordinat', 'lat', 'lng',
     // v1.0.0: link Drive foto temuan + foto tiang (diisi uploadFotoInsJar / uploadFotoTemuanInspeksi)
-    'foto_temuan_file_id', 'foto_temuan_link', 'foto_tiang_file_id', 'foto_tiang_link', 'status', 'sumber',
+    'foto_temuan_file_id', 'foto_temuan_link', 'foto_tiang_file_id', 'foto_tiang_link',
+    'status', 'sumber',
     'temuan_id', 'jenis_temuan_id', 'section_id', 'realisasi_id', 'header_id', 'tim_id',
     // v1.0.8: gardu_id (db_Gardu) + temuan_asal_id (temuan pertama di rantai lanjutan Inspeksi Gardu)
     'gardu_id', 'temuan_asal_id', 'belum_diperbaiki',
@@ -72,7 +98,11 @@ var TEMUAN_HEADER_ = {
     // C4A (permintaan Master Guswan 15 Nov 2026): penghubung ke laporan C4A + baris Temuan file UIW (8 hex, dibuat di HP)
     ['c4a_id', 'uniqueid',
     // permintaan Master Guswan 16 Nov 2026: rencana tindak lanjut dari admin saat input (P0 / Perlu Padam / Tidak Padam)
-    'keterangan_tindak_lanjut']),
+    'keterangan_tindak_lanjut',
+    // 3 Des 2026 (spec realisasi-tiang): item Papan Periksa asal, jumlah (default 1), tiang + baris insjar_tiang asal, fasa, Tier 2
+    'item_id', 'jumlah', 'tiang_id', 'tiang_realisasi_id', 'fasa', 'tingkat_suhu', 'suhu_id',
+    // 10 Des 2026 (Ketua): foto tindak lanjut dari realisasi tim, ditulis saat WO Selesai (salinan Sheet db_temuan_inspeksi)
+    'foto_tl_sebelum_path', 'foto_tl_pekerjaan_path', 'foto_tl_sesudah_path']),
   // C4A: satu baris per Laporan C4A (1 penyulang + 1 section, titik awal / akhir, jarak jalan). c4a_id = InspeksiID / id KMS UIW.
   c4a_laporan: ['nomor', 'kode_c4a', 'tanggal', 'hari', 'ulp', 'penyulang', 'section',
     'koordinat_awal', 'lat_awal', 'lng_awal', 'waktu_awal', 'sumber_awal',
@@ -106,7 +136,16 @@ var INSJAR_MASTER_HEADER_ = {
   // C4A: uiw_* = padanan Daftar Kategori file UIW (kode A1..C3, kategori Komponen / Peralatan / Pohon, nama temuan UIW)
   db_Jenis_Temuan: ['nomor', 'jenis_temuan', 'objek_inspeksi', 'tier_inspeksi', 'urutan', 'aktif', 'jenis_temuan_id', 'revision', 'timestamp_update', 'diubah_oleh',
     'uiw_kode', 'uiw_kategori', 'uiw_temuan',
-    'satuan']   // 26 Nov 2026: satuan volume (Titik / Gwg / Btg ...), dibaca web (rekap temuan) dan HP (laporan WA)
+    'satuan',   // 26 Nov 2026: satuan volume (Titik / Gwg / Btg ...), dibaca web (rekap temuan) dan HP (laporan WA)
+    // 3 Des 2026 (spec realisasi-tiang): kelompok Papan Periksa; item_checklist kosong = semua item kelompok; tier 1 / 2; pakai_jumlah YA / TIDAK
+    'kelompok_checklist', 'item_checklist', 'tier', 'pakai_jumlah'],
+  // master item Papan Periksa Tier 1 (satu baris per item)
+  db_Checklist_Tiang: ['nomor', 'item_id', 'kelompok', 'sub_kelompok', 'label', 'fasa', 'fasa_nama', 'perlu_peralatan', 'tier',
+    'dipakai_bersama', 'urutan', 'aktif'].concat(INSJAR_AUDIT_, ['checklist_id']),
+  // batas selisih suhu per komponen (Tier 2)
+  db_Batas_Suhu: ['nomor', 'komponen', 'nama_komponen', 'perlu_peralatan', 'dt_waspada_c', 'dt_kritis_c', 'jenis_temuan_id', 'aktif']
+    .concat(INSJAR_AUDIT_, ['batas_id']),
+  db_Jenis_Sambungan: ['nomor', 'lokasi', 'nama', 'urutan', 'aktif'].concat(INSJAR_AUDIT_, ['jenis_sambungan_id'])
 };
 
 var INSJAR_KET_TL_ = ['P0', 'Perlu Padam', 'Tidak Padam'];
@@ -199,8 +238,15 @@ function sisipAuditInsJar_(obj, sesi, sekarang) {
   return obj;
 }
 
-function kmInsJar_(kmAwal, kmAkhir) {
-  if (typeof kmAwal === 'number' && typeof kmAkhir === 'number' && kmAkhir < kmAwal) throw new SisiError_('KM_AKHIR_KURANG', 'kmAkhir');
+/** ketat = true (header Inspeksi Jaringan, K26): km akhir harus LEBIH BESAR dari km awal; Gardu / Hartek tetap boleh sama. */
+function kmInsJar_(kmAwal, kmAkhir, ketat) {
+  if (typeof kmAwal !== 'number' || typeof kmAkhir !== 'number') return;
+  if (ketat ? kmAkhir <= kmAwal : kmAkhir < kmAwal) throw new SisiError_('KM_AKHIR_KURANG', 'kmAkhir');
+}
+
+/** Km akhir sudah terisi = header (Tier) itu sudah ditutup. */
+function headerInsJarDitutup_(h) {
+  return h.km_akhir !== '' && h.km_akhir !== null && h.km_akhir !== undefined;
 }
 
 /** Induk harus ada dan milik tim sesi; hanya induk hari ini yang boleh diisi petugas. */
@@ -423,11 +469,17 @@ function getInsJarHarian_(sesi, data) {
   wajibPetugasInsJar_(sesi);
   var d = validasi_(data, { tanggal: { tipe: 'tanggal' } });
   var tanggal = d.tanggal || tanggalHariIniHartek_();
-  var h = tabelInsJar_(INSJAR_SHEET_.HEADER).rows.filter(function (x) {
+  var hs = tabelInsJar_(INSJAR_SHEET_.HEADER).rows.filter(function (x) {
     return String(x.tim_id) === String(sesi.timId) && tglInsJar_(x) === tanggal && x.status === 'AKTIF';
-  })[0];
-  if (!h) return { tanggal: tanggal, header: null, realisasi: [] };
-  return dokInsJarBaris_(h, tanggal, tabelInsJar_(INSJAR_SHEET_.REALISASI).rows, tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows);
+  });
+  if (!hs.length) return { tanggal: tanggal, header: null, realisasi: [], headers: [] };
+  var rowsReal = tabelInsJar_(INSJAR_SHEET_.REALISASI).rows, rowsTemu = tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows;
+  var dok = hs.map(function (h) { return dokInsJarBaris_(h, tanggal, rowsReal, rowsTemu); });
+  // 4 Des 2026: satu header per Tier = daftar headers[] (tiap header + realisasinya); header + realisasi = header pertama (masa peralihan, APK <= 1.0.96)
+  return {
+    tanggal: tanggal, header: dok[0].header, realisasi: dok[0].realisasi,
+    headers: dok.map(function (x) { var o = Object.assign({}, x.header); o.realisasi = x.realisasi; return o; })
+  };
 }
 
 /** v1.0.17: dokumen satu laporan Inspeksi Jaringan (bentuk getInsJarHarian) dari baris sheet; dipakai harian + arsip. */
@@ -448,7 +500,8 @@ function dokInsJarBaris_(h, tanggal, rowsReal, rowsTemu) {
     header: {
       headerId: String(h.header_id), kodeHeader: String(h.kode_header), hari: String(h.hari || ''), revision: Number(h.revision) || 1,
       koordinatAwal: String(h.koordinat_awal || ''), koordinatAkhir: String(h.koordinat_akhir || ''),
-      kmAwal: h.km_awal === '' ? '' : h.km_awal, kmAkhir: h.km_akhir === '' ? '' : h.km_akhir, kendala: String(h.kendala || '')
+      kmAwal: h.km_awal === '' ? '' : h.km_awal, kmAkhir: h.km_akhir === '' ? '' : h.km_akhir, kendala: String(h.kendala || ''),
+      tier: String(h.tier || '')
     },
     realisasi: realisasi
   };
@@ -458,7 +511,7 @@ function dokInsJarBaris_(h, tanggal, rowsReal, rowsTemu) {
 
 var INSJAR_ISI_HEADER_ = {
   buat: {
-    headerId: { tipe: 'uuid' },
+    headerId: { tipe: 'uuid' }, tier: { tipe: 'pilihan', pilihan: INSJAR_TIER_ },
     koordinatAwal: { tipe: 'koordinat' }, koordinatAkhir: { tipe: 'koordinat' },
     kmAwal: { tipe: 'angka', min: 0, max: 100000 }, kmAkhir: { tipe: 'angka', min: 0, max: 100000 },
     kendala: { tipe: 'teks', maks: 500, multiBaris: true, maksBaris: 5 }
@@ -482,13 +535,16 @@ function perangkatBuatHeaderInsJar_(kode) {
 function buatHeaderInsJar_(sesi, data) {
   wajibPetugasInsJar_(sesi);
   var d = validasi_(data, INSJAR_ISI_HEADER_.buat);
-  kmInsJar_(d.kmAwal, d.kmAkhir);
-  return denganLock_(function () {
+  kmInsJar_(d.kmAwal, d.kmAkhir, true);
+  var hasil = denganLock_(function () {
     var t = tabelInsJar_(INSJAR_SHEET_.HEADER);
     var tanggal = tanggalHariIniHartek_();
-    var ada = t.rows.filter(function (h) {
+    // 4 Des 2026: kunci header = tim + tanggal + AKTIF + tier (tier kosong = kunci tersendiri, APK lama tetap satu header per hari)
+    var tier = d.tier || '';
+    var hariIni = t.rows.filter(function (h) {
       return String(h.tim_id) === String(sesi.timId) && tglInsJar_(h) === tanggal && h.status === 'AKTIF';
-    })[0];
+    });
+    var ada = hariIni.filter(function (h) { return String(h.tier || '') === tier; })[0];
     // kiriman ulang header yang sama (ID sama) = berhasil tanpa membuat apa pun
     if (ada && d.headerId && String(ada.header_id) === String(d.headerId)) {
       return { headerId: String(ada.header_id), kodeHeader: String(ada.kode_header), tanggal: tanggal, duplikat: true };
@@ -500,6 +556,7 @@ function buatHeaderInsJar_(sesi, data) {
       auditLog_(sesi, 'INSJAR_HEADER_GABUNG', ada.kode_header, 'perangkat ' + String(sesi.deviceId || '') + ' ikut header pertama', 'MOBILE', headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
       return { headerId: String(ada.header_id), kodeHeader: String(ada.kode_header), tanggal: tanggal, duplikat: false, digabung: true };
     }
+    // 6 Des 2026 (Ketua): tiap Tier hanya SATU kali per hari per tim (Tier sama = LAPORAN_UTAMA_SUDAH_DIBUAT di atas); Tier 1 dan Tier 2 boleh di hari yang sama, urutan bebas
     if (d.headerId && t.rows.some(function (h) { return String(h.header_id) === String(d.headerId); })) throw new SisiError_('ID_DIPAKAI', d.headerId);
     var c = cfg_();
     var awalan = INSJAR_AWALAN_.petugas + '-' + c.KODE_ULP + yymmddInsJar_(tanggal);
@@ -513,20 +570,24 @@ function buatHeaderInsJar_(sesi, data) {
       kendala: d.kendala || '', wa_text: '',
       timestamp: sekarang, input_by: sesi.username || sesi.userId, timestamp_update: sekarang,
       header_id: id, tim_id: sesi.timId, status: 'AKTIF', revision: 1, dibuat_oleh: sesi.userId,
-      waktu_perangkat: '', diubah_oleh: sesi.userId
+      waktu_perangkat: '', diubah_oleh: sesi.userId, tier: tier
     });
     auditLog_(sesi, 'INSJAR_HEADER_BUAT', kode, sesi.timNama || '', 'MOBILE', headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
     return { headerId: id, kodeHeader: kode, tanggal: tanggal, duplikat: false };
   }, 20000);
+  return hasil;
 }
 
 function ubahHeaderInsJar_(sesi, data) {
   wajibPetugasInsJar_(sesi);
   var d = validasi_(data, INSJAR_ISI_HEADER_.ubah);
-  kmInsJar_(d.kmAwal, d.kmAkhir);
-  return denganLock_(function () {
+  kmInsJar_(d.kmAwal, d.kmAkhir, true);
+  var hasil = denganLock_(function () {
     var t = tabelInsJar_(INSJAR_SHEET_.HEADER);
     var h = indukInsJarMilikTim_(t.rows, 'header_id', d.headerId, sesi.timId, 'header');
+    // header ber-Tier yang sudah ditutup tidak dibuka lagi lewat HP (koreksi lewat admin, Koreksi Data); header lama (tier kosong) tidak dibatasi
+    // 6 Des 2026 (Ketua): di STAGING header yang sudah ditutup tetap boleh diubah; production tetap terkunci
+    if (String(h.tier || '') !== '' && cfg_().ENV !== 'staging' && headerInsJarDitutup_(h)) throw new SisiError_('LAPORAN_SUDAH_DIKIRIM', String(h.tier));
     var u = {};
     if (d.koordinatAwal !== undefined) u.koordinat_awal = d.koordinatAwal.teks;
     if (d.koordinatAkhir !== undefined) u.koordinat_akhir = d.koordinatAkhir.teks;
@@ -537,13 +598,26 @@ function ubahHeaderInsJar_(sesi, data) {
     // KM gabungan nilai lama + baru juga dicek (mis. hanya KM akhir yang dikirim)
     var awal = u.km_awal !== undefined ? u.km_awal : (h.km_awal === '' ? undefined : Number(h.km_awal));
     var akhir = u.km_akhir !== undefined ? u.km_akhir : (h.km_akhir === '' ? undefined : Number(h.km_akhir));
-    kmInsJar_(awal, akhir);
+    kmInsJar_(awal, akhir, true);
     u.timestamp_update = sekarangIso_();
     u.diubah_oleh = sesi.userId;
     ubahBaris_(t, 'header_id', d.headerId, u, d.revision);
     auditLog_(sesi, 'INSJAR_HEADER_UBAH', h.kode_header, Object.keys(u).join(', '), 'MOBILE', headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
-    return { headerId: String(d.headerId), kodeHeader: String(h.kode_header), revision: d.revision + 1 };
+    // 9 Des 2026 (Ketua): km realisasi dihitung SEKETIKA saat laporan harian (Tier) ditutup — tanpa pemicu 5 menit.
+    // Penutupan = km akhir terisi. Penghitungan dilakukan DI LUAR lock header (hitungPanjangHeader_ memakai lock sendiri).
+    var tutup = u.km_akhir !== undefined ? String(u.km_akhir) !== '' : headerInsJarDitutup_(h);
+    return { headerId: String(d.headerId), kodeHeader: String(h.kode_header), revision: d.revision + 1, tutup: tutup };
   }, 20000);
+  if (hasil.tutup) {
+    // Laporan tetap tersimpan walau penghitungan panjang gagal (mis. master tiang belum siap): kegagalan dicatat, bukan menggagalkan kirim.
+    try { hasil.panjangDihitung = hitungPanjangHeader_(d.headerId, { tutup: true }); }
+    catch (e) {
+      hasil.panjangDihitung = 0;
+      hasil.panjangGalat = String((e && (e.kode || e.message)) || e);
+      try { console.warn('panjang header ' + hasil.kodeHeader + ': ' + hasil.panjangGalat); } catch (x) { /* abaikan */ }
+    }
+  }
+  return hasil;
 }
 
 /* ===== endpoint tulis: penyulang utama (insjar_realisasi) ===== */
@@ -688,7 +762,10 @@ function barisTemuanInsJar_(t, d, lokasi, jenis, konteks, sesi, sekarang, id) {
     no_gardu: konteks.noGardu || '', gardu_id: konteks.garduId || '', temuan_asal_id: konteks.temuanAsalId || '',
     belum_diperbaiki: konteks.belumDiperbaiki || '',
     c4a_id: konteks.c4aId || '', uniqueid: konteks.uniqueid || '',
-    keterangan_tindak_lanjut: d.ketTindakLanjut || ''
+    keterangan_tindak_lanjut: d.ketTindakLanjut || '',
+    // 9 Des 2026 (Ketua, mockup C4A langkah 3): temuan C4A menyimpan tiang + bagian (item checklist) + fasa
+    tiang_id: d.tiangId ? String(d.tiangId) : '', item_id: d.itemId ? String(d.itemId) : '',
+    fasa: d.fasa ? String(d.fasa).toUpperCase() : ''
   }, sesi, sekarang);
 }
 
@@ -1123,7 +1200,7 @@ function dataInspeksiHari_(tanggal) {
     return { penyulang: p, section: rentangSectionInsJar_(p, a.sections) || '-', tiang: a.tiang, peralatan: a.peralatan, row: a.row };
   });
   return Object.assign({ perPenyulang: perPenyulang, komulatif: { jaringan: komulatif }, care: care },
-    statusTimHeader_(H, R, tanggal, tglInsJar_));
+    statusTimHeader_(H, R, tanggal, tglInsJar_, { tanpaKoordinat: true }));   // 4 Des 2026: koordinat header diisi server dari tiang, bukan syarat SIAP
 }
 
 /* ===== cek konfigurasi (dipanggil ADMIN_cekKonfigurasi) ===== */

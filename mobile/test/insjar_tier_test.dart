@@ -13,11 +13,24 @@ void main() {
   });
   final m = MasterInsJar({
     'penyulang': [
-      {'nama': 'TB-01', 'section': ['S1']},
+      {
+        'nama': 'TB-01',
+        'section': ['S1']
+      },
     ],
     'jenisTemuan': [
-      {'nama': 'Pohon', 'jenisTemuanId': 'jt-1', 'objekInspeksi': ['Jaringan'], 'tierInspeksi': ['Tier 1']},
-      {'nama': 'Isolator retak', 'jenisTemuanId': 'jt-2', 'objekInspeksi': ['Jaringan'], 'tierInspeksi': ['Tier 2']},
+      {
+        'nama': 'Pohon',
+        'jenisTemuanId': 'jt-1',
+        'objekInspeksi': ['Jaringan'],
+        'tierInspeksi': ['Tier 1']
+      },
+      {
+        'nama': 'Isolator retak',
+        'jenisTemuanId': 'jt-2',
+        'objekInspeksi': ['Jaringan'],
+        'tierInspeksi': ['Tier 2']
+      },
     ],
     'tier': ['Tier 1', 'Tier 2'],
   });

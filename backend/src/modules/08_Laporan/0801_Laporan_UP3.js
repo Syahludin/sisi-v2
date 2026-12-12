@@ -56,9 +56,8 @@ function peranLaporanUp3_(sesi, tulis) {
 }
 
 function targetRowHarian_() {
-  var p = PropertiesService.getScriptProperties();
   var baca = function (k, awal) {
-    var v = p.getProperty(k);
+    var v = propApi_(k);
     var n = v === null || v === '' ? awal : Number(v);
     return isFinite(n) && n >= 0 && Math.floor(n) === n ? n : awal;
   };
@@ -224,14 +223,14 @@ function dataHartekLaporan_(tanggal) {
   var c = cfg_();
   if (!c || !c.HARTEK_SHEET_ID || typeof tabelHartek_ !== 'function') return kosong;
   try {
-    var H = tabelHartek_(HARTEK_SHEET_.HEADER).rows;
-    var PG = tabelHartek_(HARTEK_SHEET_.PG).rows;
-    var PK = tabelHartek_(HARTEK_SHEET_.PEKERJAAN).rows;
-    var MT = tabelHartek_(HARTEK_SHEET_.MATERIAL).rows;
+    var H = barisInspeksi_(HARTEK_SHEET_.HEADER);
+    var PG = barisInspeksi_(HARTEK_SHEET_.PG);
+    var PK = barisInspeksi_(HARTEK_SHEET_.PEKERJAAN);
+    var MT = barisInspeksi_(HARTEK_SHEET_.MATERIAL);
     var GR = [];
     var PM = [];
-    try { GR = tabelHartek_(HARTEK_SHEET_.GROUNDING).rows; } catch (eG) { GR = []; }
-    try { PM = tabelHartek_(HARTEK_SHEET_.PEMERATAAN).rows; } catch (eP) { PM = []; }
+    try { GR = barisInspeksi_(HARTEK_SHEET_.GROUNDING); } catch (eG) { GR = []; }
+    try { PM = barisInspeksi_(HARTEK_SHEET_.PEMERATAAN); } catch (eP) { PM = []; }
     var bulan = String(tanggal || '').slice(0, 7);
     var hdrBulan = {}, hdrHari = {}, timHari = {};
     var adaSiap = false, adaLapor = false;
@@ -770,7 +769,7 @@ function dataRowHari_(sesi, tanggal, waktu) {
   var row = dataRowLaporan_(ctx, tanggal);
   row.target = targetRowHarian_();
   row.statusTim = statusTimRow_(ctx, tanggal);
-  row.hartek = dataHartekLaporan_(tanggal);
+  row.hartek = sertakanCatatanInspeksi_(dataHartekLaporan_(tanggal));
   row.inspeksi = dataInspeksiHari_(tanggal);   // v1.0.6
   row.inspeksiGardu = dataInspeksiGarduHari_(tanggal);   // v1.0.8
   return row;
@@ -820,7 +819,8 @@ function ringkasHartek_(htk) {
  * BELUM = tidak ada header AKTIF tanggal itu, LAPOR = ada, SIAP = ada header lengkap (koordinat + km awal & akhir) yang
  * punya realisasi tanggal itu. tglFn = tanggal baris (tglInsJar_). Hasil { status, timLapor }.
  */
-function statusTimHeader_(headers, realisasi, tanggal, tglFn) {
+function statusTimHeader_(headers, realisasi, tanggal, tglFn, opsi) {
+  var tanpaKoordinat = !!(opsi && opsi.tanpaKoordinat);   // 4 Des 2026: hanya Inspeksi Jaringan (koordinat header diisi server dari tiang)
   var hari = {}, tim = {};
   headers.forEach(function (h) {
     if (!h.header_id || String(h.status || 'AKTIF') !== 'AKTIF' || tglFn(h) !== tanggal) return;
@@ -828,7 +828,7 @@ function statusTimHeader_(headers, realisasi, tanggal, tglFn) {
     tim[String(h.tim_id || h.header_id)] = true;
   });
   var lengkap = function (h) {
-    return lapTeks_(h.koordinat_awal) && lapTeks_(h.koordinat_akhir) && h.km_awal !== '' && h.km_awal !== null && h.km_awal !== undefined &&
+    return (tanpaKoordinat || (lapTeks_(h.koordinat_awal) && lapTeks_(h.koordinat_akhir))) && h.km_awal !== '' && h.km_awal !== null && h.km_awal !== undefined &&
       h.km_akhir !== '' && h.km_akhir !== null && h.km_akhir !== undefined;
   };
   var siap = realisasi.some(function (r) {

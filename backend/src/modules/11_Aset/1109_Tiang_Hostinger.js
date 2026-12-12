@@ -36,7 +36,82 @@ function sinkronCabutTiketTiang_() {
 /** Dipanggil proses_ sesudah guard: endpoint tulis tiang (bekuTiang) ditolak PINDAH_HOSTINGER bila TIANG_TULIS_BEKU = YA. */
 function cekBekuTiang_(ep) {
   if (!ep || !ep.bekuTiang) return;
-  if (String(PropertiesService.getScriptProperties().getProperty('TIANG_TULIS_BEKU') || '').trim().toUpperCase() === 'YA') throw new SisiError_('PINDAH_HOSTINGER');
+  if (propApi_('TIANG_TULIS_BEKU').toUpperCase() === 'YA') throw new SisiError_('PINDAH_HOSTINGER');
+}
+
+/**
+ * 9 Des 2026 (Ketua): jalankan migrasi penomoran tiang baru (aksi PHP `migrasiNomorTiang` di Hostinger).
+ * Dipanggil dari editor Apps Script: ADMIN_migrasiNomorTiang(true). Baca hasilnya di Log.
+ * Tiket dibuat di sini (SUPER, menu tiang, 10 menit) memakai rahasia yang sama dengan getTiketApi.
+ */
+/**
+ * 9 Des 2026 (diagnosa): baca data sumber penyulang tiang dari API (aksi PHP cekDataNomorTiang). BACA SAJA.
+ * Jalankan dari editor: ADMIN_cekDataNomorTiang() lalu lihat Log.
+ */
+function ADMIN_cekDataNomorTiang() {
+  pastikanPemilik_();
+  var konf = konfigMysql_(), url = infoVersi_().tiangApi;
+  if (!konf || !url) { console.log('TIANG_API_URL atau MYSQL_API_URL belum diisi.'); return null; }
+  var menu = ['OPS_VERIFIKASI_TIANG'];
+  var tiket = buatTiketMysql_(konf.rahasia, {
+    u: 'ADMIN', nm: 'ADMIN cek data nomor', role: 'SUPER', m: menu, t: menu,
+    env: cfg_().ENV, exp: Math.floor(Date.now() / 1000) + 600
+  });
+  var res = ambilUrl_(String(url).replace(/\/$/, '') + '/tiang.php', {
+    method: 'post', contentType: 'application/json', payload: jsonAscii_({ action: 'cekDataNomorTiang', data: {} }),
+    muteHttpExceptions: true, followRedirects: false, headers: { 'X-SiSi-Tiket': tiket }
+  }, 'tiang');
+  var kode = res.getResponseCode(), j = null;
+  try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) { j = null; }
+  if (kode !== 200 || !j || j.ok !== true) throw new SisiError_('MYSQL_GAGAL', kode + ' ' + ((j && j.kode) || ''));
+  console.log('Data nomor tiang: ' + JSON.stringify(j.data));
+  return j.data;
+}
+
+/**
+ * 9 Des 2026 (Ketua): isi peta kode penyulang -> nama penyulang (16 kode). Jalankan dari editor dengan objek,
+ * contoh: ADMIN_isiPenyulangTiang({ BIK: 'Bikang', TKL: 'Tungkal', PLS: 'Palas', ... })
+ */
+function ADMIN_isiPenyulangTiang(peta) {
+  pastikanPemilik_();
+  if (!peta || typeof peta !== 'object') { console.log('Pakai: ADMIN_isiPenyulangTiang({ BIK: "Bikang", ... })'); return null; }
+  var daftar = Object.keys(peta).map(function (k) { return { kode: String(k).toUpperCase(), penyulang: String(peta[k]) }; });
+  var konf = konfigMysql_(), url = infoVersi_().tiangApi;
+  if (!konf || !url) { console.log('TIANG_API_URL atau MYSQL_API_URL belum diisi.'); return null; }
+  var menu = ['OPS_VERIFIKASI_TIANG'];
+  var tiket = buatTiketMysql_(konf.rahasia, {
+    u: 'ADMIN', nm: 'ADMIN isi penyulang', role: 'SUPER', m: menu, t: menu,
+    env: cfg_().ENV, exp: Math.floor(Date.now() / 1000) + 600
+  });
+  var res = ambilUrl_(String(url).replace(/\/$/, '') + '/tiang.php', {
+    method: 'post', contentType: 'application/json', payload: jsonAscii_({ action: 'simpanPenyulangKode', data: { daftar: daftar } }),
+    muteHttpExceptions: true, followRedirects: false, headers: { 'X-SiSi-Tiket': tiket }
+  }, 'tiang');
+  var kode = res.getResponseCode(), j = null;
+  try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) { j = null; }
+  if (kode !== 200 || !j || j.ok !== true) throw new SisiError_('MYSQL_GAGAL', kode + ' ' + ((j && j.kode) || ''));
+  console.log('Penyulang kode disimpan: ' + JSON.stringify(j.data));
+  return j.data;
+}
+
+function ADMIN_migrasiNomorTiang(ulang) {
+  pastikanPemilik_();
+  var konf = konfigMysql_(), url = infoVersi_().tiangApi;
+  if (!konf || !url) { console.log('TIANG_API_URL atau MYSQL_API_URL belum diisi: migrasi tidak dijalankan.'); return null; }
+  var menu = ['OPS_VERIFIKASI_TIANG'];
+  var tiket = buatTiketMysql_(konf.rahasia, {
+    u: 'ADMIN', nm: 'ADMIN migrasi nomor', role: 'SUPER', m: menu, t: menu,
+    env: cfg_().ENV, exp: Math.floor(Date.now() / 1000) + 600
+  });
+  var res = ambilUrl_(String(url).replace(/\/$/, '') + '/tiang.php', {
+    method: 'post', contentType: 'application/json', payload: jsonAscii_({ action: 'migrasiNomorTiang', data: { ulang: ulang !== false } }),
+    muteHttpExceptions: true, followRedirects: false, headers: { 'X-SiSi-Tiket': tiket }
+  }, 'tiang');
+  var kode = res.getResponseCode(), j = null;
+  try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) { j = null; }
+  if (kode !== 200 || !j || j.ok !== true) throw new SisiError_('MYSQL_GAGAL', kode + ' ' + ((j && j.kode) || ''));
+  console.log('Migrasi nomor tiang: ' + JSON.stringify(j.data));
+  return j.data;
 }
 
 /** Jalankan dari editor Apps Script: cabut tiket akun nonaktif di Hostinger. */
@@ -159,6 +234,37 @@ function ADMIN_imporTiangKeHostinger(opsi) {
   Object.keys(h.tabel).forEach(function (k) { console.log(k + ': ' + h.tabel[k].ditulis + '/' + h.tabel[k].total + ' ditulis, ' + h.tabel[k].ditolak + ' ditolak'); });
   h.ditolak.forEach(function (x) { console.warn('DITOLAK ' + x); });
   console.log(h.selesai ? 'Selesai.' : 'Belum selesai (waktu habis di ' + h.berhenti + '): jalankan lagi untuk melanjutkan.');
+  return h;
+}
+
+/**
+ * Pemetaan awalan nomor tiang (3 huruf + 4 angka, mis. PLS0001) ke penyulang. Disimpan di MySQL saja (tabel tiang_awalan), tanpa tab Sheet.
+ * Jalankan dari editor: ADMIN_isiAwalanTiang([{ awalan: 'PLS0001', penyulang: 'TOBOALI 1' }]). Aman diulang (upsert per awalan).
+ */
+function isiAwalanTiang_(daftar) {
+  var konf = konfigMysql_();
+  if (!konf) throw new SisiError_('CONFIG_TIDAK_LENGKAP', 'MYSQL_API_URL');
+  if (!Array.isArray(daftar) || !daftar.length) throw new SisiError_('DATA_TIDAK_VALID', 'daftar awalan kosong');
+  var waktu = new Date().toISOString(), lihat = {};
+  var baris = daftar.map(function (x) {
+    var awalan = String((x && x.awalan) || '').trim().toUpperCase(), penyulang = String((x && x.penyulang) || '').trim();
+    if (!/^[A-Z]{3}\d{4}$/.test(awalan)) throw new SisiError_('DATA_TIDAK_VALID', 'awalan harus 3 huruf + 4 angka: ' + awalan);
+    if (!penyulang) throw new SisiError_('DATA_TIDAK_VALID', 'penyulang kosong untuk ' + awalan);
+    if (lihat[awalan]) throw new SisiError_('DATA_TIDAK_VALID', 'awalan ganda: ' + awalan);
+    lihat[awalan] = true;
+    return { awalan: awalan, penyulang: penyulang, aktif: 'TRUE', revision: '1', diubah_pada: waktu, diubah_oleh: 'ADMIN' };
+  });
+  var ditulis = 0;
+  for (var i = 0; i < baris.length; i += TIANG_IMPOR_POTONG_) {
+    ditulis += kirimMysql_(konf, '/impor.php', { jenis: 'tabel', tabel: 'tiang_awalan', baris: baris.slice(i, i + TIANG_IMPOR_POTONG_), urutAwal: i + 1 }).ditulis;
+  }
+  return { ditulis: ditulis };
+}
+
+function ADMIN_isiAwalanTiang(daftar) {
+  pastikanPemilik_();
+  var h = isiAwalanTiang_(daftar);
+  console.log('Awalan tiang ditulis: ' + h.ditulis);
   return h;
 }
 
@@ -331,12 +437,15 @@ function arsipFotoTiang_() {
   return hasil;
 }
 
+/** Batas ruang foto Hostinger (MB): TIANG_FOTO_BATAS_MB (properti atau CFG_JSON), bawaan 12000. */
+function batasRuangFotoMb_() { return Number(propApi_('TIANG_FOTO_BATAS_MB')) || 12000; }
+
 /** Pemakaian ruang foto di Hostinger; melewati ambang (TIANG_FOTO_BATAS_MB, bawaan 12000 MB = 60% dari 20 GB) dicatat sebagai peringatan. */
 function cekRuangTiang_() {
   var konf = konfigMysql_();
   if (!konf) return null;
   var r = kirimMysql_(konf, '/ekspor.php', { jenis: 'ruang' });
-  var batasMb = Number(PropertiesService.getScriptProperties().getProperty('TIANG_FOTO_BATAS_MB')) || 12000;
+  var batasMb = batasRuangFotoMb_();
   r.melewati = r.foto_bytes > batasMb * 1048576;
   // cadangan harian (cron cadangan.php): tidak ada / lebih dari 36 jam = cron mati atau gagal diam-diam
   var umurJam = r.cadangan && r.cadangan.waktu ? (Date.now() - new Date(r.cadangan.waktu).getTime()) / 3600000 : null;
@@ -369,14 +478,14 @@ var TIANG_PEMICU_ = ['ADMIN_pemicuTiangJam', 'ADMIN_pemicuTiangMalam'];
 function ADMIN_pemicuTiangJam() {
   pastikanPemilik_();
   [['cabut tiket', sinkronCabutTiketTiang_], ['impor master', imporMasterTiang_], ['arsip foto', arsipFotoTiang_], ['cek ruang', cekRuangTiang_]].forEach(function (x) {
-    try { x[1](); } catch (e) { console.error('pemicu tiang (' + x[0] + '): ' + ((e && (e.kode || e.message)) || e)); }
+    try { x[1](); } catch (e) { console.error('pemicu tiang (' + x[0] + '): ' + ((e && (e.message || e.kode)) || e)); }
   });
 }
 
 /** Tiap malam 01.30 WIB: tarik data tiang dari Hostinger ke Sheet (salinan + cadangan kedua). */
 function ADMIN_pemicuTiangMalam() {
   pastikanPemilik_();
-  try { tarikDataTiang_({}); } catch (e) { console.error('pemicu tiang (tarik): ' + ((e && (e.kode || e.message)) || e)); }
+  try { tarikDataTiang_({}); } catch (e) { console.error('pemicu tiang (tarik): ' + ((e && (e.message || e.kode)) || e)); }
 }
 
 /** Editor: pasang pemicu per jam dan malam (pemicu lama diganti). */

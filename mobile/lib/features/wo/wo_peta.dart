@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme/app_colors.dart';
 import 'wo_bantu.dart';
+import '../../core/peta_tile.dart';
 
 /// Titik peta dari koordinat WO "lat, lng"; null = kosong / rusak / 0,0.
 LatLng? titikWo(Map<String, dynamic> t) {
@@ -37,7 +38,6 @@ class _PetaWoScreenState extends State<PetaWoScreen> {
   bool _satelit = false;
 
   static const _warnaBaru = AppColors.red600, _warnaKerja = Color(0xFF2563EB);
-  static const _osm = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   static const _esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
   @override
@@ -57,7 +57,7 @@ class _PetaWoScreenState extends State<PetaWoScreen> {
             onTap: (_, __) => setState(() => _pilih = null),
           ),
           children: [
-            TileLayer(urlTemplate: _satelit ? _esri : _osm, userAgentPackageName: 'id.co.pln.toboali.sisi_row', maxNativeZoom: _satelit ? 17 : 19),
+            TileLayer(urlTemplate: _satelit ? _esri : PetaTile.alamat(PetaTile.diingat), userAgentPackageName: 'id.co.pln.toboali.sisi_row', tileProvider: _satelit ? PetaTile.penyediaSatelit : PetaTile.penyediaApp, maxNativeZoom: _satelit ? 17 : 19),
             MarkerLayer(markers: [
               for (final t in daftar)
                 Marker(

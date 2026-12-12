@@ -256,6 +256,8 @@ class KodeError {
         return 'Eksekusi sudah BATAL, foto tidak dikirim.';
       case 'BUKAN_MILIK_TIM':
         return 'Data ini bukan milik tim kamu.';
+      case 'BUKAN_MILIK_ANDA':
+        return 'Data ini dibuat akun lain. Hanya pembuatnya (atau SUPER) yang bisa mengubah.';
       case 'FOTO_TIDAK_ADA':
         return 'Foto belum ada di server.';
       case 'DATA_TIDAK_DITEMUKAN':
@@ -364,7 +366,9 @@ class KodeError {
         return 'Switching hulu tidak valid (diri sendiri atau rantai hulu berputar).';
       // 11 Nov 2026: modul tiang di server Hostinger
       case 'PINDAH_HOSTINGER':
-        return 'Data tiang kini disimpan di server baru. Perbarui aplikasi lalu coba lagi.';
+        return 'Data ini kini disimpan di server baru. Perbarui aplikasi lalu coba lagi.';
+      case 'FOTO_TIDAK_SAMA':
+        return 'Server sudah menyimpan foto lain untuk bagian ini. Foto di HP tidak dihapus; hubungi admin bila perlu.';
       case 'TIKET_DICABUT':
         return 'Akun ini tidak lagi diizinkan menyimpan data tiang. Hubungi admin.';
       case 'TIKET_KEDALUWARSA':
@@ -411,6 +415,22 @@ class KodeError {
         return 'Data ini sudah dibatalkan di server.';
       case 'KM_AKHIR_KURANG':
         return 'KM akhir lebih kecil dari KM awal. Perbaiki lalu simpan lagi.';
+      case 'TIANG_SUDAH_TERVERIFIKASI':
+        return 'Tiang ini sudah diverifikasi admin. Data di HP tertahan: buka Pilih Data yang Dipakai untuk mengirimnya sebagai usulan.';
+      case 'DATA_AWAL_MILIK_LAIN':
+        return 'Tiang ini sudah dikirimi data awal oleh petugas lain. Data di HP tertahan: buka Pilih Data yang Dipakai.';
+      case 'TIANG_BELUM_TERVERIFIKASI':
+        return 'Tiang belum punya data terverifikasi. Isi Data Tiang lewat data awal.';
+      case 'USULAN_TANPA_PERUBAHAN':
+        return 'Tidak ada data yang berubah dibanding data terverifikasi.';
+      case 'USULAN_TIDAK_ADA':
+        return 'Usulan perubahan sudah diputuskan admin lain.';
+      case 'NOMOR_TIANG_SUDAH_ADA':
+        return 'Nomor tiang sudah dipakai tiang lain. Ubah nomornya atau pakai usulan berikutnya.';
+      case 'NOMOR_TIANG_TERKUNCI':
+        return 'Nomor tiang terkunci karena tiang sudah terverifikasi. Perbaiki kolom Nama / nomor ITB, atau ubah nomor lewat menu ganti nomor (dengan alasan).';
+      case 'NAMA_TIANG_SUDAH_ADA':
+        return 'Nama / nomor ITB itu sudah dipakai tiang lain. Pakai nama yang berbeda.';
       case 'FIELD_WAJIB':
       case 'HEADER_KOSONG':
         return 'Ada isian wajib yang masih kosong. Lengkapi lalu simpan lagi.';

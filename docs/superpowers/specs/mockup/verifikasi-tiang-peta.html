@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Verifikasi Tiang lewat Peta (web admin)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bar:#153f2c;--gading:#f6f1e4;--kartu:#fffdf7;--aksen:#ffd21e;--neutral-50:#f7f8f6;--neutral-100:#eef1ec;--neutral-150:#e2e8e2;--neutral-500:#6b766d;--neutral-700:#39443b;--brand-950:#0f2e21;--merah:#b42318;--hijau:#137a4b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--gading);color:var(--neutral-700);font-family:"Segoe UI",system-ui,sans-serif}
+.bar{background:var(--bar);color:#fff;padding:14px 22px;display:flex;gap:14px;align-items:center}
+.bar b{font-family:Fraunces,Georgia,serif;font-size:19px}
+.bar span{font-size:12.5px;opacity:.85}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 22px 60px}
+h1{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--brand-950);margin:0 0 4px}
+.lead{margin:0 0 18px;font-size:13.5px;max-width:920px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.kartu{border:1px solid var(--neutral-150);border-radius:14px;background:var(--kartu);overflow:hidden}
+.kartu>header{display:flex;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--neutral-150);background:var(--neutral-50)}
+.kartu>header b{font-size:13px;color:var(--brand-950)}
+.pil{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--aksen);color:#3a2c00}
+.isi{padding:16px;display:grid;gap:14px}
+.isian{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.medan{min-width:0}.medan label{display:block;font-size:12px;font-weight:800;color:var(--neutral-500);margin-bottom:4px}
+.k-input{width:100%;padding:8px 10px;border:1px solid var(--neutral-150);border-radius:8px;background:#fff;font-size:14px}
+.baris{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tombol{display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;border:1px solid var(--neutral-150);background:#fff;font-size:12.5px;font-weight:800;color:var(--brand-950);cursor:pointer}
+.tombol--utama{background:var(--bar);color:#fff;border-color:var(--bar)}
+.bantu{font-size:11.5px;line-height:1.45;color:var(--neutral-500);margin:0}
+.peta{height:320px;border-radius:10px;overflow:hidden;border:1px solid var(--neutral-150)}
+.modal{border:1px solid var(--neutral-150);border-radius:14px;overflow:hidden;background:var(--kartu)}
+.modal .peta{height:420px;border:0;border-radius:0}
+.peta-kaki{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--neutral-50);border-top:1px solid var(--neutral-150);flex-wrap:wrap}
+.koord{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--brand-950)}
+.jarak{font-size:12px;font-weight:800}
+.jarak.ok{color:var(--hijau)}.jarak.jauh{color:var(--merah)}
+.catatan{margin-top:18px;border:1px solid var(--neutral-150);border-radius:14px;background:var(--kartu);padding:16px 18px}
+.catatan h2{font-family:Fraunces,Georgia,serif;font-size:17px;color:var(--brand-950);margin:0 0 8px}
+.catatan ul{margin:0;padding-left:20px;font-size:13px;line-height:1.65}
+.chip{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e6f4ec;color:var(--hijau);border:1px solid #bfe3ce}
+.chip--abu{background:var(--neutral-100);color:var(--neutral-500);border-color:var(--neutral-150)}
+.segmen{display:inline-flex;border:1px solid var(--neutral-150);border-radius:999px;overflow:hidden}
+.segmen button{border:0;background:#fff;padding:6px 12px;font-size:12px;font-weight:800;color:var(--neutral-500);cursor:pointer}
+.segmen button.aktif{background:var(--bar);color:#fff}
+@media(max-width:1080px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.isian{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="bar"><b>SiSi · Panel Admin</b><span>Mockup: verifikasi tiang lewat peta (klik / geser tanda, banding dengan koordinat terdaftar)</span></div>
+<div class="wrap">
+  <h1>Verifikasi posisi tiang lewat peta</h1>
+  <p class="lead">Medan <b>Koordinat</b> di Verifikasi Tiang sekarang hanya isian teks. Mockup ini menambah tombol
+  <b>Pilih di peta</b>: admin menaruh / menggeser tanda tiang di citra satelit, melihat jaraknya ke koordinat terdaftar (aset ITB),
+  lalu menekan <b>Pakai titik ini</b> — koordinat masuk ke isian dan server mencatat sumbernya <code>peta</code> (tanpa akurasi GPS), sama seperti
+  tombol peta di HP.</p>
+
+  <div class="grid">
+    <!-- VARIAN A -->
+    <section class="kartu">
+      <header><span class="pil">Varian A</span><b>Tombol "Pilih di peta" → layar peta penuh</b></header>
+      <div class="isi">
+        <div class="isian">
+          <div class="medan"><label>Nomor tiang</label><input class="k-input" value="PLS0001.C0215.B0071" readonly></div>
+          <div class="medan"><label>Fisik tiang</label><input class="k-input" value="Beton" readonly></div>
+          <div class="medan" style="grid-column:1/-1">
+            <label>Koordinat</label>
+            <div class="baris">
+              <input class="k-input" id="koordA" value="-2.982000, 106.454600" style="flex:1;min-width:200px">
+              <button class="tombol tombol--utama" onclick="bukaPeta('A')">Pilih di peta</button>
+            </div>
+            <p class="bantu">Ketik manual, atau ambil dari peta. Koordinat terdaftar (aset): <span class="koord">-2.982600, 106.453800</span></p>
+          </div>
+        </div>
+        <div class="modal" id="modalA" style="display:none">
+          <div class="peta" id="petaA"></div>
+          <div class="peta-kaki">
+            <div class="baris">
+              <span class="segmen"><button class="aktif" onclick="latar('A','satelit',this)">Satelit</button><button onclick="latar('A','jalan',this)">Jalan</button></span>
+              <span class="koord" id="koordPetaA">-2.982000, 106.454600</span>
+              <span class="jarak ok" id="jarakA">0 m dari terdaftar</span>
+            </div>
+            <div class="baris">
+              <button class="tombol" onclick="tutupPeta('A')">Batal</button>
+              <button class="tombol tombol--utama" onclick="pakai('A')">Pakai titik ini</button>
+            </div>
+          </div>
+        </div>
+        <p class="bantu">Peta dibuka sebagai lapisan penuh (bisa digulir & diperbesar). Tanda merah = titik yang dipilih; tanda abu = koordinat terdaftar.</p>
+      </div>
+    </section>
+
+    <!-- VARIAN B -->
+    <section class="kartu">
+      <header><span class="pil">Varian B</span><b>Peta menetap di samping isian</b></header>
+      <div class="isi">
+        <div class="isian">
+          <div class="medan"><label>Nomor tiang</label><input class="k-input" value="PLS0001.C0215.B0071" readonly></div>
+          <div class="medan"><label>Fisik tiang</label><input class="k-input" value="Beton" readonly></div>
+          <div class="medan" style="grid-column:1/-1"><label>Koordinat</label><input class="k-input" id="koordB" value="-2.982000, 106.454600"></div>
+        </div>
+        <div class="peta" id="petaB"></div>
+        <div class="peta-kaki" style="border:1px solid var(--neutral-150);border-radius:10px">
+          <div class="baris">
+            <span class="koord" id="koordPetaB">-2.982000, 106.454600</span>
+            <span class="jarak ok" id="jarakB">0 m dari terdaftar</span>
+          </div>
+          <div class="baris">
+            <button class="tombol" onclick="resetB()">Kembalikan</button>
+            <button class="tombol tombol--utama" onclick="pakaiB()">Pakai titik ini</button>
+          </div>
+        </div>
+        <p class="bantu">Peta selalu terlihat saat mengisi; tidak perlu buka-tutup, tetapi memakan tinggi formulir.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="catatan">
+    <h2>Aturan yang diusulkan (sama dengan tombol peta di HP)</h2>
+    <ul>
+      <li><b>Hanya admin</b> berakses UBAH yang bisa memilih titik di peta; akun lihat-saja melihat koordinat apa adanya.</li>
+      <li>Menekan <b>Pakai titik ini</b> mengisi medan Koordinat dan mengirim <code>sumberKoordinat: 'PETA'</code> saat Simpan — server mencatat sumber <b>peta</b> dan mengosongkan akurasi GPS.</li>
+      <li><b>Jarak ke koordinat terdaftar</b> ditampilkan langsung (hijau ≤ 50 m, merah &gt; 50 m). Bila lebih dari batas, server tetap meminta admin memilih <b>dasar koordinat</b> (Terdaftar / Lapangan) seperti sekarang.</li>
+      <li>Citra bawaan <b>satelit</b> (Esri), bisa dialihkan ke peta jalan; titik awal peta = koordinat isian, lalu koordinat terdaftar, lalu pusat ULP.</li>
+      <li><b>Tanda bisa digeser</b> (drag) dan peta bisa diklik untuk memindahkan tanda; tombol <b>Kembalikan</b> mengembalikan ke titik terdaftar.</li>
+      <li>Tidak ada GPS browser di halaman ini (tidak meminta izin lokasi); titik dipilih manual dari citra.</li>
+      <li>Hemat: komponen peta (leaflet) dimuat hanya saat dipakai, seperti tab Peta Koordinat yang sudah ada.</li>
+    </ul>
+    <h2 style="margin-top:14px">Keputusan yang masih terbuka untuk Ketua</h2>
+    <ul>
+      <li>Pilih <b>Varian A</b> (layar peta penuh) atau <b>Varian B</b> (peta menetap).</li>
+      <li>Perlu tombol <b>Lokasi saya</b> (meminta izin GPS browser) atau cukup pilih manual?</li>
+      <li>Perlu menampilkan <b>tiang lain di jalur itu</b> sebagai acuan (abu-abu) atau cukup satu titik terdaftar?</li>
+    </ul>
+  </section>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const TERDAFTAR = [-2.98260, 106.45380];
+const AWAL = [-2.98200, 106.45460];
+const SATELIT = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const JALAN = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const petaA = {}, petaB = {};
+const penanda = {};
+function meter(a, b) {
+  const R = 6371000, t = (x) => x * Math.PI / 180;
+  const dLat = t(b[0] - a[0]), dLon = t(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(t(a[0])) * Math.cos(t(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function tulis(akhiran, lat, lng) {
+  const teks = lat.toFixed(6) + ', ' + lng.toFixed(6);
+  const k = document.getElementById('koordPeta' + akhiran);
+  if (k) k.textContent = teks;
+  const j = document.getElementById('jarak' + akhiran);
+  if (j) {
+    const m = meter(TERDAFTAR, [lat, lng]);
+    j.textContent = Math.round(m) + ' m dari terdaftar';
+    j.className = 'jarak ' + (m <= 50 ? 'ok' : 'jauh');
+  }
+}
+function bangun(id, akhiran, opsi) {
+  const el = document.getElementById(id);
+  const m = L.map(el, { center: AWAL, zoom: 18, preferCanvas: true });
+  const sat = L.tileLayer(SATELIT, { maxZoom: 19, maxNativeZoom: 17, attribution: 'Esri' }).addTo(m);
+  const jal = L.tileLayer(JALAN, { maxZoom: 19, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
+  m.latar = { satelit: sat, jalan: jal };
+  L.marker(TERDAFTAR, { icon: L.divIcon({ className: '', html: '<div style="width:12px;height:12px;border-radius:50%;background:#8a9490;border:2px solid #fff"></div>' }) })
+    .addTo(m).bindTooltip('Koordinat terdaftar');
+  const t = L.marker(AWAL, { draggable: true }).addTo(m).bindTooltip('Titik tiang (geser)');
+  t.on('dragend', () => { const p = t.getLatLng(); tulis(akhiran, p.lat, p.lng); });
+  m.on('click', (e) => { t.setLatLng(e.latlng); tulis(akhiran, e.latlng.lat, e.latlng.lng); });
+  penanda[akhiran] = t;
+  return m;
+}
+function bukaPeta(akhiran) {
+  const m = document.getElementById('modal' + akhiran);
+  m.style.display = 'block';
+  if (!petaA[akhiran]) petaA[akhiran] = bangun('peta' + akhiran, akhiran);
+  setTimeout(() => petaA[akhiran].invalidateSize(), 60);
+  tulis(akhiran, AWAL[0], AWAL[1]);
+}
+function tutupPeta(akhiran) { document.getElementById('modal' + akhiran).style.display = 'none'; }
+function latar(akhiran, jenis, tombol) {
+  const m = petaA[akhiran] || petaB[akhiran];
+  if (!m) return;
+  Object.values(m.latar).forEach((l) => m.removeLayer(l));
+  m.latar[jenis].addTo(m);
+  [...tombol.parentElement.children].forEach((b) => b.classList.remove('aktif'));
+  tombol.classList.add('aktif');
+}
+function pakai(akhiran) {
+  const p = penanda[akhiran].getLatLng();
+  document.getElementById('koord' + akhiran).value = p.lat.toFixed(6) + ', ' + p.lng.toFixed(6);
+  tutupPeta(akhiran);
+}
+function initB() {
+  petaB.B = bangun('petaB', 'B');
+  penanda.B.on('dragend', () => { const p = penanda.B.getLatLng(); tulis('B', p.lat, p.lng); });
+  petaB.B.on('click', (e) => { penanda.B.setLatLng(e.latlng); tulis('B', e.latlng.lat, e.latlng.lng); });
+  tulis('B', AWAL[0], AWAL[1]);
+}
+function resetB() { penanda.B.setLatLng(TERDAFTAR); tulis('B', TERDAFTAR[0], TERDAFTAR[1]); }
+function pakaiB() { const p = penanda.B.getLatLng(); document.getElementById('koordB').value = p.lat.toFixed(6) + ', ' + p.lng.toFixed(6); }
+window.addEventListener('load', initB);
+</script>
+</body>
+</html>

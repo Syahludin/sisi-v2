@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 
 import Ikon from '../components/Ikon.jsx';
 import SisiLoader from '../components/SisiLoader.jsx';
@@ -11,7 +11,9 @@ import { Rincian } from './dataAset/Rincian.jsx';
 import { RincianGardu } from './dataAset/RincianGardu.jsx';
 import './dataAset.css';
 
-const TAB = [['eam', 'Data Aset Berdasarkan EAM'], ['lapangan', 'Data Aset Berdasarkan Lapangan']];
+const TAB = [['eam', 'Data Aset Berdasarkan EAM'], ['lapangan', 'Data Aset Berdasarkan Lapangan'], ['peta', 'Peta Aset']];
+// 9 Des 2026 (Ketua): tab "Peta Aset" = semua aset tiang terverifikasi. Leaflet dimuat hanya saat tab ini dibuka.
+const TabPetaAset = lazy(() => import('./dataAset/TabPetaAset.jsx'));
 const waktuSinkron = (iso) => (iso ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : 'belum pernah');
 
 /**
@@ -21,7 +23,7 @@ const waktuSinkron = (iso) => (iso ? new Intl.DateTimeFormat('id-ID', { timeZone
 export default function DataAset({ api, sesi, rute, keRute }) {
   const bolehUbah = aksiMenu(sesi, 'OPS_DATA_ASET') === 'UBAH';
   const q = rute.query;
-  const tab = q.tab === 'lapangan' ? 'lapangan' : 'eam';
+  const tab = q.tab === 'lapangan' ? 'lapangan' : (q.tab === 'peta' ? 'peta' : 'eam');
   const [data, setData] = useState(null);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
@@ -35,7 +37,8 @@ export default function DataAset({ api, sesi, rute, keRute }) {
     try { setData((await api('getDataAset', {}, { batasMs: 60000 })).data); } catch (e) { setGalat(pesan(kodeGalat(e))); }
     setMemuat(false);
   }, [api]);
-  useEffect(() => { muat(); }, [muat]);
+  // tab Peta Aset tidak perlu menarik file ITB (getDataAset); muat hanya untuk tab EAM / Lapangan
+  useEffect(() => { if (tab === 'peta') { setMemuat(false); return; } muat(); }, [muat, tab]);
 
   const segmen = data?.segmen || [];
   const jenisAda = useMemo(() => {
@@ -85,7 +88,11 @@ export default function DataAset({ api, sesi, rute, keRute }) {
         {TAB.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'aktif' : ''} onClick={() => ubah({ tab: k === 'eam' ? '' : k })}>{l}</button>)}
       </div>
 
-      {!data && memuat ? (
+      {tab === 'peta' ? (
+        <Suspense fallback={<div className="k-tengah das-panel"><SisiLoader ukuran={56} label="Memuat peta" /></div>}>
+          <TabPetaAset api={api} />
+        </Suspense>
+      ) : !data && memuat ? (
         <div className="k-tengah das-panel"><SisiLoader ukuran={56} label="Memuat" /><p>Loading Data Aset</p></div>
       ) : data && !segmen.length ? (
         <div className="k-tengah das-panel"><p>Belum ada data aset. {bolehUbah ? 'Klik "Perbarui Data Aset" untuk mengambil data dari file ITB.' : 'Hubungi admin untuk memperbarui data.'}</p></div>

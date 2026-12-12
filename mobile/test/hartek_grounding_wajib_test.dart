@@ -14,20 +14,38 @@ void main() {
 
   test('kurang = wajib tanpa hasil grounding', () {
     expect(HartekLokal.groundingKurang({'pekerjaan': 'Perbaikan Grounding GSW', 'grounding': <dynamic>[]}), isTrue);
-    expect(HartekLokal.groundingKurang({'pekerjaan': 'Perbaikan Grounding GSW', 'grounding': [{'hasilSesudah': 4}]}), isFalse);
+    expect(
+        HartekLokal.groundingKurang({
+          'pekerjaan': 'Perbaikan Grounding GSW',
+          'grounding': [
+            {'hasilSesudah': 4}
+          ]
+        }),
+        isFalse);
     expect(HartekLokal.groundingKurang({'pekerjaan': 'Pasang Grounding TR', 'grounding': <dynamic>[]}), isFalse);
   });
 
   test('v1.0.40: Pemerataan / Pembagian Beban Gardu wajib punya hasil pemerataan', () {
     expect(HartekLokal.pemerataanKurang({'pekerjaan': 'Pembagian Beban Gardu', 'pemerataan': <dynamic>[]}), isTrue);
-    expect(HartekLokal.pemerataanKurang({'pekerjaan': 'Pemerataan Beban Gardu', 'pemerataan': [{'r1': 10}]}), isFalse);
-    expect(HartekLokal.pekerjaanHasilKurang({
-      'objek': [
-        {'pekerjaan': [
-          {'pekerjaan': 'Pemerataan Beban Gardu', 'pemerataan': <dynamic>[]},
-          {'pekerjaan': 'Perbaikan Grounding GSW', 'grounding': <dynamic>[]},
-        ]}
-      ]
-    }), 2);
+    expect(
+        HartekLokal.pemerataanKurang({
+          'pekerjaan': 'Pemerataan Beban Gardu',
+          'pemerataan': [
+            {'r1': 10}
+          ]
+        }),
+        isFalse);
+    expect(
+        HartekLokal.pekerjaanHasilKurang({
+          'objek': [
+            {
+              'pekerjaan': [
+                {'pekerjaan': 'Pemerataan Beban Gardu', 'pemerataan': <dynamic>[]},
+                {'pekerjaan': 'Perbaikan Grounding GSW', 'grounding': <dynamic>[]},
+              ]
+            }
+          ]
+        }),
+        2);
   });
 }

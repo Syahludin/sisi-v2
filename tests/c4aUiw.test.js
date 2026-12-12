@@ -149,3 +149,53 @@ test('jeda gagal: percobaan 1 = 5 menit, 2 = 15 menit, 3+ = 60 menit', () => {
 });
 
 module.exports = { duniaAntre };
+
+/* ===== 29 Nov 2026: Petugas Inspeksi berlapis (cara B) — nama pemilik -> tim realisasi -> UIW_PETUGAS_BAWAAN ===== */
+
+/** Tambah satu baris realisasi AKTIF di sheet uji. */
+const tambahRealUiw = (x, o) => x.sheets.i.insjar_realisasi.data.push(x.h.INSJAR_HEADER_.insjar_realisasi.map((k) =>
+  ({ header_id: 'h1', status: 'AKTIF', tanggal: HARI_INI, penyulang: 'PNY-A', section: 'ACR Palas - LBS Delas', ...o }[k] ?? '')));
+
+test('Petugas Inspeksi: nama pemilik kosong = tim dominan kelompok dari insjar_realisasi, bukan PERLU_DATA', () => {
+  const x = duniaAntre();
+  x.sheets.m.db_Users.data[1][2] = '';                      // admin pembuat laporan tanpa nama
+  tambahRealUiw(x, { tim: 'TL Teknik Payung', total_tiang: 10 });
+  tambahRealUiw(x, { tim: 'Inspeksi Jaringan', total_tiang: 50 });   // tim terbanyak menang
+  tambahRealUiw(x, { tim: 'Manager ULP', total_tiang: 5, tanggal: '2026-11-14' });   // tanggal lain: tidak ikut
+  const b = j(x.h.barisUiw_(x.ent('INSPEKSI', 'aaaa0001'), x.ctx()));
+  assert.strictEqual(b.ok, true);
+  assert.strictEqual(b.nilai.Petugas, 'Inspeksi Jaringan');
+});
+
+test('Petugas Inspeksi: tanpa nama pemilik dan tanpa realisasi = UIW_PETUGAS_BAWAAN; semuanya kosong = tetap PERLU_DATA', () => {
+  const x = duniaC4A({ props: { UIW_PETUGAS_BAWAAN: 'Manager ULP' } });
+  const a = x.buka({ c4aId: 'aaaa0001' });
+  x.sheets.m.db_Users.data[1][2] = '';
+  const ent = { jenis: 'INSPEKSI', kunci: a.c4aId, c4a_id: a.c4aId };
+  assert.strictEqual(j(x.h.barisUiw_(ent, x.h.bacaKonteksUiw_())).nilai.Petugas, 'Manager ULP');
+  const y = duniaC4A();
+  const b = y.buka({ c4aId: 'aaaa0001' });
+  y.sheets.m.db_Users.data[1][2] = '';
+  assert.deepStrictEqual(j(y.h.barisUiw_({ jenis: 'INSPEKSI', kunci: b.c4aId, c4a_id: b.c4aId }, y.h.bacaKonteksUiw_())),
+    { ok: false, status: 'PERLU_DATA', bantu: 'kolom Petugas kosong' });
+});
+
+test('sidik Inspeksi memakai Petugas yang sama: tim realisasi muncul = baris TERKIRIM dikirim ulang', () => {
+  const x = duniaAntre();
+  x.sheets.m.db_Users.data[1][2] = '';
+  const sebelum = x.h.sidikSumberUiw_(x.ent('INSPEKSI', 'aaaa0001'), x.ctx());
+  tambahRealUiw(x, { tim: 'Inspeksi Jaringan', total_tiang: 50 });
+  const sesudah = x.h.sidikSumberUiw_(x.ent('INSPEKSI', 'aaaa0001'), x.ctx());
+  assert.notStrictEqual(sebelum, sesudah);
+  assert.strictEqual(sesudah, x.h.sidikSumberUiw_(x.ent('INSPEKSI', 'aaaa0001'), x.ctx()), 'stabil selama sumber tidak berubah');
+});
+
+test('timKelompokUiw_: realisasi tanpa tim diabaikan; kelompok lain tidak bocor', () => {
+  const x = duniaAntre();
+  tambahRealUiw(x, { tim: '', total_tiang: 99, section: 'ACR Palas - LBS Delas' });
+  tambahRealUiw(x, { tim: 'Tim B', total_tiang: 1, section: 'Lain' });
+  const ctx = x.ctx();
+  assert.strictEqual(x.h.timKelompokUiw_({ tanggal: HARI_INI, penyulang: 'PNY-A', section: 'ACR Palas - LBS Delas' }, ctx), '');
+  assert.strictEqual(x.h.timKelompokUiw_({ tanggal: HARI_INI, penyulang: 'PNY-A', section: 'Lain' }, ctx), 'Tim B');
+  assert.strictEqual(x.h.timKelompokUiw_({ tanggal: '2026-11-01', penyulang: 'PNY-A', section: 'Lain' }, ctx), '', 'tanggal beda = tidak ada');
+});

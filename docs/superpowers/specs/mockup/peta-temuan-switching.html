@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup — Aset switching di Peta Temuan</title>
+<style>
+*{box-sizing:border-box}
+body{background:#dfe9e3;margin:0;padding:20px 12px 40px;font:13px/1.5 "Segoe UI",system-ui,sans-serif;color:#12211b}
+.atas{max-width:1180px;margin:0 auto 14px;text-align:center}
+.atas h1{font-size:19px;margin:0 0 4px;color:#0f6b45}
+.atas p{margin:0 0 12px;color:#5c6f66;font-size:12.5px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.nav button{border:1px solid #c8dbd0;background:#fff;color:#0f6b45;border-radius:99px;padding:8px 14px;font:800 12px "Segoe UI";cursor:pointer}
+.nav button.on{background:#0f6b45;color:#fff;border-color:#0f6b45}
+.layar{max-width:1180px;margin:0 auto;background:#F6F1E4;border-radius:16px;box-shadow:0 18px 40px rgba(10,30,20,.22);overflow:hidden;border:1px solid #cfdcd4}
+/* kepala halaman = .hlm-header aplikasi */
+.hlm-header{--pita:52px;position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 16px;padding:26px 28px var(--pita);
+  color:#eaf2ec;background:linear-gradient(to bottom,#153F2C 0,#153F2C calc(100% - var(--pita)),#F6F1E4 100%)}
+.hlm-header::after{content:"";position:absolute;left:28px;right:28px;bottom:calc(var(--pita)/2 - 5px);height:10px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0l5 5-5 5-5-5z' fill='%23c9a227'/%3E%3C/svg%3E") center/10px 10px no-repeat,
+  linear-gradient(90deg,rgba(201,162,39,0),rgba(201,162,39,.7)) left center/calc(50% - 14px) 1px no-repeat,
+  linear-gradient(90deg,rgba(201,162,39,.7),rgba(201,162,39,0)) right center/calc(50% - 14px) 1px no-repeat}
+.hlm-header > *{position:relative;min-width:0}
+.hlm-label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#C9A227}
+.hlm-judul h1{margin:2px 0 0;font:500 34px/1.1 Georgia,serif;color:#fff}
+.hlm-judul p{margin:4px 0 0;font-size:13px;color:#B9CFC1}
+.hlm-aksi{display:flex;gap:8px}
+.k-tombol{border:1px solid #c8dbd0;background:#fff;color:#0f6b45;border-radius:10px;padding:8px 13px;font:800 12px "Segoe UI";cursor:pointer}
+.k-tombol--garis{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+.body{padding:14px 20px 20px}
+.tab{display:flex;gap:4px;background:#FFFDF7;border:1px solid #e5ded0;border-radius:12px;padding:4px;width:max-content;margin-bottom:10px}
+.tab button{border:0;background:transparent;border-radius:9px;padding:8px 14px;font:800 12px "Segoe UI";color:#5c6f66;cursor:pointer}
+.tab button.on{background:linear-gradient(135deg,#153F2C,#1F6B45);color:#fff}
+.ringkas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.kartu{background:#FFFDF7;border:1px solid #e5ded0;border-radius:12px;padding:10px 12px}
+.kartu small{font:800 10px "Segoe UI";letter-spacing:.06em;text-transform:uppercase;color:#7d9188}
+.kartu b{display:block;font:500 26px Georgia,serif;color:#0f6b45}
+.peta{position:relative;height:470px;border-radius:14px;overflow:hidden;border:1px solid #d9e2d5;
+  background:linear-gradient(0deg,#eef4ea,#e3eddd 60%,#dbe8d4)}
+.peta .jalan{position:absolute;background:#fff;box-shadow:0 0 0 1px #dbe4d8 inset}
+.peta .sungai{position:absolute;background:linear-gradient(180deg,#cbdfe9,#b9d4e2)}
+.peta .nama{position:absolute;font:800 9.5px "Segoe UI";color:#8aa196}
+/* kontrol */
+.latar{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:6}
+.latar .grup{display:flex;background:#fff;border:1px solid #cfdcd4;border-radius:99px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.latar .grup button{border:0;background:#fff;padding:7px 12px;font:800 11.5px "Segoe UI";color:#5c6f66;cursor:pointer}
+.latar .grup button.on{background:#0f6b45;color:#fff}
+.toggle{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid #cfdcd4;border-radius:99px;padding:6px 12px 6px 8px;
+  box-shadow:0 1px 3px rgba(0,0,0,.12);font:800 11.5px "Segoe UI";color:#12211b;cursor:pointer;z-index:6}
+.toggle .saklar{width:30px;height:17px;border-radius:99px;background:#c8d6cf;position:relative;transition:.15s}
+.toggle .saklar::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.15s}
+.toggle.on .saklar{background:#0f6b45}
+.toggle.on .saklar::after{left:15px}
+/* penanda temuan (lingkaran) + switching (belah ketupat berlabel) */
+.temuan{position:absolute;width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);z-index:3;transform:translate(-50%,-50%)}
+.sw{position:absolute;z-index:2;transform:translate(-50%,-50%) rotate(45deg);width:15px;height:15px;border:1.5px solid #fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.28);display:grid;place-items:center}
+.sw resume{display:none}
+.sw-label{position:absolute;transform:translate(-50%,-50%);font:800 8.5px "Segoe UI";color:#31443b;background:rgba(255,255,255,.85);
+  border-radius:4px;padding:0 3px;z-index:2;white-space:nowrap}
+.legenda{position:absolute;left:12px;bottom:12px;background:rgba(255,253,247,.96);border:1px solid #e5ded0;border-radius:12px;
+  padding:9px 11px;z-index:5;max-width:260px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.legenda h4{margin:0 0 6px;font:800 10px "Segoe UI";letter-spacing:.08em;text-transform:uppercase;color:#0f6b45}
+.legenda .baris{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#12211b;margin:3px 0}
+.legenda .baris i{width:11px;height:11px;border-radius:50%;flex:0 0 11px;border:2px solid #fff;box-shadow:0 0 0 1px #cfdcd4}
+.legenda .baris .kubus{width:10px;height:10px;border-radius:2px;transform:rotate(45deg);flex:0 0 10px;border:1.5px solid #fff;box-shadow:0 0 0 1px #cfdcd4}
+.legenda hr{border:0;border-top:1px solid #e5ded0;margin:7px 0}
+.popup{position:absolute;left:46%;top:36%;width:250px;background:#fff;border:1px solid #cfdcd4;border-radius:12px;padding:10px 12px;
+  box-shadow:0 8px 20px rgba(6,20,14,.22);z-index:8}
+.popup .tutup{position:absolute;right:8px;top:6px;border:0;background:transparent;font-size:14px;color:#7d9188;cursor:pointer}
+.popup small{font:800 10px "Segoe UI";letter-spacing:.05em;color:#7d9188}
+.popup > b{display:block;font-size:13px;margin:2px 0 4px}
+.popup p b{display:inline;font-size:inherit;margin:0;color:#12211b}
+.popup p{margin:0;font-size:11.5px;color:#5c6f66}
+.popup .pil{display:inline-block;margin-top:6px;font:800 9.5px "Segoe UI";letter-spacing:.05em;text-transform:uppercase;
+  background:#e2f3e9;color:#14663d;border-radius:99px;padding:2px 8px}
+.catatan{font-size:11.5px;color:#5c6f66;margin:10px 0 0}
+</style>
+</head>
+<body>
+<div class="atas">
+  <h1>Mockup — Aset switching di Peta Temuan</h1>
+  <p>Lapisan titik switching di atas peta temuan, tombol nyala/mati, warna per jenis, klik = batas penyulang.</p>
+  <div class="nav">
+    <button class="on" data-f="0">1 · Lapisan aktif</button>
+    <button data-f="1">2 · Lapisan dimatikan</button>
+  </div>
+</div>
+
+<!-- ================= FRAME 1 ================= -->
+<section class="layar" data-f="0">
+  <header class="hlm-header">
+    <div class="hlm-judul">
+      <h1>Temuan Inspeksi</h1>
+      <p>Peta sebaran temuan Inspeksi Jaringan &amp; Gardu per status penerusan.</p>
+    </div>
+    <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button></div>
+  </header>
+  <div class="body">
+    <div class="tab"><button class="on">Peta Temuan</button><button>Rincian Jenis Temuan</button></div>
+    <div class="ringkas">
+      <div class="kartu"><small>Semua</small><b>64</b></div>
+      <div class="kartu"><small>Belum diteruskan</small><b>12</b></div>
+      <div class="kartu"><small>Diteruskan</small><b>8</b></div>
+      <div class="kartu"><small>Selesai</small><b>41</b></div>
+    </div>
+
+    <div class="peta">
+      <div class="jalan" style="left:0;right:0;top:44%;height:9px"></div>
+      <div class="jalan" style="left:28%;top:0;bottom:0;width:8px"></div>
+      <div class="sungai" style="left:0;right:0;bottom:8%;height:16px"></div>
+      <div class="nama" style="left:6%;top:41%">Jl. Raya Toboali</div>
+      <div class="nama" style="left:64%;top:47%">PNY.001 · Section TJR</div>
+
+      <!-- kontrol kanan atas: latar + switching -->
+      <div class="latar">
+        <div class="grup"><button class="on">Peta</button><button>Satelit</button></div>
+        <button class="toggle on" title="Tampilkan aset switching"><span class="saklar"></span>Switching 24</button>
+      </div>
+
+      <!-- switching (belah ketupat berwarna per jenis) + label kode -->
+      <div class="sw" style="left:22%;top:26%;background:#7c3aed"></div><div class="sw-label" style="left:22%;top:21%">PMT</div>
+      <div class="sw" style="left:41%;top:33%;background:#c04a4a"></div><div class="sw-label" style="left:41%;top:28%">ACR</div>
+      <div class="sw" style="left:63%;top:24%;background:#ea580c"></div><div class="sw-label" style="left:63%;top:19%">SSO</div>
+      <div class="sw" style="left:34%;top:58%;background:#2f6fb3"></div><div class="sw-label" style="left:34%;top:53%">LBS</div>
+      <div class="sw" style="left:72%;top:62%;background:#1f6b45"></div><div class="sw-label" style="left:72%;top:57%">FCO</div>
+      <div class="sw" style="left:55%;top:74%;background:#5c6f65"></div><div class="sw-label" style="left:55%;top:69%">DS</div>
+
+      <!-- titik temuan (lingkaran) tetap di atas -->
+      <div class="temuan" style="left:47%;top:41%;background:#C04A4A"></div>
+      <div class="temuan" style="left:26%;top:66%;background:#2563eb"></div>
+      <div class="temuan" style="left:66%;top:38%;background:#1F6B45"></div>
+      <div class="temuan" style="left:78%;top:52%;background:#C04A4A"></div>
+
+      <!-- popup saat switching diklik: batas penyulang -->
+      <div class="popup">
+        <button class="tutup">✕</button>
+        <small>ACR · SWC-0012</small>
+        <b>ACR Palas</b>
+        <p>Penyulang <b>PALAS</b> · Section <b>Palas Hulu</b></p>
+        <p style="margin-top:5px">Batas penyulang: aset di hilir titik ini masih PALAS, aset di hulu titik ini masuk penyulang sumber.</p>
+        <span class="pil">Terverifikasi</span>
+      </div>
+
+      <div class="legenda">
+        <h4>Legenda temuan</h4>
+        <div class="baris"><i style="background:#C04A4A"></i>Belum diteruskan</div>
+        <div class="baris"><i style="background:#2563eb"></i>Diteruskan / dikerjakan</div>
+        <div class="baris"><i style="background:#1F6B45"></i>Selesai</div>
+        <hr>
+        <h4>Legenda switching</h4>
+        <div class="baris"><span class="kubus" style="background:#7c3aed"></span>PMT</div>
+        <div class="baris"><span class="kubus" style="background:#c04a4a"></span>ACR</div>
+        <div class="baris"><span class="kubus" style="background:#ea580c"></span>SSO</div>
+        <div class="baris"><span class="kubus" style="background:#2f6fb3"></span>LBS</div>
+        <div class="baris"><span class="kubus" style="background:#1f6b45"></span>FCO</div>
+        <div class="baris"><span class="kubus" style="background:#5c6f65"></span>DS</div>
+      </div>
+    </div>
+    <p class="catatan">Temuan tetap bentuk lingkaran dan berada di lapisan atas; switching bentuk belah ketupat + kode jenis, jadi tidak tertukar.</p>
+  </div>
+</section>
+
+<!-- ================= FRAME 2 ================= -->
+<section class="layar" data-f="1" hidden>
+  <header class="hlm-header">
+    <div class="hlm-judul">
+      <h1>Temuan Inspeksi</h1>
+      <p>Peta sebaran temuan Inspeksi Jaringan &amp; Gardu per status penerusan.</p>
+    </div>
+    <div class="hlm-aksi"><button class="k-tombol k-tombol--garis">⟳ Muat ulang</button></div>
+  </header>
+  <div class="body">
+    <div class="tab"><button class="on">Peta Temuan</button><button>Rincian Jenis Temuan</button></div>
+    <div class="peta">
+      <div class="jalan" style="left:0;right:0;top:44%;height:9px"></div>
+      <div class="jalan" style="left:28%;top:0;bottom:0;width:8px"></div>
+      <div class="latar">
+        <div class="grup"><button class="on">Peta</button><button>Satelit</button></div>
+        <button class="toggle" title="Tampilkan aset switching"><span class="saklar"></span>Switching</button>
+      </div>
+      <div class="temuan" style="left:47%;top:41%;background:#C04A4A"></div>
+      <div class="temuan" style="left:26%;top:66%;background:#2563eb"></div>
+      <div class="temuan" style="left:66%;top:38%;background:#1F6B45"></div>
+      <div class="legenda">
+        <h4>Legenda temuan</h4>
+        <div class="baris"><i style="background:#C04A4A"></i>Belum diteruskan</div>
+        <div class="baris"><i style="background:#2563eb"></i>Diteruskan / dikerjakan</div>
+        <div class="baris"><i style="background:#1F6B45"></i>Selesai</div>
+      </div>
+    </div>
+    <p class="catatan">Saat saklar mati: penanda switching &amp; legendanya hilang, peta tetap seperti sekarang (tidak ada perubahan perilaku lama). Pilihan saklar disimpan di alamat (?sw=1) supaya tidak hilang saat halaman dimuat ulang.</p>
+  </div>
+</section>
+
+<script>
+const tombol = [...document.querySelectorAll('.nav button')];
+const frame = [...document.querySelectorAll('.layar')];
+tombol.forEach((b) => b.addEventListener('click', () => {
+  tombol.forEach((x) => x.classList.toggle('on', x === b));
+  frame.forEach((f) => { f.hidden = f.dataset.f !== b.dataset.f; });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}));
+</script>
+</body>
+</html>

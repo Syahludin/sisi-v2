@@ -25,6 +25,7 @@ import '../tiang/tiang_repository.dart';
 import 'switching_form_screen.dart';
 import 'switching_model.dart';
 import 'switching_repository.dart';
+import '../../core/peta_tile.dart';
 
 /// 1.0.63 Master Switching (menu OPS_MASTER_SWITCHING, ADMIN / SUPER). Satu layar: ringkasan verifikasi (persen terverifikasi,
 /// ketuk angka = saring), jenis berwarna, penyulang, lalu Peta (OpenStreetMap / satelit Esri, gratis tanpa API key) atau Daftar.
@@ -48,7 +49,6 @@ class SwitchingScreen extends StatefulWidget {
   State<SwitchingScreen> createState() => _SwitchingScreenState();
 }
 
-const _urlOsm = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const _urlSatelit = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const _paketApp = 'id.co.pln.toboali.sisi_row';
 /// Citra Esri di luar kota tidak punya ubin lebih dekat dari zoom 17 (tampil "Map data not yet available"): di atasnya ubin diperbesar.
@@ -332,7 +332,7 @@ class _SwitchingScreenState extends State<SwitchingScreen> {
           },
         ),
         children: [
-          TileLayer(urlTemplate: _satelit ? _urlSatelit : _urlOsm, userAgentPackageName: _paketApp, maxNativeZoom: _satelit ? _zoomEsriMaks : 19),
+          TileLayer(urlTemplate: _satelit ? _urlSatelit : PetaTile.alamat(PetaTile.diingat), userAgentPackageName: _paketApp, tileProvider: _satelit ? PetaTile.penyediaSatelit : PetaTile.penyediaApp, maxNativeZoom: _satelit ? _zoomEsriMaks : 19),
           if (_lapisTiang && _tiang != null) ..._lapisanTiang(_tiang!),
           MarkerLayer(markers: [
             for (final s in tampil)

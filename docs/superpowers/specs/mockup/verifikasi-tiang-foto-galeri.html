@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Foto Tiang & Konstruksi dari Galeri (web admin)</title>
+<style>
+:root{
+  --bar:#153f2c; --gading:#f6f1e4; --kartu:#fffdf7; --aksen:#ffd21e;
+  --neutral-50:#f7f8f6; --neutral-100:#eef1ec; --neutral-150:#e2e8e2; --neutral-500:#6b766d; --neutral-700:#39443b;
+  --brand-950:#0f2e21; --merah:#b42318; --hijau:#137a4b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--gading);color:var(--neutral-700);font-family:"Segoe UI",system-ui,sans-serif}
+.bar{background:var(--bar);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:14px}
+.bar b{font-family:Fraunces,Georgia,serif;font-size:19px;letter-spacing:.01em}
+.bar span{font-size:12.5px;opacity:.85}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 22px 60px}
+h1{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--brand-950);margin:0 0 4px}
+.lead{margin:0 0 18px;font-size:13.5px;max-width:900px}
+.dua{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.varian{border:1px solid var(--neutral-150);border-radius:14px;background:var(--kartu);overflow:hidden}
+.varian > header{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--neutral-150);background:var(--neutral-50)}
+.varian > header b{font-size:13px;color:var(--brand-950);letter-spacing:.02em}
+.pil{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--aksen);color:#3a2c00}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:16px;padding:16px}
+.isian{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.medan{min-width:0}
+.medan label{display:block;font-size:12px;font-weight:800;color:var(--neutral-500);margin-bottom:4px}
+.k-input{width:100%;padding:8px 10px;border:1px solid var(--neutral-150);border-radius:8px;background:#fff;font-size:14px;color:var(--neutral-700)}
+.kolom-foto{display:grid;gap:12px;padding:12px;border-radius:12px;background:var(--neutral-50);border:1px solid var(--neutral-150);align-content:start}
+.kolom-foto h3{margin:0;font-size:13px;font-weight:900;color:var(--brand-950)}
+.foto{margin:0;display:grid;gap:6px}
+.foto-kotak{aspect-ratio:4/3;display:grid;place-items:center;border-radius:10px;background:var(--neutral-100);overflow:hidden;border:1px dashed var(--neutral-150);font-size:12px;color:var(--neutral-500);text-align:center;padding:6px}
+.foto-kotak img{width:100%;height:100%;object-fit:cover;border:0}
+.foto figcaption{margin:0;font-size:12.5px;font-weight:800;text-align:center;color:var(--neutral-700)}
+.tombol{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--neutral-150);background:#fff;font-size:12.5px;font-weight:800;color:var(--brand-950);cursor:pointer}
+.tombol:hover{border-color:var(--bar)}
+.tombol--utama{background:var(--bar);color:#fff;border-color:var(--bar)}
+.tombol--kecil{padding:4px 8px;font-size:11.5px;width:auto}
+.baris{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e6f4ec;color:var(--hijau);border:1px solid #bfe3ce}
+.chip--kosong{background:var(--neutral-100);color:var(--neutral-500);border-color:var(--neutral-150)}
+.chip--baru{background:#fff6d6;color:#7a5b00;border-color:#f1dc94}
+.bantu{font-size:11.5px;line-height:1.45;color:var(--neutral-500);margin:0}
+.kaki{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--neutral-150);background:var(--neutral-50)}
+.catatan{margin-top:18px;border:1px solid var(--neutral-150);border-radius:14px;background:var(--kartu);padding:16px 18px}
+.catatan h2{font-family:Fraunces,Georgia,serif;font-size:17px;color:var(--brand-950);margin:0 0 8px}
+.catatan ul{margin:0;padding-left:20px;font-size:13px;line-height:1.65}
+.catatan li b{color:var(--brand-950)}
+.panel-unggah{border:1px solid var(--neutral-150);border-radius:10px;background:#fff;padding:10px;display:grid;gap:8px}
+.butir{display:grid;gap:8px;padding:10px;border:1px solid var(--neutral-150);border-radius:10px;background:#fff}
+.butir b{font-size:12.5px;color:var(--brand-950)}
+@media (max-width:1120px){ .dua{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:700px){ .panel{grid-template-columns:minmax(0,1fr)} .isian{grid-template-columns:minmax(0,1fr)} }
+</style>
+</head>
+<body>
+<div class="bar"><b>SiSi · Panel Admin</b><span>Mockup: edit foto tiang &amp; foto konstruksi dari galeri — Verifikasi Tiang</span></div>
+<div class="wrap">
+  <h1>Foto tiang &amp; foto konstruksi bisa diambil dari galeri</h1>
+  <p class="lead">Sekarang kolom Foto di kanan <b>hanya baca</b> (foto diambil dari HP petugas). Mockup ini menambah kemampuan admin
+  <b>mengganti / menambah</b> dua foto itu dari berkas di komputer atau galeri HP (input <code>image/*</code>): foto diperkecil otomatis,
+  lalu ikut terkirim saat tombol <b>Simpan</b> ditekan (satu pintu dengan HP: <code>simpanVerifikasiTiang</code>).</p>
+
+  <div class="dua">
+    <!-- VARIAN A -->
+    <section class="varian">
+      <header><span class="pil">Varian A</span><b>Tombol "Ambil dari galeri" di tiap kartu foto</b></header>
+      <div class="panel">
+        <div class="isian">
+          <div class="medan"><label>Nomor tiang</label><input class="k-input" value="PLS0001.C0215.B0071" readonly></div>
+          <div class="medan"><label>Fisik tiang</label><input class="k-input" value="Beton" readonly></div>
+          <div class="medan"><label>Ukuran tiang</label><input class="k-input" value="11 m" readonly></div>
+          <div class="medan"><label>Lokasi sisi tiang</label><input class="k-input" value="Kiri" readonly></div>
+          <div class="medan" style="grid-column:1/-1"><label>Koordinat</label><input class="k-input" value="-3.1234, 106.4321" readonly></div>
+        </div>
+        <aside class="kolom-foto">
+          <h3>Foto</h3>
+          <!-- kartu 1: sudah ada foto, admin memilih foto baru -->
+          <figure class="foto">
+            <div class="foto-kotak" id="kotakA1"><img id="imgA1" alt="Foto tiang" style="display:none"></div>
+            <figcaption>Foto Tiang</figcaption>
+            <div class="baris"><span class="chip" id="chipA1">Foto tersimpan</span></div>
+            <label class="tombol" for="fileA1">Ambil dari galeri</label>
+            <input id="fileA1" type="file" accept="image/*" hidden>
+            <div class="baris" id="aksiA1" style="display:none">
+              <button class="tombol tombol--kecil" type="button" onclick="batal('A1')">Batalkan</button>
+              <span class="bantu" id="infoA1"></span>
+            </div>
+          </figure>
+          <!-- kartu 2: belum ada foto -->
+          <figure class="foto">
+            <div class="foto-kotak" id="kotakA2"><img id="imgA2" alt="Foto konstruksi" style="display:none"><span id="kosongA2">Belum ada foto</span></div>
+            <figcaption>Foto Konstruksi</figcaption>
+            <div class="baris"><span class="chip chip--kosong" id="chipA2">Belum ada foto</span></div>
+            <label class="tombol" for="fileA2">Ambil dari galeri</label>
+            <input id="fileA2" type="file" accept="image/*" hidden>
+            <div class="baris" id="aksiA2" style="display:none">
+              <button class="tombol tombol--kecil" type="button" onclick="batal('A2')">Batalkan</button>
+              <span class="bantu" id="infoA2"></span>
+            </div>
+          </figure>
+          <p class="bantu">Foto baru ikut terkirim saat <b>Simpan</b>. Sebelum disimpan, foto lama tetap yang dipakai.</p>
+        </aside>
+      </div>
+      <div class="kaki"><button class="tombol tombol--kecil" type="button">Kembali</button><button class="tombol tombol--kecil tombol--utama" type="button">Simpan verifikasi</button></div>
+    </section>
+
+    <!-- VARIAN B -->
+    <section class="varian">
+      <header><span class="pil">Varian B</span><b>Satu tombol "Ubah foto" untuk kedua slot</b></header>
+      <div class="panel">
+        <div class="isian">
+          <div class="medan" style="grid-column:1/-1">
+            <label>Foto</label>
+            <div class="panel-unggah">
+              <div class="butir">
+                <b>Foto Tiang</b>
+                <div class="baris"><span class="chip" id="chipB1">Foto tersimpan</span><span class="bantu" id="infoB1"></span></div>
+                <label class="tombol" for="fileB1">Pilih berkas…</label>
+                <input id="fileB1" type="file" accept="image/*" hidden>
+              </div>
+              <div class="butir">
+                <b>Foto Konstruksi</b>
+                <div class="baris"><span class="chip chip--kosong" id="chipB2">Belum ada foto</span><span class="bantu" id="infoB2"></span></div>
+                <label class="tombol" for="fileB2">Pilih berkas…</label>
+                <input id="fileB2" type="file" accept="image/*" hidden>
+              </div>
+              <p class="bantu">Cocok kalau admin sering mengganti dua foto sekaligus; pratinjau besar tetap di kolom kanan.</p>
+            </div>
+          </div>
+          <div class="medan"><label>Nomor tiang</label><input class="k-input" value="PLS0001.C0215.B0071" readonly></div>
+          <div class="medan"><label>Fisik tiang</label><input class="k-input" value="Beton" readonly></div>
+        </div>
+        <aside class="kolom-foto">
+          <h3>Foto</h3>
+          <figure class="foto"><div class="foto-kotak" id="kotakB1"><img id="imgB1" alt="Foto tiang" style="display:none"></div><figcaption>Foto Tiang</figcaption></figure>
+          <figure class="foto"><div class="foto-kotak" id="kotakB2"><img id="imgB2" alt="Foto konstruksi" style="display:none"><span id="kosongB2">Belum ada foto</span></div><figcaption>Foto Konstruksi</figcaption></figure>
+        </aside>
+      </div>
+      <div class="kaki"><button class="tombol tombol--kecil" type="button">Kembali</button><button class="tombol tombol--kecil tombol--utama" type="button">Simpan verifikasi</button></div>
+    </section>
+  </div>
+
+  <section class="catatan">
+    <h2>Aturan yang diusulkan (sama untuk kedua varian)</h2>
+    <ul>
+      <li><b>Hanya admin</b> (akses UBAH menu verifikasi tiang) yang melihat tombol ini; akun lihat-saja tetap baca-saja.</li>
+      <li>Foto diperkecil di browser: sisi terpanjang maks <b>1600 px</b>, JPEG kualitas 0,85 — bila hasil masih &gt; <b>2 MB</b> kualitas diturunkan (0,7 lalu 0,55). Server menolak foto &gt; 2 MB atau bukan JPEG.</li>
+      <li>Berkas yang diterima: <b>JPEG / PNG / WEBP dari galeri atau kamera HP</b> (input <code>accept="image/*"</code>); HEIC dari iPhone akan dikonversi browser bila didukung, kalau tidak muncul pesan "format tidak didukung".</li>
+      <li>Ganti foto <b>tidak mengubah status verifikasi</b> dan tidak menyentuh isian lain; foto lama baru diganti setelah <b>Simpan</b> berhasil.</li>
+      <li>Simpan butuh <b>internet</b> (foto ikut paket data), sama seperti simpan verifikasi lain di web.</li>
+      <li>Sesudah simpan, jawaban server membawa <code>sha256</code> foto baru; kolom foto dimuat ulang dari server (bukan dari berkas lokal).</li>
+      <li>Petugas di HP tidak berubah: tetap memakai kamera saat verifikasi/data awal.</li>
+    </ul>
+    <h2 style="margin-top:14px">Keputusan yang masih terbuka untuk Ketua</h2>
+    <ul>
+      <li>Pilih <b>Varian A</b> (tombol per kartu foto) atau <b>Varian B</b> (satu panel unggah dua slot).</li>
+      <li>Perlu tombol <b>Hapus foto</b> (mengosongkan slot) atau cukup ganti saja?</li>
+      <li>Batas ukuran: tetap 2 MB (batas server sekarang) atau minta server dinaikkan ke 4 MB untuk foto galeri?</li>
+      <li>Apakah admin juga boleh mengganti foto untuk tiang berstatus <b>TERVERIFIKASI</b> (terkunci isiannya)? Usulan: boleh, foto tidak memengaruhi status.</li>
+    </ul>
+  </section>
+</div>
+<script>
+// demo: pilih berkas -> perkecil seperti rencana (1600 px, JPEG 0,85 -> 0,7 -> 0,55 sampai <= 2 MB)
+const MAKS_SISI = 1600, MAKS_BYTE = 2 * 1024 * 1024;
+function kecilkan(file) {
+  return new Promise((ok, gagal) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      const skala = Math.min(1, MAKS_SISI / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * skala); c.height = Math.round(im.height * skala);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const coba = [0.85, 0.7, 0.55];
+      const putar = (n) => c.toBlob((b) => {
+        if (!b) return gagal(new Error('kanvas gagal'));
+        if (b.size <= MAKS_BYTE || n === coba.length - 1) {
+          if (b.size > MAKS_BYTE) return gagal(new Error('lebih dari 2 MB'));
+          ok({ blob: b, url: URL.createObjectURL(b), lebar: c.width, tinggi: c.height });
+        } else putar(n + 1);
+      }, 'image/jpeg', coba[n]);
+      putar(0);
+    };
+    im.onerror = () => gagal(new Error('berkas tidak terbaca'));
+    im.src = url;
+  });
+}
+function ukuran(b) { return (b / 1024 / 1024).toFixed(2).replace('.', ',') + ' MB'; }
+function pasang(id) {
+  const akhiran = id.slice(-2);   // A1 / A2 / B1 / B2
+  const kotak = document.getElementById('kotak' + akhiran);
+  const img = document.getElementById('img' + akhiran);
+  const kosong = document.getElementById('kosong' + akhiran);
+  const chip = document.getElementById('chip' + akhiran);
+  const info = document.getElementById('info' + akhiran);
+  const aksi = document.getElementById('aksi' + akhiran);
+  document.getElementById('file' + akhiran).addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { alert('Berkas harus gambar (JPEG / PNG / WEBP).'); return; }
+    try {
+      const h = await kecilkan(f);
+      img.src = h.url; img.style.display = 'block'; if (kosong) kosong.style.display = 'none';
+      kotak.style.borderStyle = 'solid';
+      chip.textContent = 'Foto baru siap dikirim'; chip.className = 'chip chip--baru';
+      info.textContent = h.lebar + '×' + h.tinggi + ' px · ' + ukuran(h.blob.size) + ' · asli ' + ukuran(f.size);
+      if (aksi) aksi.style.display = 'flex';
+    } catch (err) { alert('Gagal memproses foto: ' + err.message); }
+    e.target.value = '';
+  });
+}
+function batal(akhiran) {
+  const img = document.getElementById('img' + akhiran);
+  const chip = document.getElementById('chip' + akhiran);
+  const info = document.getElementById('info' + akhiran);
+  const aksi = document.getElementById('aksi' + akhiran);
+  img.src = ''; img.style.display = 'none';
+  const kosong = document.getElementById('kosong' + akhiran);
+  if (kosong) kosong.style.display = 'block';
+  chip.textContent = akhiran === 'A1' || akhiran === 'B1' ? 'Foto tersimpan' : 'Belum ada foto';
+  chip.className = 'chip' + (akhiran === 'A1' || akhiran === 'B1' ? '' : ' chip--kosong');
+  info.textContent = ''; if (aksi) aksi.style.display = 'none';
+  document.getElementById('kotak' + akhiran).style.borderStyle = 'dashed';
+}
+['A1','A2','B1','B2'].forEach(pasang);
+</script>
+</body>
+</html>

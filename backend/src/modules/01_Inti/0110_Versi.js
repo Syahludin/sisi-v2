@@ -17,6 +17,9 @@
  *                       jalur Apps Script lama (jalur mundur). Dibawa ping sebagai versi.tiangApi.
  *   PETA_TILE_URL       https://.../{z}/{x}/{y}.png : alamat tile peta pengganti OpenStreetMap (maks 200 karakter). Kosong / tidak valid = HP
  *                       memakai OSM bawaan. Dibawa ping sebagai versi.petaTileUrl.
+ *   PETA_OFFLINE_URL    https://.../manifest.json : manifest paket Peta Offline (10 Des 2026, rancangan
+ *                       2026-12-10-peta-offline-bangka-design.md). Kosong / tidak valid = HP tidak menawarkan unduh peta.
+ *                       Dibawa ping sebagai versi.petaOfflineUrl.
  *   LINK_UPDATE_APP     https://... tempat APK terbaru (mis. folder Drive / App Distribution). Kosong = minta ke admin.
  *   CATATAN_UPDATE_APP  catatan singkat isi pembaruan (maks 300 karakter, satu baris per poin dipisah |).
  *   WAJIB_VERSI_APP     v0.81.1: 'YA' = server MENOLAK panggilan HP (selain ping) dari app di bawah VERSI_APP_MINIMUM,
@@ -25,7 +28,7 @@
  *   APK_FOLDER_ID       v1.0.19: folder Drive berisi APK (nama memuat versi, mis. SiSi-STG-1.0.19.apk). HP yang login
  *                       memanggil getUpdateApp lalu mengunduh + memasang APK langsung dari app (tanpa unduh terpisah).
  */
-var VERSI_BACKEND_ = '1.0.92';   // 1 Des 2026: peralatan di tiang (staging uji)
+var VERSI_BACKEND_ = '1.2.2';   // 11 Des 2026 (Ketua): dinaikkan ke 1.2.2, sama dengan APK 1.2.2+307. (10 Des: 1.2.0, APK 1.2.0+303.) Minimum ikut 1.2.0, tetapi HP TIDAK dipaksa update selama WAJIB_VERSI_APP bukan 'YA'.
 
 function pecahVersi_(v) {
   var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(v === null || v === undefined ? '' : v).trim());
@@ -41,26 +44,27 @@ function bandingVersi_(a, b) {
 }
 
 function infoVersi_() {
-  var p = PropertiesService.getScriptProperties();
-  var min = String(p.getProperty('VERSI_APP_MINIMUM') || '').trim();
+  var min = propApi_('VERSI_APP_MINIMUM');
   if (!pecahVersi_(min) || bandingVersi_(min, VERSI_BACKEND_) > 0) min = VERSI_BACKEND_;
-  var link = String(p.getProperty('LINK_UPDATE_APP') || '').trim();
+  var link = propApi_('LINK_UPDATE_APP');
   if (!/^https:\/\/[^\s]+$/.test(link) || link.length > 500) link = '';
   var tiangApi = propApi_('TIANG_API_URL').replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._-]+)*$/i.test(tiangApi) || tiangApi.length > 200) tiangApi = '';
   var inspeksiApi = propApi_('INSPEKSI_API_URL').replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._-]+)*$/i.test(inspeksiApi) || inspeksiApi.length > 200) inspeksiApi = '';
-  var petaTileUrl = String(p.getProperty('PETA_TILE_URL') || '').trim();
+  var petaTileUrl = propApi_('PETA_TILE_URL');
   if (!/^https:\/\/[^\s]+$/.test(petaTileUrl) || petaTileUrl.length > 200 || petaTileUrl.indexOf('{z}') < 0 || petaTileUrl.indexOf('{x}') < 0 || petaTileUrl.indexOf('{y}') < 0) petaTileUrl = '';
-  var catatan = String(p.getProperty('CATATAN_UPDATE_APP') || '').replace(/[\x00-\x1f]+/g, ' ').trim().slice(0, 300);
-  var notif = String(p.getProperty('NOTIFIKASI_UPDATE_APP') || '').trim().toUpperCase() !== 'TIDAK';
-  return { server: VERSI_BACKEND_, minimum: min, linkUnduh: link, catatan: catatan, notifikasi: notif, tiangApi: tiangApi, inspeksiApi: inspeksiApi, petaTileUrl: petaTileUrl };
+  var petaOfflineUrl = propApi_('PETA_OFFLINE_URL');
+  if (!/^https:\/\/[^\s]+\.json$/.test(petaOfflineUrl) || petaOfflineUrl.length > 200) petaOfflineUrl = '';
+  var catatan = String(propApi_('CATATAN_UPDATE_APP')).replace(/[\x00-\x1f]+/g, ' ').trim().slice(0, 300);
+  var notif = propApi_('NOTIFIKASI_UPDATE_APP').toUpperCase() !== 'TIDAK';
+  return { server: VERSI_BACKEND_, minimum: min, linkUnduh: link, catatan: catatan, notifikasi: notif, tiangApi: tiangApi, inspeksiApi: inspeksiApi, petaTileUrl: petaTileUrl, petaOfflineUrl: petaOfflineUrl };
 }
 
 /** v0.81.1: HP di bawah versi minimum ditolak kalau WAJIB_VERSI_APP = YA. versiApp kosong = app lama (<= 0.80). */
 function cekVersiHp_(req, platform, nama) {
   if (platform !== 'MOBILE' || nama === 'ping' || nama === 'getUpdateApp' || nama === 'getUpdateAppPublik') return;   // v1.0.19: unduh update tetap boleh
-  if (String(PropertiesService.getScriptProperties().getProperty('WAJIB_VERSI_APP') || '').trim().toUpperCase() !== 'YA') return;
+  if (propApi_('WAJIB_VERSI_APP').toUpperCase() !== 'YA') return;
   var v = String(req.versiApp || '');
   var b = bandingVersi_(v, infoVersi_().minimum);
   if (b === null || b < 0) throw new SisiError_('UPDATE_APLIKASI_DULU', v || 'tanpa versi');
@@ -79,6 +83,13 @@ function cekVersiFitur_(req, platform, ep) {
 var APK_CACHE_ = 'apk:terbaru:v1';
 
 /** Versi x.y.z dari nama file APK (mis. 'SiSi-STG-1.0.19+193.apk' -> '1.0.19'). null = bukan APK berversi. */
+/** Nomor build (versionCode) dari nama berkas, mis. SiSi-1.1.5+291.apk -> 291; 0 bila tidak ada. 9 Des 2026 (Ketua):
+ *  dua APK boleh punya versi sama (1.1.5+287 dan 1.1.5+291); tanpa ini folder bisa memilih berkas lama. */
+function buildNamaApk_(nama) {
+  var m = /\+(\d{1,6})\b/.exec(String(nama || ''));
+  return m ? Number(m[1]) : 0;
+}
+
 function versiNamaApk_(nama) {
   var n = String(nama || '');
   if (!/\.apk$/i.test(n)) return null;
@@ -101,7 +112,8 @@ function apkTerbaru_() {
   while (it.hasNext()) {
     var f = it.next(), v = versiNamaApk_(f.getName());
     if (!v || (typeof f.isTrashed === 'function' && f.isTrashed())) continue;
-    if (!pilih || bandingVersi_(v, pilih.versi) > 0) pilih = { versi: v, file: f };
+    var b2 = buildNamaApk_(f.getName());
+    if (!pilih || bandingVersi_(v, pilih.versi) > 0 || (bandingVersi_(v, pilih.versi) === 0 && b2 > pilih.build)) pilih = { versi: v, build: b2, file: f };
   }
   if (!pilih) return null;
   var f2 = pilih.file, fid = String(f2.getId());

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  angkaIsian, cekAngka, cekKoordinat, dataSimpanBa, dataUbahBa, galatFileFoto, galatIsianBa, isianAwalBa, isianDariDetail, isianDariGardu, jenisGambarBytes, konstruksiSesudahBa, fotoKartuBa, kartuFotoBa, konstruksiMenurutKva,
-  lokasiJaringanBa, pilihanKvaBa, skalaFoto, slotFormBa,
+  angkaIsian, cekAngka, cekKoordinat, dataSimpanBa, dataUbahBa, galatFileFoto, galatIsianBa, isianAwalBa, isianDariDetail, isianDariGardu, jenisGambarBytes, konstruksiSesudahBa, fotoKartuBa, kartuFotoBa, konstruksiMenurutKva, lewatBatasBeton,
+  lokasiJaringanBa, pilihanKvaBa, skalaFoto, slotDetailBa, slotFormBa,
 } from '../src/baForm.js';
 
 test('penyulang / section gardu dicocokkan ke master jaringan: dropdown tidak menampilkan ID section mentah', () => {
@@ -81,13 +81,28 @@ test('v1.0.47 Penggantian / Pemeriksaan: data trafo dari Master Gardu, data kiri
   // Penggantian: trafo sesudah wajib, foto 2 nameplate wajib
   assert.equal(galatIsianBa('Penggantian Trafo', awal, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom, 'kvaSesudah');
   const ganti = { ...awal, kvaSesudah: '50', merkSesudah: 'Sintra', seriSesudah: 'X1', tahunSesudah: '2016' };
-  assert.equal(galatIsianBa('Penggantian Trafo', ganti, new Set(['NAMEPLATE'])).kolom, 'foto');
-  assert.equal(galatIsianBa('Penggantian Trafo', ganti, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])), null);
+  assert.equal(galatIsianBa('Penggantian Trafo', ganti, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom, 'konstruksiSesudah', 'konstruksi sesudah tidak terisi otomatis dari sebelum');
+  const pilih = { ...ganti, konstruksiSesudah: 'Cantol' };
+  assert.equal(galatIsianBa('Penggantian Trafo', pilih, new Set(['NAMEPLATE'])).kolom, 'foto');
+  assert.equal(galatIsianBa('Penggantian Trafo', pilih, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])), null);
   // 21 Nov 2026: penyulang / section SESUDAH di kartu sesudah, wajib; terisi dari gardu, dikirim sectionIdSesudah (bukan sectionId)
   assert.deepEqual([ganti.penyulangSesudah, ganti.sectionIdSesudah], ['Bikang', 's-1']);
-  assert.equal(galatIsianBa('Penggantian Trafo', { ...ganti, sectionIdSesudah: '' }, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom, 'sectionIdSesudah');
-  const dSes = dataSimpanBa('Penggantian Trafo', 'ba-2', { ...ganti, sectionIdSesudah: 's-2' });
-  assert.deepEqual([dSes.sectionIdSesudah, 'sectionId' in dSes], ['s-2', false]);
+  assert.equal(galatIsianBa('Penggantian Trafo', { ...pilih, sectionIdSesudah: '' }, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom, 'sectionIdSesudah');
+  const dSes = dataSimpanBa('Penggantian Trafo', 'ba-2', { ...pilih, sectionIdSesudah: 's-2' });
+  // penyulang / section SEBELUM juga bisa dikoreksi: wajib, dikirim sebagai sectionId (server: baris BA saja)
+  assert.deepEqual([dSes.sectionIdSesudah, dSes.sectionId], ['s-2', 's-1']);
+  assert.equal(galatIsianBa('Penggantian Trafo', { ...pilih, sectionId: '' }, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom, 'sectionId');
+  assert.equal(dataSimpanBa('Penggantian Trafo', 'ba-2', { ...pilih, sectionId: 's-9' }).sectionId, 's-9');
+  // Pengoperasian gardu Beton: Kepemilikan otomatis Non-PLN
+  const op = { ...isianAwalBa('2026-10-29'), kva: '400', konstruksi: 'Beton', kepemilikan: 'PLN' };
+  assert.equal(dataSimpanBa('Pengoperasian Trafo', 'ba-9', op).kepemilikan, 'Non-PLN');
+  assert.equal(dataSimpanBa('Pengoperasian Trafo', 'ba-9', { ...op, konstruksi: 'Cantol' }).kepemilikan, 'PLN');
+  // 23 Nov 2026: konstruksi sesudah Beton (> 250 kVA): Asal Trafo tidak diisi / tidak dikirim, Kepemilikan otomatis Non-PLN
+  const betonSes = { ...pilih, kvaSesudah: '400', asalTrafo: '', kepemilikan: 'PLN' };
+  assert.equal(galatIsianBa('Penggantian Trafo', betonSes, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom !== 'asalTrafo', true);
+  const dBeton = dataSimpanBa('Penggantian Trafo', 'ba-2', betonSes);
+  assert.deepEqual([dBeton.kepemilikan, 'asalTrafo' in dBeton], ['Non-PLN', false]);
+  assert.equal(galatIsianBa('Penggantian Trafo', { ...pilih, asalTrafo: '' }, new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH'])).kolom, 'asalTrafo');
   let d = dataSimpanBa('Penggantian Trafo', 'ba-2', ganti);
   assert.deepEqual([d.garduId, d.kvaSesudah, d.phbDiganti, d.merkPhbSesudah, d.jurusanSesudah, d.asalTrafo], ['g-1', 50, false, 'MZM', 2, 'Gudang UP3 (Rekondisi)']);
   d = dataSimpanBa('Penggantian Trafo', 'ba-2', { ...ganti, phbDiganti: true, merkPhbSesudah: 'Baru', jurusanSesudah: '4' });
@@ -198,7 +213,7 @@ test('BA kubikel: isian mode ubah dari getBaGardu (konstruksi sesudah, kubikel d
     merkKubikelIncomingSesudah: 'Siemens', tahunKubikelIncomingSesudah: 2026, seriKubikelOutgoing: '' } };
   const i = isianDariDetail(d, '2026-11-19');
   assert.deepEqual([i.konstruksiSesudah, i.kubikelDiganti, i.merkKubikelIncoming, i.tahunKubikelIncoming, i.merkKubikelIncomingSesudah, i.tahunKubikelIncomingSesudah, i.seriKubikelOutgoing],
-    ['', true, 'ABB', '2020', 'Siemens', '2026', '']);
+    ['Beton', true, 'ABB', '2020', 'Siemens', '2026', '']);
   assert.equal(isianDariDetail({ konstruksi: 'Portal', kubikel: { konstruksiSesudah: 'Beton' } }, '2026-11-19').konstruksiSesudah, 'Beton');
   assert.equal(isianDariDetail({ konstruksi: 'Portal' }, '2026-11-19').kubikelDiganti, false, 'BA lama tanpa kubikel');
 });
@@ -207,8 +222,13 @@ test('Penggantian: konstruksi sesudah mengikuti kapasitas sesudah (> 250 kVA Bet
   const k = (kvaSesudah, konstruksi, konstruksiSesudah = '') => konstruksiSesudahBa({ kvaSesudah, konstruksi, konstruksiSesudah });
   assert.equal(k('315', 'Portal'), 'Beton');
   assert.equal(k('1250', 'Cantol', 'Cantol'), 'Beton', 'pilihan lama diabaikan di atas 250');
-  assert.equal(k('250', 'Portal'), 'Portal', '250 kVA masih Portal / Cantol');
-  assert.equal(k('160', 'Cantol'), 'Cantol', 'bawaan = konstruksi sebelum');
+  assert.equal(k('250', 'Portal'), '', '250 kVA masih Portal / Cantol: wajib dipilih');
+  assert.equal(k('250', 'Portal', 'Portal'), 'Portal');
+  assert.equal(k('160', 'Cantol'), '', 'tanpa bawaan dari konstruksi sebelum: wajib dipilih');
+  assert.equal(lewatBatasBeton('160', '300'), true);
+  assert.equal(lewatBatasBeton('300', '160'), true);
+  assert.equal(lewatBatasBeton('100', '160'), false);
+  assert.equal(lewatBatasBeton('', '160'), false);
   assert.equal(k('160', 'Cantol', 'Portal'), 'Portal', 'boleh pindah Portal <-> Cantol');
   assert.equal(k('100', 'Beton'), '', 'dari Beton turun ke <= 250: wajib dipilih');
   assert.equal(k('100', 'Beton', 'Cantol'), 'Cantol');
@@ -239,7 +259,7 @@ test('foto tampil di kartu datanya: trafo, PHB-TR, kubikel per arah; sisanya di 
 
 test('Penggantian: asal Eks Bongkaran Gardu Lain = nomor gardu asal dari Master Gardu', () => {
   const isi = { ...isianAwalBa('2026-11-21'), ...isianDariGardu(GARDU), petugas1Id: 'p1', kvaSesudah: '100', merkSesudah: 'Sintra', seriSesudah: 'X',
-    tahunSesudah: '2026', asalTrafo: 'Eks Bongkaran Gardu Lain' };
+    tahunSesudah: '2026', konstruksiSesudah: 'Cantol', asalTrafo: 'Eks Bongkaran Gardu Lain' };
   const f = new Set(['NAMEPLATE', 'NAMEPLATE_SESUDAH']);
   assert.equal(galatIsianBa('Penggantian Trafo', isi, f).kolom, 'asalGardu');
   assert.equal(dataSimpanBa('Penggantian Trafo', 'b', { ...isi, asalGardu: 'TB0012' }).asalTrafo, 'TB0012');
@@ -285,4 +305,16 @@ test('21 Nov 2026: Relokasi Trafo + Pembongkaran: slot foto (nameplate wajib), c
   const i = isianDariDetail({ konstruksi: 'Portal', alamatSesudah: 'Jl. Baru', koordinatSesudah: '-3.02, 106.47', sectionIdSesudah: 's-2',
     alasanBongkar: 'A', lokasiPenyimpanan: 'B' }, '2026-11-21');
   assert.deepEqual([i.alamatSesudah, i.koordinatSesudah, i.sectionIdSesudah, i.alasanBongkar, i.lokasiPenyimpanan], ['Jl. Baru', '-3.02, 106.47', 's-2', 'A', 'B']);
+});
+
+test('detail BA: foto mengikuti slot form (non-Beton tanpa kubikel, Beton tanpa PHB-TR), foto tersimpan di luar itu tetap tampil', () => {
+  const nama = (j, d) => slotDetailBa(j, d).map(([s]) => s);
+  const portal = nama('Pengoperasian Trafo', { konstruksi: 'Portal', foto: [] });
+  assert.ok(portal.includes('BOX_PHB') && !portal.some((s) => s.includes('KUBIKEL')));
+  const beton = nama('Pengoperasian Trafo', { konstruksi: 'Beton', foto: [] });
+  assert.ok(beton.includes('FOTO_KUBIKEL_INCOMING') && !beton.includes('BOX_PHB') && !beton.includes('NAMEPLATE_PHB'));
+  assert.ok(nama('Pengoperasian Trafo', { konstruksi: 'Portal', foto: ['FOTO_KUBIKEL_INCOMING'] }).includes('FOTO_KUBIKEL_INCOMING'), 'foto tersimpan tidak disembunyikan');
+  const ganti = nama('Penggantian Trafo', { konstruksi: 'Portal', foto: [] });
+  assert.ok(!ganti.some((s) => s.includes('KUBIKEL') || s === 'BOX_PHB_SESUDAH'), 'penggantian tanpa ganti PHB / kubikel: slot sesudah disembunyikan');
+  assert.deepStrictEqual(nama('Pemeriksaan Trafo', { foto: [] }).length, 7);
 });

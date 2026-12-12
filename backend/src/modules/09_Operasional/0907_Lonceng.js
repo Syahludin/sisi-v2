@@ -28,15 +28,14 @@ function batasLonceng_() {
   return tglJakarta_(new Date(Date.now() - LONCENG_HARI_ * 864e5));
 }
 
-var LONCENG_CACHE_DETIK_ = 60;   // v1.0.20: lonceng dimuat tiap 3 menit per HP, isi sheet dibaca paling sering tiap 60 detik
+var LONCENG_CACHE_DETIK_ = 60;   // v1.0.20: lonceng admin (P0 + temuan) dibaca ulang paling sering tiap 60 detik
 
 function kunciLihatLonceng_(userId) { return 'lonceng-lihat:v1:' + userId; }
-function kunciItemTimLonceng_(timId) { return 'lonceng-item:v1:tim:' + timId; }
-
-/** v1.0.20: WO dikirim / dipindah / ditarik = daftar lonceng tim terkait dihitung ulang (tidak menunggu cache habis). */
-function hapusCacheLoncengTim_(timIds) {
-  hapusCache_((timIds || []).filter(String).map(function (t) { return kunciItemTimLonceng_(t); }));
-}
+/**
+ * Review Minggu 22 Nov 2026: item tim hanya dari tab temuan, jadi kuncinya memakai revisi WO (naik di setiap tulis tab itu, termasuk
+ * teruskan / pindah / tarik WO) dan umurnya sama dengan cache getWoTim. Dulu 60 dtk + hapus manual di teruskan / pindah / tarik.
+ */
+function kunciItemTimLonceng_(timId) { return 'lonceng-item:v2:tim:' + timId + ':' + revTabel_(WO_REV_PROP_); }
 
 /** Kunci yang sudah dilihat akun ini. Tab belum ada = kosong. */
 function dilihatLonceng_(userId) {
@@ -63,7 +62,7 @@ function itemP0Lonceng_(batas) {
 
 /** Admin: temuan baru dari petugas inspeksi (bukan input admin sendiri). */
 function itemTemuanLonceng_(batas) {
-  return tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.filter(function (t) {
+  return barisInspeksi_(INSJAR_SHEET_.TEMUAN).filter(function (t) {
     return t.temuan_id && String(t.sumber) !== 'ADMIN' && tglInsJar_(t) >= batas;
   }).map(function (t) {
     return { kunci: 'TEMUAN:' + t.temuan_id, jenis: 'TEMUAN', judul: 'Temuan baru: ' + String(t.jenis_temuan || 'Temuan').trim(),
@@ -74,7 +73,7 @@ function itemTemuanLonceng_(batas) {
 
 /** Tim: WO yang dikirim admin ke tim ini (masih Terkirim). */
 function itemWoLonceng_(sesi) {
-  return tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.filter(function (t) {
+  return barisInspeksi_(INSJAR_SHEET_.TEMUAN).filter(function (t) {
     return String(t.tim_tindak_lanjut_id || '') === String(sesi.timId) && String(t.status_wo) === WO_STATUS_.kirim;
   }).map(function (t) {
     return { kunci: 'WO:' + t.temuan_id + ':' + String(t.waktu_diteruskan || ''), jenis: 'WO',
@@ -90,7 +89,7 @@ function itemLonceng_(sesi) {
   var urut = function (item) { return item.sort(function (a, b) { return String(b.waktu).localeCompare(String(a.waktu)); }).slice(0, LONCENG_MAKS_); };
   if (sesi.role === 'PETUGAS') {
     if (!adaMenuLonceng_(sesi, 'OPS_WO_TIM') || !sesi.timId) return [];
-    return cacheJson_(kunciItemTimLonceng_(sesi.timId), LONCENG_CACHE_DETIK_, function () {
+    return cacheJson_(kunciItemTimLonceng_(sesi.timId), WO_TIM_CACHE_DETIK_, function () {
       return urut(bagianKalender_(function () { return itemWoLonceng_(sesi); }));
     });
   }

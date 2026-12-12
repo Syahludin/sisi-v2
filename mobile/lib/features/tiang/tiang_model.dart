@@ -50,6 +50,17 @@ class Sirkuit {
   double? angka(String k) => _n(d[k]);
   String get id => teks('sirkuitId');
   String get induk => teks('indukTiangId');
+  String get penyulang => teks('penyulang');
+
+  /// Peralatan tingkat PENYULANG (id) + nama + keterangan (aturan v19-7).
+  List<String> get peralatan => [for (final x in (d['peralatan'] as List? ?? const [])) _t(x)].where((x) => x.isNotEmpty).toList();
+  List<String> get peralatanNama => [for (final x in (d['peralatanNama'] as List? ?? const [])) _t(x)].where((x) => x.isNotEmpty).toList();
+  String get peralatanKeterangan => teks('peralatanKeterangan');
+  bool get peralatanTurunan => d['peralatanTurunan'] == true;
+  bool get peralatanPerluCek => d['peralatanPerluCek'] == true;
+
+  /// Switching tercatat di master switching lewat switching_di_tiang.
+  bool get adaSwitching => d['adaSwitching'] == true || teks('switchingDiTiang').isNotEmpty;
 }
 
 class Tiang {
@@ -63,6 +74,36 @@ class Tiang {
 
   /// Nomor berformat baru (PLS0001.C0215.B0071A) yang ditetapkan admin; kosong = belum bernomor. [nama] tetap nomor ITB / GIS.
   String get nomorTiang => teks('nomorTiang');
+  String get nomorLama => teks('nomorLama');
+  /// Nomor yang ditampilkan: nomor baru bila ada, selain itu nomor lama.
+  String get nomorTampil => nomorTiang.isNotEmpty ? nomorTiang : nomorLama;
+
+  /// Peralatan tingkat TIANG saja (GSW / IGSW); server lama tanpa kunci ini = semua peralatan tiang.
+  List<String> get peralatanTiang => d.containsKey('peralatanTiang')
+      ? [for (final x in (d['peralatanTiang'] as List? ?? const [])) _t(x)].where((x) => x.isNotEmpty).toList()
+      : peralatan;
+
+  /// Peralatan penyulang [penyulang] beserta kategorinya (Arrester / Switching / Gardu).
+  Set<String> peralatanPenyulang(String penyulang) {
+    final s = sirkuitPenyulang(penyulang);
+    if (s == null) return kategoriPeralatan(peralatanNama);
+    final nama = s.d.containsKey('peralatanNama') ? s.peralatanNama : peralatanNama;
+    return kategoriPeralatan(nama, adaSwitching: s.adaSwitching);
+  }
+
+  /// Tiang dicatat tidak ditemukan oleh petugas inspeksi, menunggu cek admin.
+  bool get perluCekLapangan => d['perluCekLapangan'] == true;
+
+  /// Akurasi GPS yang dicatat server (meter); null = tidak diketahui.
+  double? get akurasiM => _n(d['akurasiM']);
+
+  /// Penyulang terdaftar (urut sirkuit, tanpa kembar).
+  List<String> get daftarPenyulang => [for (final p in sirkuit.map((s) => s.penyulang).toSet()) if (p.isNotEmpty) p];
+
+  Sirkuit? sirkuitPenyulang(String penyulang) => sirkuit.where((s) => s.penyulang == penyulang).firstOrNull;
+
+  /// Usulan perubahan menunggu admin (null = tidak ada).
+  UsulanTiang? get usulan => d['usulan'] is Map ? UsulanTiang(Map<String, dynamic>.from(d['usulan'] as Map)) : null;
   String get nomorUsulan => teks('nomorUsulan');
   bool get perluReview => d['perluReview'] == true;
 
@@ -275,6 +316,10 @@ class IsianSirkuit {
   IsianSirkuit({this.id = ''});
   String id;
   final Map<String, String> t = {for (final k in _kolomSirkuit) k: ''};
+
+  /// Peralatan di penyulang ini (id master tingkat PENYULANG) + keterangan bebas (aturan v19-7).
+  List<String> peralatan = [];
+  String peralatanKeterangan = '';
   num? ukuranMm2;
 
   /// Induk usulan (hasil migrasi ITB atau tiang sebelumnya): memilih induk lain = Diganti, tetap = harus ditekan Induk Benar.
@@ -288,6 +333,9 @@ class IsianSirkuit {
     }
     if (!posisiSirkuit.any((p) => p.$1 == i.t['posisi'])) i.t['posisi'] = ''; // posisi lama (Kiri / Kanan) dipilih ulang
     i.ukuranMm2 = s.angka('ukuranMm2');
+    // 11 Des 2026: peralatan penyulang yang sudah tercatat ikut ke isian (dulu kosong, sehingga usulan / simpan mengirim [] dan bisa mengosongkan data)
+    i.peralatan = [...s.peralatan];
+    i.peralatanKeterangan = s.peralatanKeterangan;
     return i;
   }
 
@@ -375,12 +423,14 @@ class IsianSirkuit {
         for (final k in _kolomSirkuit)
           if (t[k]!.trim().isNotEmpty) k: t[k]!.trim(),
         if (ukuranMm2 != null) 'ukuranMm2': ukuranMm2,
+        'peralatan': [...peralatan],
+        if (peralatanKeterangan.trim().isNotEmpty) 'peralatanKeterangan': peralatanKeterangan.trim(),
       };
 }
 
 /// Isian form verifikasi satu tiang (atau tiang baru dari lapangan bila [tiang] null).
 class IsianTiang {
-  IsianTiang(this.tiang, {String kode = '', List<IsianSirkuit>? contoh, this.petugas = false})
+  IsianTiang(this.tiang, {String kode = '', List<IsianSirkuit>? contoh, this.petugas = false, this.usulan = false})
       : kode = tiang?.teks('kode') ?? kode,
         status = '' {
     final t = tiang;
@@ -413,11 +463,22 @@ class IsianTiang {
       refSesudahId = t.teks('refSesudahId');
     }
     // data awal petugas: kelengkapan diperiksa seperti Terverifikasi; server memaksa status DATA_AWAL dan mengabaikan nomor tiang
-    if (petugas) status = 'TERVERIFIKASI';
+    if (petugas || usulan) status = 'TERVERIFIKASI';
   }
 
   /// true = form petugas (kirim data awal): tanpa hasil verifikasi dan nama / nomor tiang.
   final bool petugas;
+
+  /// 10 Des 2026 (Ketua): form petugas dipangkas jadi tiga isian (foto tiang, foto konstruksi, titik otomatis) —
+  /// field fisik/ukuran/sisi/peralatan/penyulang tidak diperiksa.
+  bool ringkasPetugas = false;
+
+  /// 3 Des 2026: usulan perubahan tiang (kirimUsulanTiang): isian sama dengan data awal + alasan wajib; foto & status tidak dikirim.
+  final bool usulan;
+  String alasan = '';
+
+  /// Isian HP yang tertahan (layar Pilih Data yang Dipakai): dicatat server di catatan perubahan.
+  String versiHp = '';
 
   /// Nomor berformat baru, hanya diisi admin (usulan sistem boleh diubah). Kosong = tidak diubah. Petugas tidak mengirimnya.
   String nomorTiang = '';
@@ -514,7 +575,8 @@ class IsianTiang {
   Map<String, String> cek(List<String> penyulang, [Set<String> fotoAda = const {}]) {
     final g = <String, String>{};
     if (!statusDipilih) g['status'] = 'Pilih hasil verifikasi.';
-    if (baru && !petugas && nama.trim().isEmpty) g['nama'] = 'Nama tiang wajib diisi.';
+    if (usulan && alasan.trim().isEmpty) g['alasan'] = 'Alasan perubahan wajib diisi.';
+    if (baru && !petugas && !usulan && nama.trim().isEmpty) g['nama'] = 'Nama tiang wajib diisi.';
     if (petugas && tiangBaru) {
       if (kategori == null) g['kategori'] = 'Pilih kategori tiang.';
       if (kategori == KategoriTiang.lainnya && kategoriLain.trim().isEmpty) g['kategoriLain'] = 'Isi kategori tiang lain-lain.';
@@ -528,7 +590,8 @@ class IsianTiang {
     if (uraiKoordinat(koordinat) == null) g['koordinat'] = 'Koordinat tiang wajib diisi. Ambil dengan GPS atau pilih di peta.';
     if (perluDasar && dasarKoordinat.isEmpty) g['dasar'] = 'Selisih koordinat lebih dari ${toleransiKoordinatM.round()} m: pilih koordinat yang dipakai.';
     final fotoKurang = [for (final (slot, label) in slotFotoTiang) if (!fotoAda.contains(slot)) label];
-    if (fotoKurang.isNotEmpty) g['foto'] = 'Foto wajib diambil: ${fotoKurang.join(', ')}.';
+    if (fotoKurang.isNotEmpty && !usulan) g['foto'] = 'Foto wajib diambil: ${fotoKurang.join(', ')}.';
+    if (ringkasPetugas) return g;
     if (jenis.isEmpty) g['jenis'] = 'Pilih jenis tiang.';
     if (ukuran.isEmpty) g['ukuran'] = 'Pilih ukuran tiang.';
     if (sisiJalan.isEmpty) g['sisi'] = 'Pilih lokasi sisi tiang.';
@@ -545,7 +608,23 @@ class IsianTiang {
     return g;
   }
 
-  Map<String, dynamic> payload() => {
+  Map<String, dynamic> payload() => usulan
+      ? {
+          'tiangId': tiang!.id,
+          'alasan': alasan.trim(),
+          if (versiHp.trim().isNotEmpty) 'versiHp': versiHp.trim(),
+          'koordinat': koordinat.trim(),
+          if (perluDasar && dasarKoordinat.isNotEmpty) 'dasarKoordinat': dasarKoordinat,
+          if (sumberKoordinat == 'PETA') 'sumberKoordinat': 'PETA',
+          if (akurasiM != null && sumberKoordinat != 'PETA') 'akurasiM': double.parse(akurasiM!.toStringAsFixed(1)),
+          if (jenis.isNotEmpty) 'jenisTiang': jenis,
+          if (ukuran.isNotEmpty) 'ukuranTiang': ukuran,
+          if (sisiJalan.isNotEmpty) 'sisiJalan': sisiJalan,
+          'peralatan': peralatan,
+          if (peralatanKeterangan.trim().isNotEmpty) 'peralatanKeterangan': peralatanKeterangan.trim(),
+          'sirkuit': [for (final s in sirkuit) s.payload()],
+        }
+      : {
         if (!baru && !sementara) 'tiangId': tiang!.id,
         if (!baru && !sementara) 'revision': tiang!.revision,
         if ((baru || sementara) && !(petugas && baru)) 'nama': baru ? nama.trim() : tiang!.nama,
@@ -709,4 +788,60 @@ class ItemAntrean {
   String get judul => teks('nomorUsulan').isNotEmpty ? teks('nomorUsulan') : (teks('nama').isNotEmpty ? teks('nama') : id);
   bool get baru => d['perluReview'] == true;
   KategoriTiang? get kategori => KategoriTiang.dariKode(teks('kategoriTiang'));
+
+  /// Usulan perubahan dari petugas inspeksi (menunggu keputusan admin) dan tanda tiang tidak ditemukan.
+  UsulanTiang? get usulan => d['usulan'] is Map ? UsulanTiang(Map<String, dynamic>.from(d['usulan'] as Map)) : null;
+  bool get perluCekLapangan => d['perluCekLapangan'] == true;
+
 }
+
+
+/// Usulan perubahan data tiang dari petugas yang menunggu admin (kolom usulan_* di server).
+class UsulanTiang {
+  UsulanTiang(Map<String, dynamic> j)
+      : oleh = _t(j['oleh']),
+        pada = _t(j['pada']),
+        alasan = _t(j['alasan']),
+        beda = [for (final x in (j['beda'] as List? ?? const [])) _t(x)].where((x) => x.isNotEmpty).toList(),
+        data = j['data'] is Map ? Map<String, dynamic>.from(j['data'] as Map) : const {};
+  final String oleh, pada, alasan;
+  final List<String> beda;
+  final Map<String, dynamic> data;
+}
+
+/// Penyulang untuk daftar tiang Inspeksi: nama + jumlah tiang aktif penyulang itu.
+class PenyulangInspeksi {
+  PenyulangInspeksi(Map<String, dynamic> d)
+      : nama = _t(d['nama']),
+        jumlah = (d['jumlah'] as num?)?.toInt() ?? 0;
+  final String nama;
+  final int jumlah;
+}
+
+/// Kategori peralatan untuk item Papan Periksa / komponen suhu: nama master dicocokkan menurut makna.
+Set<String> kategoriPeralatan(Iterable<String> nama, {bool adaSwitching = false}) {
+  final hasil = <String>{};
+  for (final n in nama) {
+    final x = n.trim();
+    if (x.isEmpty) continue;
+    hasil.add(x);
+    if (RegExp(r'arrester|\bLA\b', caseSensitive: false).hasMatch(x)) hasil.add('Arrester');
+    if (RegExp(r'switching|\bLBS\b|load\s*break|recloser|sectionali[sz]er|\bABSW?\b|\bDS\b|pemisah', caseSensitive: false).hasMatch(x)) hasil.add('Switching');
+    if (RegExp(r'gardu|trafo', caseSensitive: false).hasMatch(x)) hasil.add('Gardu');
+  }
+  if (adaSwitching) hasil.add('Switching');
+  return hasil;
+}
+
+/// Koordinat yang SUDAH ada di tiang dibuka lagi di form, apa pun sumbernya; sumber 'peta' tetap 'PETA'.
+({String teks, double? akurasi, String sumber})? koordinatAwalTiang(Tiang? t) {
+  if (t == null || !t.adaTitik) return null;
+  final sumber = t.teks('sumberKoordinat').toLowerCase();
+  return (teks: '${t.lat}, ${t.lng}', akurasi: t.akurasiM, sumber: sumber == 'peta' ? 'PETA' : '');
+}
+
+
+/// Pola nomor tiang baru (spec 2026-12-09 §1, sama dengan server): utama TOKEN.NNNN, cabang TOKEN.NNNN-A.NNNN, akhiran huruf = tiang sisip.
+final polaNomorBaru = RegExp(r'^[A-Z][A-Z0-9]{2,11}\.\d{4}(?:-[A-D]\.\d{4})?(?:[A-Z]{1,2})?$');
+
+/// Pola nomor lama (masa transisi, tetap terbaca): awalan 3 huruf + 4 angka, lalu .C#### / .B####.

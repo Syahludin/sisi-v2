@@ -16,7 +16,10 @@ void main() {
               {'idBaris': 'm1'},
             ],
             'grounding': [
-              {'idBaris': 'g1', 'foto': {'SEBELUM': 'L1', 'SESUDAH': ''}},
+              {
+                'idBaris': 'g1',
+                'foto': {'SEBELUM': 'L1', 'SESUDAH': ''}
+              },
             ],
             'pemerataan': <dynamic>[],
           },
@@ -31,7 +34,10 @@ void main() {
       {
         'realisasiId': 'r1',
         'temuan': [
-          {'temuanId': 't1', 'foto': {'TEMUAN': 'a', 'TIANG': 'b'}},
+          {
+            'temuanId': 't1',
+            'foto': {'TEMUAN': 'a', 'TIANG': 'b'}
+          },
           {'temuanId': 't2', 'foto': <String, dynamic>{}},
         ],
       },

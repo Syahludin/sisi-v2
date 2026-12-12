@@ -10,7 +10,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 
 require_once __DIR__ . '/tiang_nomor.php';
 
-const SKEMA_TIANG_VERSI = '6';   // 1 Des 2026: kolom peralatan_tiang + peralatan_keterangan
+const SKEMA_TIANG_VERSI = '11';   // 10 Des 2026: foto tiang/konstruksi kiriman petugas inspeksi (waktu + nama pengganti)   // 9 Des 2026: penamaan tiang baru (tiang_penyulang, tiang_jalur_nomor, nomor_lama, nomor_kunci unik)   // 8 Des 2026: tabel tiang_pengguna (nama pengguna untuk tampilan admin; dulu tampil hash)   // 3 Des 2026 (lanjutan): usulan perubahan tiang + peralatan per penyulang (7: perlu_cek_lapangan)
 const TIANG_BODY_MAKS = 6 * 1024 * 1024;   // data + 2 foto (batas keras 2 MB per foto sebelum base64)
 const TIANG_LAJU_MENIT = 120;
 
@@ -22,11 +22,21 @@ const TIANG_KOLOM = [
         'foto_tiang_id', 'foto_kepala_id', 'tanda_cek', 'status_verifikasi', 'verifikasi_terakhir', 'diverifikasi_oleh',
         'aktif', 'revision', 'diubah_pada', 'diubah_oleh', 'sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir',
         'nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id', 'ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada',
-        'peralatan_tiang', 'peralatan_keterangan'],
+        'peralatan_tiang', 'peralatan_keterangan',
+        // 3 Des 2026: YA bila petugas mencatat tiang tidak ditemukan (inspeksi tiang); admin memverifikasi
+        'perlu_cek_lapangan',
+        // 3 Des 2026 (aturan v19 / Ketua 2 Des): usulan perubahan data tiang terverifikasi dari petugas, menunggu keputusan admin.
+        // usulan_data = isian lengkap (JSON, bentuk kiriman kirimUsulanTiang); data lama tetap berlaku sampai disetujui.
+        'usulan_data', 'usulan_oleh', 'usulan_pada', 'usulan_alasan',
+        // 8 Des 2026 (Ketua): nama petugas pengirim data awal / usulan, supaya admin tidak melihat nilai hash. Diisi otomatis
+        // dari tiket (nm) saat petugas mengirim; data lama tetap kosong sampai penggunanya mengirim lagi.
+        'data_awal_nama', 'usulan_oleh_nama'],
     'tiang_sirkuit' => ['sirkuit_id', 'tiang_id', 'penyulang', 'posisi', 'induk_tiang_id', 'gawang_m', 'peran_titik',
         'section_id', 'segmen_id', 'segmen_aset', 'switching_id', 'switching_di_tiang',
         'jenis_kabel', 'ukuran_mm2', 'penghantar_id', 'tanda_cek_gawang', 'status_verifikasi',
-        'aktif', 'revision', 'diubah_pada', 'diubah_oleh', 'induk_status', 'induk_keterangan', 'switching_keterangan', 'konstruksi_id'],
+        'aktif', 'revision', 'diubah_pada', 'diubah_oleh', 'induk_status', 'induk_keterangan', 'switching_keterangan', 'konstruksi_id',
+        // 3 Des 2026 (aturan v19-7 / v21-J): peralatan tingkat PENYULANG (Arrester, Gardu, Switching, Lainnya) per sirkuit, id dipisah '|'
+        'peralatan_sirkuit', 'peralatan_keterangan'],
     'tiang_segmen' => ['segmen_id', 'nama', 'penyulang', 'section_id', 'urutan', 'induk_segmen_id',
         'awal_jenis', 'awal_nama', 'awal_switching_id', 'awal_gardu_id', 'akhir_jenis', 'akhir_nama', 'akhir_switching_id', 'akhir_gardu_id',
         'segmen_itb', 'tiang_awal_id', 'tiang_akhir_id', 'panjang_m', 'jumlah_tiang', 'jumlah_terverifikasi', 'status_verifikasi', 'catatan',
@@ -46,11 +56,14 @@ const TIANG_KOLOM = [
     'tiang_ukuran' => ['ukuran_id', 'nama', 'keterangan', 'urutan', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
     'tiang_pemetaan' => ['pemetaan_id', 'kolom_logis', 'alias', 'wajib', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
     'tiang_awalan' => ['awalan', 'penyulang', 'aktif', 'revision', 'diubah_pada', 'diubah_oleh'],
+    // 8 Des 2026: peta id pengguna (hash) -> nama, diisi dari tiket setiap ada permintaan bertiket
+    'tiang_pengguna' => ['user_id', 'nama', 'tim_id', 'tim_nama', 'diperbarui'],
 ];
 
 const TIANG_KUNCI = [
     'tiang_tiang' => ['tiang_id'], 'tiang_sirkuit' => ['sirkuit_id'], 'tiang_segmen' => ['segmen_id'], 'tiang_switching' => ['switching_id'],
     'tiang_jaringan' => ['section_id'], 'tiang_konstruksi' => ['konstruksi_id'], 'tiang_ukuran' => ['ukuran_id'], 'tiang_pemetaan' => ['pemetaan_id'], 'tiang_awalan' => ['awalan'],
+    'tiang_pengguna' => ['user_id'],
 ];
 
 const TIANG_INDEKS = [
@@ -64,7 +77,7 @@ const TIANG_DOUBLE = ['lat_aset', 'lng_aset', 'lat', 'lng', 'lat_gis', 'lng_gis'
     'tahun_pasang', 'rating_kv', 'rating_a', 'kapasitas_putus_ka'];
 const TIANG_INT = ['revision', 'urutan', 'jumlah_sirkuit', 'jumlah_tiang', 'jumlah_terverifikasi'];
 const TIANG_BOOL = ['aktif', 'wajib', 'titik_hubung', 'bisa_trip', 'catat_gangguan', 'baca_arus', 'baca_tegangan', 'terhubung_scada'];
-const TIANG_TEKS_PANJANG = ['keterangan_sumber', 'catatan', 'keterangan', 'induk_keterangan', 'switching_keterangan'];
+const TIANG_TEKS_PANJANG = ['keterangan_sumber', 'catatan', 'keterangan', 'induk_keterangan', 'switching_keterangan', 'usulan_data', 'usulan_alasan'];
 
 /** Tipe kolom: id (*_id selain foto_*) VARCHAR(40); *_pada / verifikasi_terakhir VARCHAR(30) ISO; selebihnya VARCHAR(120). */
 function tipeKolomTiang(string $k, bool $mysql): string
@@ -114,6 +127,28 @@ function skemaTiang(PDO $pdo): void
     $pdo->exec('CREATE TABLE IF NOT EXISTS tiang_cabut (user_id VARCHAR(40) NOT NULL PRIMARY KEY, sejak VARCHAR(30) NOT NULL)' . $akhir);
     $pdo->exec('CREATE TABLE IF NOT EXISTS tiang_laju (user_id VARCHAR(40) NOT NULL, menit INT NOT NULL, jumlah INT NOT NULL, PRIMARY KEY (user_id, menit))' . $akhir);
     if (!$mysql) $pdo->exec('CREATE INDEX IF NOT EXISTS ix_tiang_foto_arsip ON tiang_foto (diarsip_pada)');
+    // 9 Des 2026: penamaan tiang baru. Token penyulang dan nomor jalur dibekukan; nomor_lama/nomor_kunci hanya diisi server
+    // (di luar TIANG_KOLOM supaya header sheet tidak berubah).
+    $pdo->exec('CREATE TABLE IF NOT EXISTS tiang_penyulang (token VARCHAR(12) NOT NULL PRIMARY KEY, nama VARCHAR(80) NOT NULL, dibuat_pada VARCHAR(30) NOT NULL)' . $akhir);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS tiang_jalur_nomor (kode_jalur VARCHAR(12) NOT NULL PRIMARY KEY, token_penyulang VARCHAR(12) NOT NULL, nomor CHAR(4) NOT NULL)' . $akhir);
+    // 10 Des 2026 (Ketua): foto dari tim inspeksi MENGGANTIKAN acuan db_Tiang; waktu + nama pengganti dicatat untuk catatan di web.
+    foreach (['foto_tiang_pada' => 'VARCHAR(30)', 'foto_kepala_pada' => 'VARCHAR(30)', 'foto_tiang_oleh' => 'VARCHAR(120)', 'foto_kepala_oleh' => 'VARCHAR(120)'] as $k => $tipe) {
+        $ada = $mysql ? $pdo->query('SHOW COLUMNS FROM tiang_tiang')->fetchAll(PDO::FETCH_COLUMN, 0)
+            : $pdo->query("PRAGMA table_info(tiang_tiang)")->fetchAll(PDO::FETCH_COLUMN, 1);
+        if (!in_array($k, $ada, true)) $pdo->exec("ALTER TABLE tiang_tiang ADD COLUMN $k $tipe NULL");
+    }
+    foreach (['nomor_lama' => 'VARCHAR(120)', 'nomor_kunci' => 'VARCHAR(60)'] as $k => $tipe) {
+        $ada = $mysql ? $pdo->query('SHOW COLUMNS FROM tiang_tiang')->fetchAll(PDO::FETCH_COLUMN, 0)
+            : $pdo->query('PRAGMA table_info(tiang_tiang)')->fetchAll(PDO::FETCH_COLUMN, 1);
+        if (!in_array($k, $ada, true)) $pdo->exec("ALTER TABLE tiang_tiang ADD COLUMN $k $tipe NULL");
+    }
+    if ($mysql) {
+        if (!$pdo->query("SHOW INDEX FROM tiang_tiang WHERE Key_name = 'ux_tiang_nomor_kunci'")->fetch()) {
+            $pdo->exec('ALTER TABLE tiang_tiang ADD UNIQUE INDEX ux_tiang_nomor_kunci (nomor_kunci)');
+        }
+    } else {
+        $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS ux_tiang_nomor_kunci ON tiang_tiang (nomor_kunci)');
+    }
     $pdo->prepare('DELETE FROM sinkron_info WHERE modul = ?')->execute(['skema_tiang']);
     $pdo->prepare('INSERT INTO sinkron_info (modul, isi) VALUES (?, ?)')->execute(['skema_tiang', SKEMA_TIANG_VERSI]);
 }
@@ -135,6 +170,41 @@ function angka($v): int|float|null
 function aktif($v): bool
 {
     return $v === true || $v === 1 || $v === '1' || strtoupper(trim((string)$v)) === 'TRUE';
+}
+
+/** Aktif bila kolom kosong/NULL (baris baru yang belum diisi), nonaktif hanya bila ditandai jelas FALSE/TIDAK/0.
+ *  9 Des 2026 (Ketua): baris master ukuran baru kadang disalin tanpa kolom `aktif` -> jangan hilang dari pilihan. */
+function aktifAtauKosong($v): bool
+{
+    if ($v === null || $v === '') return true;
+    $t = strtoupper(trim((string)$v));
+    return !in_array($t, ['FALSE', 'TIDAK', '0', 'NO'], true) && ($v === true || $v === 1 || $v === '1' || $t === 'TRUE');
+}
+
+/** Catat nama pengguna dari tiket (nm / tn) supaya tampilan admin memakai nama, bukan id hash. Gagal tidak menghalangi aksi. */
+function catatPenggunaTiang(PDO $pdo, array $tiket): void
+{
+    $id = teks($tiket['u'] ?? null);
+    $nama = trim(teks($tiket['nm'] ?? null));
+    if ($id === '' || $nama === '') return;
+    $mysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    $sql = 'INSERT INTO tiang_pengguna (user_id, nama, tim_id, tim_nama, diperbarui) VALUES (?, ?, ?, ?, ?) '
+        . ($mysql ? 'ON DUPLICATE KEY UPDATE nama = VALUES(nama), tim_id = VALUES(tim_id), tim_nama = VALUES(tim_nama), diperbarui = VALUES(diperbarui)'
+                  : 'ON CONFLICT(user_id) DO UPDATE SET nama = excluded.nama, tim_id = excluded.tim_id, tim_nama = excluded.tim_nama, diperbarui = excluded.diperbarui');
+    $pdo->prepare($sql)->execute([$id, mb_substr($nama, 0, 120), mb_substr(teks($tiket['tim'] ?? null), 0, 40), mb_substr(teks($tiket['tn'] ?? null), 0, 120), sekarangIsoTiang()]);
+}
+
+/** Peta user_id -> nama (tiang_pengguna) untuk daftar id yang tampil; satu kueri. Id tanpa nama tidak ikut. */
+function namaPenggunaTiang(PDO $pdo, array $ids): array
+{
+    $ids = array_values(array_unique(array_filter(array_map(fn ($x) => trim((string)$x), $ids), fn ($x) => $x !== '')));
+    if (!$ids) return [];
+    $tanda = implode(', ', array_fill(0, count($ids), '?'));
+    $q = $pdo->prepare("SELECT user_id, nama FROM tiang_pengguna WHERE user_id IN ($tanda)");
+    $q->execute($ids);
+    $peta = [];
+    foreach ($q->fetchAll() as $r) $peta[teks($r['user_id'])] = teks($r['nama']);
+    return $peta;
 }
 
 /**
@@ -167,16 +237,19 @@ function nilaiKolomTiang(string $kolom, $v)
  * Upsert baris sheet ke tabel tiang_*. [baris] = objek berkunci nama kolom sheet. `urut` = baris['urut'] / baris['No'] bila ada,
  * selain itu [urutAwal] + indeks. Dipakai impor (Task 6) dan penyemaian uji.
  */
-function isiBarisTiang(PDO $pdo, string $tabel, array $baris, int $urutAwal = 1): int
+function isiBarisTiang(PDO $pdo, string $tabel, array $baris, int $urutAwal = 1, bool $timpa = true): int
 {
     if (!isset(TIANG_KOLOM[$tabel])) throw new InvalidArgumentException("tabel $tabel");
     $kolom = array_merge(TIANG_KOLOM[$tabel], ['urut']);
     $kunci = TIANG_KUNCI[$tabel];
     $mysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
     $ubah = array_values(array_diff($kolom, $kunci));
-    $upsert = $mysql
-        ? ' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(fn ($k) => "$k = VALUES($k)", $ubah))
-        : ' ON CONFLICT(' . implode(', ', $kunci) . ') DO UPDATE SET ' . implode(', ', array_map(fn ($k) => "$k = excluded.$k", $ubah));
+    // mode tambah-saja ($timpa = false): 9 Des 2026 (Ketua) supaya editan master dari web Pengaturan tidak ditimpa impor spreadsheet
+    $upsert = !$timpa
+        ? ($mysql ? ' ON DUPLICATE KEY UPDATE ' . $kunci[0] . ' = ' . $kunci[0] : ' ON CONFLICT(' . implode(', ', $kunci) . ') DO NOTHING')
+        : ($mysql
+            ? ' ON DUPLICATE KEY UPDATE ' . implode(', ', array_map(fn ($k) => "$k = VALUES($k)", $ubah))
+            : ' ON CONFLICT(' . implode(', ', $kunci) . ') DO UPDATE SET ' . implode(', ', array_map(fn ($k) => "$k = excluded.$k", $ubah)));
     $q = $pdo->prepare("INSERT INTO $tabel (" . implode(', ', $kolom) . ') VALUES (' . implode(', ', array_fill(0, count($kolom), '?')) . ')' . $upsert);
     $n = 0;
     foreach (array_values($baris) as $i => $b) {
@@ -196,6 +269,23 @@ function isiBarisTiang(PDO $pdo, string $tabel, array $baris, int $urutAwal = 1)
 function daftarTabelTiang(): array
 {
     return array_merge(array_keys(TIANG_KOLOM), ['tiang_foto', 'tiang_op', 'tiang_audit', 'tiang_cabut', 'tiang_laju']);
+}
+
+/**
+ * 9 Des 2026 (diagnosa Ketua): catat percobaan simpan tiang dari HP (berhasil / galat) ke berkas sementara di server.
+ * Hanya untuk aksi petugas (data awal / verifikasi / usulan) supaya bisa diketahui kenapa kiriman tidak masuk sistem.
+ */
+function catatLogTiang_(string $aksi, string $user, string $hasil, string $kode = '', array $galat = []): void
+{
+    if (!in_array($aksi, ['kirimDataAwalTiang', 'simpanVerifikasiTiang', 'kirimUsulanTiang'], true)) return;
+    $f = sys_get_temp_dir() . '/sisi_tiang.log';
+    try {
+        if (is_file($f) && filesize($f) > 300000) @rename($f, $f . '.lama');
+        @file_put_contents($f, json_encode(['waktu' => gmdate('Y-m-d\TH:i:s\Z'), 'aksi' => $aksi, 'user' => $user,
+            'hasil' => $hasil, 'kode' => $kode, 'galat' => $galat], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+    } catch (Throwable $e) {
+        // pencatatan tidak boleh menggagalkan aksi
+    }
 }
 
 function jawabOk(array $data): void
@@ -249,7 +339,8 @@ function tiangAksi(): array
 function izinkanAksi(array $tiket, array $def): ?string
 {
     $peran = $tiket['role'] ?? '';
-    if (!in_array($peran, ['ADMIN', 'SUPER'], true) && !($peran === 'PETUGAS' && !empty($def['petugas']))) return 'AKSES_DITOLAK';
+    // adminEs: aksi baca yang juga terbuka bagi ADMIN_ES (mis. Rekap Laporan Petugas, yang di Apps Script memang untuk ADMIN / ADMIN_ES / SUPER)
+    if (!in_array($peran, ['ADMIN', 'SUPER'], true) && !($peran === 'PETUGAS' && !empty($def['petugas'])) && !($peran === 'ADMIN_ES' && !empty($def['adminEs']))) return 'AKSES_DITOLAK';
     $menu = (array)$def['menu'];
     $daftar = !empty($def['ubah']) ? (array)($tiket['t'] ?? []) : (array)($tiket['m'] ?? []);
     return array_intersect($menu, $daftar) ? null : 'AKSES_DITOLAK';

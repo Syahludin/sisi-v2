@@ -1,16 +1,16 @@
 {
- "name": "sisi-v2",
- "private": true,
- "scripts": {
-  "test": "node --test tests/backend.test.js tests/asetItb.test.js tests/gudang.test.js tests/gudangAdmin.test.js tests/gudangYandal.test.js tests/gudangPemakaian.test.js tests/gudangSelisih.test.js tests/gudangFoto.test.js tests/ukur.test.js tests/diagnosis.test.js tests/gudangMerk.test.js tests/gudangKeperluan.test.js tests/tiangMaster.test.js tests/masterSwitching.test.js tests/tiangItb.test.js tests/peralatanTiang.test.js tests/verifikasiTiang.test.js tests/sinkronTiang.test.js tests/masterJaringan.test.js tests/tiangHostinger.test.js tests/tiang-php.test.js tests/php-api.test.js tests/tiangGis.test.js tests/inspeksi-php.test.js tests/inspeksiHostinger.test.js tests/c4a.test.js tests/c4aUiw.test.js tests/c4aJarak.test.js tests/c4aFile.test.js tests/c4aPutaran.test.js tests/satuanJenisTemuan.test.js tests/cacheBaca.test.js tests/rekapTemuan.test.js tests/rincianKegiatan.test.js tests/hasilC4a.test.js tests/migrasiC4a.test.js tests/bandingMigrasiC4a.test.js",
-  "test:web": "npm --prefix web test",
-  "build:web": "npm --prefix web run build",
-  "push:staging": "npm --prefix backend run push:staging",
-  "push:production": "npm --prefix backend run push:production",
-  "deploy:staging": "npm --prefix backend run deploy:staging --",
-  "deploy:production": "npm --prefix backend run deploy:production --"
- },
- "engines": {
-  "node": ">=20"
- }
+  "name": "sisi-v2",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/c4aTautanTiang.test.js tests/nomorSaatInputTiang.test.js tests/penyulangKodeTiang.test.js tests/migrasiNomorTiangAppsScript.test.js tests/cekSegelHartek.test.js tests/backend.test.js tests/asetItb.test.js tests/gudang.test.js tests/gudangAdmin.test.js tests/gudangYandal.test.js tests/gudangPemakaian.test.js tests/gudangSelisih.test.js tests/gudangFoto.test.js tests/ukur.test.js tests/diagnosis.test.js tests/gudangMerk.test.js tests/gudangKeperluan.test.js tests/tiangMaster.test.js tests/masterSwitching.test.js tests/tiangItb.test.js tests/peralatanTiang.test.js tests/verifikasiTiang.test.js tests/sinkronTiang.test.js tests/masterJaringan.test.js tests/tiangHostinger.test.js tests/tiang-php.test.js tests/php-api.test.js tests/tiangGis.test.js tests/inspeksi-php.test.js tests/inspeksiHostinger.test.js tests/inspeksiImporFoto.test.js tests/cekPemicuFoto.test.js tests/konfigPengaturan.test.js tests/masterPilihan.test.js tests/cekWoTim.test.js tests/c4a.test.js tests/c4aUiw.test.js tests/c4aJarak.test.js tests/c4aFile.test.js tests/c4aPutaran.test.js tests/satuanJenisTemuan.test.js tests/cacheBaca.test.js tests/rekapTemuan.test.js tests/rincianKegiatan.test.js tests/hasilC4a.test.js tests/inspeksiTiang.test.js tests/insjarPerTier.test.js tests/inspeksiTiangLanjut.test.js tests/isiMasterTiang.test.js tests/fotoTemuanTiang.test.js tests/migrasiC4a.test.js tests/bandingMigrasiC4a.test.js tests/bukaKembaliInsJar.test.js tests/namaPenggunaTiang.test.js tests/apkTerbaru.test.js tests/bukaKembaliHpTier.test.js tests/bukaKembaliAdminHp.test.js tests/nomorTiangBaru.test.js tests/nomorTiangPhp.test.js tests/migrasiNomorTiang.test.js tests/nomorTiangAppsScript.test.js tests/imporKunciKembar.test.js tests/masterDataTiang.test.js tests/insjarPanjang.test.js tests/proteksiProduksi.test.js tests/rekapPetugas.test.js tests/fotoTerbaruTiang.test.js",
+    "test:web": "npm --prefix web test",
+    "build:web": "npm --prefix web run build",
+    "push:staging": "npm --prefix backend run push:staging",
+    "push:production": "npm --prefix backend run push:production",
+    "deploy:staging": "npm --prefix backend run deploy:staging --",
+    "deploy:production": "npm --prefix backend run deploy:production --"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

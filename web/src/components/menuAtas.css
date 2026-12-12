@@ -14,12 +14,19 @@
 
 /* rel: pemutus = menu yang sudah dibuka; emas = aktif, teal penuh = sudah dibuka */
 .ma-rel { position: relative; z-index: 1; display: flex; align-items: flex-start; flex: 1; min-width: 0; padding-left: 4px; }
+.ma-motif { position: absolute; right: 0; top: 0; background: var(--bar-latar); pointer-events: none; }   /* ujung bus: menutup bus di belakangnya */
+.ma-motif-bus { fill: var(--bar-garis); }
+.ma-motif-garis { fill: none; stroke: var(--bar-garis); stroke-linecap: round; opacity: .6; }
+.ma-motif-pohon { fill: rgba(143, 214, 173, .32); }
+.ma-motif-gardu { fill: var(--bar-latar); stroke: var(--bar-garis); stroke-width: 2.5; }
+.ma-motif-trafo { fill: var(--accent-600); fill-opacity: .85; }
+.ma-motif-petir { fill: var(--accent-600); }
 .ma-grup { position: relative; flex: 0 0 auto; display: flex; align-items: flex-start; }
 .ma-grup:first-child .ma-iso, .ma-grup--sembunyi { display: none; }
 .ma-grup--sembunyi + .ma-grup:not(.ma-grup--sembunyi) .ma-iso { display: block; }
 .ma-iso { flex: 0 0 26px; width: 26px; height: 8px; margin-top: 20px; overflow: visible; background: var(--bar-latar); color: var(--bar-garis); }
 .ma-nod { position: relative; }
-.ma-f { position: absolute; left: 10px; top: 4px; font: 500 9.5px 'IBM Plex Mono', ui-monospace, Consolas, monospace; letter-spacing: .12em; color: var(--bar-redup); white-space: nowrap; pointer-events: none; }
+.ma-f { position: absolute; left: 10px; top: 4px; font: 500 9.5px var(--font-kode); letter-spacing: .12em; color: var(--bar-redup); white-space: nowrap; pointer-events: none; }
 .ma-pm {
   position: relative; display: block; height: 76px; padding: 38px 16px 0; border: 0; background: none;
   color: var(--bar-redup); font-size: 13px; font-weight: 700; white-space: nowrap;
@@ -46,7 +53,7 @@
 .ma-lagi li { display: flex; align-items: center; border-radius: 6px; }
 .ma-lagi li:hover { background: var(--brand-50); }
 .ma-lagi-buka { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; background: none; color: var(--brand-950); font-size: 13px; font-weight: 700; text-align: left; }
-.ma-lagi-buka code { flex: none; padding: 1px 5px; border: 1px solid var(--brand-700); border-radius: 3px; color: var(--brand-700); font: 600 9.5px 'IBM Plex Mono', ui-monospace, Consolas, monospace; letter-spacing: .06em; }
+.ma-lagi-buka code { flex: none; padding: 1px 5px; border: 1px solid var(--brand-700); border-radius: 3px; color: var(--brand-700); font: 600 9.5px var(--font-kode); letter-spacing: .06em; }
 .ma-lagi-buka span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ma-lagi-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--neutral-500); }
 .ma-lagi-x svg { width: 9px; height: 9px; }
@@ -108,12 +115,12 @@
 .ma-fd-judul:hover { background: var(--brand-50); }
 .ma-fd-judul code {
   flex: none; width: 76px; padding: 1px 0; border: 1px solid var(--brand-700); border-radius: 3px; text-align: center; color: var(--brand-700);
-  font: 600 10.5px 'IBM Plex Mono', ui-monospace, Consolas, monospace; letter-spacing: .08em;
+  font: 600 10.5px var(--font-kode); letter-spacing: .08em;
 }
 .ma-fd-nama { white-space: nowrap; }
 .ma-fd-titik { flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--accent-600); }
 .ma-fd-bus { flex: 1; height: 4px; border-radius: 2px; background: var(--brand-700); }
-.ma-fd-judul em { font: 500 11px 'IBM Plex Mono', ui-monospace, Consolas, monospace; font-style: normal; color: var(--neutral-500); }
+.ma-fd-judul em { font: 500 11px var(--font-kode); font-style: normal; color: var(--neutral-500); }
 .ma-fd-panah { display: inline-flex; color: var(--neutral-500); transition: transform .15s; transform: rotate(90deg); }
 .ma-fd--tutup .ma-fd-panah { transform: rotate(0); }
 

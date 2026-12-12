@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import BarisKpi from '../components/BarisKpi.jsx';
 import Dialog from '../components/Dialog.jsx';
 import Ikon from '../components/Ikon.jsx';
+import DialogHapusWo from '../components/DialogHapusWo.jsx';
 import DialogTeruskanWo from '../components/DialogTeruskanWo.jsx';
+import DialogUbahPekerjaan from '../components/DialogUbahPekerjaan.jsx';
+import DialogUbahTemuan from '../components/DialogUbahTemuan.jsx';
 import SisiLoader from '../components/SisiLoader.jsx';
+import { jaringanDariJawaban, opsiPenyulang, sertakanNilai } from '../jaringanPilihan.js';
 import { aksiMenu } from '../katalog.js';
 import { saringStatusWo } from '../selisihWo.js';
 import { sinkronWo } from '../sinkronWo.js';
 import useKirimWo from '../useKirimWo.jsx';
 import {
-  bolehTeruskan, infoStatusWo, lokasiTemuan, MENU_WO, muatFotoWo, pilihanFilter,
-  ringkasPekerjaan, saringWo, SLOT_FOTO_TEMUAN, SLOT_FOTO_WO, statusWo, TAB_WO, tabWo, teksWaTemuan, timInspeksi, urlPeta, waktuWo,
+  bolehPindahDariDaftar, bolehTeruskan, infoStatusWo, kpiPenerusan, lokasiTemuan, MENU_WO, muatFotoWo, namaUnduhFotoWo, pilihanFilter,
+  ringkasPekerjaan, saringWo, SLOT_FOTO_TEMUAN, SLOT_FOTO_WO, statusWo, TAB_WO, tabWo, teksWaTemuan, timInspeksi, unduhFotoWo, urlPeta, waktuWo,
 } from '../penerusanWo.js';
 import { kodeGalat, pesan } from '../pesan.js';
 import './penerusanWo.css';
@@ -36,8 +41,15 @@ export default function PenerusanWo({ sesi, api, rute, keRute }) {
   const [galatMuat, setGalatMuat] = useState('');
   const [cari, setCari] = useState('');
   const [info, setInfo] = useState(null);       // { jenis: 'ok' | 'galat', teks }
+  const [pindahT, setPindahT] = useState(null);
   const [teruskan, setTeruskan] = useState(null); // temuan yang sedang dipilih timnya
   const [foto, setFoto] = useState(null);        // { daftar: [{ temuanId, slot, tlId?, label }], i }
+  const [hapus, setHapus] = useState(null);      // { judul, sub, ket, wajibAlasan, tombol, jalankan(alasan) }
+  // 9 Des 2026 (Ketua): admin memperbaiki isian temuan / pekerjaan yang sudah ada
+  const [ubahT, setUbahT] = useState(null);
+  const [ubahP, setUbahP] = useState(null);
+  const [simpanUbah, setSimpanUbah] = useState({ sibuk: false, galat: '' });
+  const [jaringan, setJaringan] = useState({ penyulang: [], section: [] });
   const urut = useRef(0);
 
   // v1.0.58: daftar lengkap tersimpan di browser per akun + rentang; server hanya mengirim selisih (sinkronWo.js).
@@ -80,6 +92,15 @@ export default function PenerusanWo({ sesi, api, rute, keRute }) {
   };
   const pilih = (id) => keRute({ id, query: {} }, { ganti: true });
 
+  // 9 Des 2026 (Ketua): penyulang/section dari db_Jaringan (master), urut kolom `urutan`
+  useEffect(() => {
+    let hidup = true;
+    api('getMaster', { modul: ['jaringan'] })
+      .then((j2) => { if (hidup) setJaringan(jaringanDariJawaban(j2)); })
+      .catch(() => {});
+    return () => { hidup = false; };
+  }, [api]);
+
   const semuaWo = data?.temuan;
   const semua = useMemo(() => saringStatusWo(semuaWo, status), [semuaWo, status]);
   const tampil = useMemo(() => saringWo(semua, { cari, penyulang, tim }), [semua, cari, penyulang, tim]);
@@ -95,7 +116,51 @@ export default function PenerusanWo({ sesi, api, rute, keRute }) {
     const lanjut = tampil[i + 1] || tampil[i - 1];
     pilih(status === 'BARU' && lanjut ? lanjut.temuanId : dari.temuanId);
   };
-  const { kirim: kirimWo, popup } = useKirimWo({
+  // 23 Nov 2026: hapus pekerjaan / WO utuh (status BATAL). Sesudah berhasil, selisih server dimuat: WO yang dihapus hilang dari daftar,
+  // ringkasan pekerjaan diperbarui. Realisasi tim + teks WA Laporan Tim dihitung ulang server.
+  const mintaHapusPekerjaan = (t, p) => setHapus({
+    judul: 'Hapus pekerjaan', sub: (p.kodeTl || t.kodeTemuan) + ' · ' + (ringkasPekerjaan(p) || '-'),
+    ket: p.status === 'TERCATAT'
+      ? 'Pekerjaan ini sudah masuk realisasi tim. Realisasi dan laporan tim ikut dibatalkan. Data WO tetap tersimpan sebagai BATAL.'
+      : 'Pekerjaan ini belum masuk realisasi. Data tetap tersimpan sebagai BATAL.',
+    wajibAlasan: p.status === 'TERCATAT', tombol: 'Hapus pekerjaan',
+    jalankan: async (alasan) => {
+      await api('hapusPekerjaanWoAdmin', { tlId: p.tlId, revision: p.revision, ...(alasan ? { alasan } : {}) }, { batasMs: 60000 });
+      return 'Pekerjaan ' + (p.kodeTl || '') + ' dihapus.';
+    },
+  });
+  const mintaHapusWo = (t) => setHapus({
+    judul: 'Hapus WO', sub: t.kodeTemuan + ' · ' + (t.jenisTemuan || 'Temuan'),
+    ket: 'Semua pekerjaan WO ini sudah dihapus. Temuan dan WO ini ikut dihapus (BATAL) dan tidak tampil lagi di daftar, peta, maupun rekap.',
+    wajibAlasan: true, tombol: 'Hapus WO',
+    jalankan: async (alasan) => {
+      await api('hapusWo', { temuanId: t.temuanId, revision: t.revision, alasan }, { batasMs: 60000 });
+      pilih('');
+      return 'WO ' + t.kodeTemuan + ' dihapus.';
+    },
+  });
+  // 9 Des 2026: simpan perubahan temuan / pekerjaan (server: ubahTemuanWoAdmin / ubahPekerjaanWoAdmin)
+  const simpanPerubahan = async (aksi, payload, tutup) => {
+    setSimpanUbah({ sibuk: true, galat: '' });
+    try {
+      await api(aksi, payload, { batasMs: 90000 });
+      tutup();
+      setSimpanUbah({ sibuk: false, galat: '' });
+      setInfo({ jenis: 'ok', teks: aksi === 'ubahTemuanWoAdmin' ? 'Perubahan temuan tersimpan.' : 'Perubahan pekerjaan tersimpan.' });
+      await muat(true);
+    } catch (e) {
+      setSimpanUbah({ sibuk: false, galat: pesan(kodeGalat(e)) });
+    }
+  };
+
+  const jalankanHapus = async (alasan) => {
+    const teks = await hapus.jalankan(alasan);
+    setHapus(null);
+    setInfo({ jenis: 'ok', teks });
+    await muat();
+  };
+
+  const { kirim: kirimWo, pindahWo, popup } = useKirimWo({
     api, data, setData, kunci: kunciWo, muat, onMulai: sesudahMulai, onGalat: (teks) => setInfo({ jenis: 'galat', teks }),
   });
 
@@ -103,14 +168,16 @@ export default function PenerusanWo({ sesi, api, rute, keRute }) {
     <div className="hlm pw">
       <header className="hlm-header">
         <div className="hlm-judul">
+          <span className="hlm-label">Temuan &amp; Penerusan</span>
           <h1>Penerusan Tim Temuan Inspeksi</h1>
-          <p>{r.baru ?? 0} baru · {r.terkirim ?? 0} terkirim · {r.dikerjakan ?? 0} dikerjakan · {r.selesai ?? 0} selesai{r.ganda ? ` · ${r.ganda} WO ganda` : ''}</p>
+          <p>Teruskan temuan inspeksi ke tim lapangan dan pantau sampai selesai.</p>
         </div>
         <div className="hlm-aksi">
           <button type="button" className="k-tombol k-tombol--garis" onClick={() => muat(true)} disabled={memuat}>
             {memuat ? <SisiLoader ukuran={16} label="Memuat" /> : <Ikon nama="ulang" ukuran={16} />}Muat ulang
           </button>
         </div>
+        {data && <BarisKpi sel={kpiPenerusan(r)} />}
       </header>
 
       {!bolehUbah && <p className="k-banner"><Ikon nama="mata" ukuran={17} />Akun ini hanya bisa melihat. Penerusan hanya oleh Admin dengan akses ubah.</p>}
@@ -137,7 +204,8 @@ export default function PenerusanWo({ sesi, api, rute, keRute }) {
         <label><span>Penyulang</span>
           <select className="k-input" value={rancang.penyulang} onChange={(e) => ubahRancang('penyulang', e.target.value)}>
             <option value="">Semua penyulang</option>
-            {pilihanFilter(semua, (t) => t.penyulang).map((n) => <option key={n} value={n}>{n}</option>)}
+            {(jaringan.penyulang.length ? sertakanNilai(opsiPenyulang(jaringan), penyulang).map((o) => o.nilai) : pilihanFilter(semua, (t) => t.penyulang))
+              .map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         <label><span>Tim inspeksi</span>
@@ -170,15 +238,25 @@ export default function PenerusanWo({ sesi, api, rute, keRute }) {
             {semua.length >= 500 && <p className="pw-catatan">Daftar dibatasi 500 temuan terbaru. Persempit dengan filter tanggal.</p>}
           </div>
           {dipilih
-            ? <Detail t={dipilih} api={api} bolehUbah={bolehUbah} onTeruskan={() => setTeruskan(dipilih)} onFoto={setFoto} onKembali={() => pilih('')} />
+            ? <Detail t={dipilih} api={api} bolehUbah={bolehUbah} bolehPindah={bolehPindahDariDaftar(sesi, dipilih)} onPindah={() => setPindahT(dipilih)} onTeruskan={() => setTeruskan(dipilih)} onFoto={setFoto} onKembali={() => pilih('')}
+              onHapusPekerjaan={(p) => mintaHapusPekerjaan(dipilih, p)} onHapusWo={() => mintaHapusWo(dipilih)}
+              onUbahTemuan={() => { setSimpanUbah({ sibuk: false, galat: '' }); setUbahT(dipilih); }}
+              onUbahPekerjaan={(p) => { setSimpanUbah({ sibuk: false, galat: '' }); setUbahP(p); }} />
             : <div className="hlm-kartu pw-detail pw-detail--kosong"><Ikon nama="kiri" ukuran={20} /><p>Pilih temuan di daftar untuk melihat detail dan meneruskannya ke tim.</p></div>}
         </div>
       )}
 
+      <DialogTeruskanWo mode="pindah" t={pindahT} tim={data?.tim || []} onTutup={() => setPindahT(null)}
+        onKirim={(t, tim, catatan) => { setPindahT(null); setInfo(null); pindahWo(t, tim, catatan); }} />
       <DialogTeruskanWo t={teruskan} tim={data?.tim || []} onTutup={() => setTeruskan(null)}
         onKirim={(t, tim, catatan) => { setTeruskan(null); setInfo(null); kirimWo(t, tim, catatan); }} />
       {popup}
+      <DialogHapusWo d={hapus} onTutup={() => setHapus(null)} onKonfirmasi={jalankanHapus} />
       <DialogFoto d={foto} api={api} onTutup={() => setFoto(null)} onGeser={(i) => setFoto({ ...foto, i })} />
+      <DialogUbahTemuan t={ubahT} daftar={semua} jaringan={jaringan} sibuk={simpanUbah.sibuk} galat={simpanUbah.galat}
+        onTutup={() => setUbahT(null)} onSimpan={(payload) => simpanPerubahan('ubahTemuanWoAdmin', payload, () => setUbahT(null))} />
+      <DialogUbahPekerjaan p={ubahP} sibuk={simpanUbah.sibuk} galat={simpanUbah.galat}
+        onTutup={() => setUbahP(null)} onSimpan={(payload) => simpanPerubahan('ubahPekerjaanWoAdmin', payload, () => setUbahP(null))} />
     </div>
   );
 }
@@ -225,7 +303,7 @@ function Baris({ label, children }) {
   return <div><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
-function Detail({ t, api, bolehUbah, onTeruskan, onFoto, onKembali }) {
+function Detail({ t, api, bolehUbah, bolehPindah, onPindah, onTeruskan, onFoto, onKembali, onHapusPekerjaan, onHapusWo, onUbahTemuan, onUbahPekerjaan }) {
   const el = useRef(null);
   // layar sempit (dua langkah): rincian langsung terlihat, tidak tertinggal di bawah filter
   useEffect(() => {
@@ -234,7 +312,7 @@ function Detail({ t, api, bolehUbah, onTeruskan, onFoto, onKembali }) {
   const wo = t.wo || {};
   const s = statusWo(t);
   const peta = urlPeta(t.koordinat);
-  const fotoTemuan = SLOT_FOTO_TEMUAN.filter(([k]) => t.foto?.[k]).map(([slot, label]) => ({ temuanId: t.temuanId, slot, label }));
+  const fotoTemuan = SLOT_FOTO_TEMUAN.filter(([k]) => t.foto?.[k]).map(([slot, label]) => ({ temuanId: t.temuanId, slot, label, kode: t.kodeTemuan }));
   const pekerjaan = t.pekerjaanWo || [];
   return (
     <article className="hlm-kartu pw-detail" ref={el} aria-label={'Detail ' + t.kodeTemuan}>
@@ -245,7 +323,14 @@ function Detail({ t, api, bolehUbah, onTeruskan, onFoto, onKembali }) {
           <h2>{t.jenisTemuan || 'Temuan'}</h2>
           <p>{lokasiTemuan(t) || '-'}</p>
         </div>
-        <PilStatus t={t} />
+        <div className="pw-kepala-kanan">
+          <PilStatus t={t} />
+          {bolehUbah && (
+            <button type="button" className="k-tombol k-tombol--garis pw-ubah-tombol" onClick={onUbahTemuan}>
+              <Ikon nama="edit" ukuran={15} />Ubah temuan
+            </button>
+          )}
+        </div>
       </div>
       {wo.ganda && <p className="k-pesan k-pesan--galat">WO ini diunggah dua tim. Verifikasi dulu di menu Verifikasi WO Ganda.</p>}
 
@@ -274,14 +359,20 @@ function Detail({ t, api, bolehUbah, onTeruskan, onFoto, onKembali }) {
       </dl>
       {wo.tindakLanjut && <p className="pw-hasil">{wo.tindakLanjut}</p>}
       {!s && <p className="pw-catatan">Belum diteruskan ke tim.</p>}
-      {s === 'TERKIRIM' && <p className="pw-catatan">Menunggu tim mulai mengerjakan. Untuk memindah atau menarik WO ini, buka menu Pindah Tim TO.</p>}
+      {s === 'TERKIRIM' && <p className="pw-catatan">Menunggu tim mulai mengerjakan.{!bolehPindah && ' Pemindahan tim hanya untuk admin Pindah Tim TO.'}</p>}
+      {s === 'TERKIRIM' && bolehPindah && (
+        <div className="pw-aksi"><button type="button" className="k-tombol k-tombol--garis" onClick={onPindah}><Ikon nama="ulang" ukuran={16} />Pindah tim</button></div>
+      )}
       {s === 'DIKERJAKAN' && <p className="pw-catatan pw-catatan--kerja">Sedang dikerjakan tim, WO tidak bisa dipindah.</p>}
 
       {pekerjaan.length > 0 && (
         <>
           <h3 className="pw-sub">Pekerjaan tim ({pekerjaan.length})</h3>
-          {pekerjaan.map((p) => {
-            const daftar = SLOT_FOTO_WO.map(([slot, label]) => ({ temuanId: t.temuanId, tlId: p.tlId, slot, label, ada: !!p.foto?.[slot] }));
+          {pekerjaan.map((p, pi) => {
+            const daftar = SLOT_FOTO_WO.map(([slot, label]) => ({
+              temuanId: t.temuanId, tlId: p.tlId, slot, label, ada: !!p.foto?.[slot],
+              kode: t.kodeTemuan, pekerjaan: pi + 1,
+            }));
             const ada = daftar.filter((f) => f.ada);
             return (
               <div key={p.tlId} className="pw-pekerjaan">
@@ -291,10 +382,26 @@ function Detail({ t, api, bolehUbah, onTeruskan, onFoto, onKembali }) {
                 <div className="pw-foto-grid pw-foto-grid--3">
                   {daftar.map((f) => <FotoKecil key={f.slot} api={api} f={f} onBuka={() => onFoto({ daftar: ada, i: ada.indexOf(f) })} />)}
                 </div>
+                {bolehUbah && (
+                  <div className="pw-pekerjaan-aksi">
+                    <button type="button" className="k-tombol k-tombol--garis pw-ubah-tombol" onClick={() => onUbahPekerjaan(p)}>
+                      <Ikon nama="edit" ukuran={15} />Ubah pekerjaan
+                    </button>
+                    <button type="button" className="k-tombol k-tombol--teks pw-hapus" onClick={() => onHapusPekerjaan(p)}>
+                      <Ikon nama="hapus" ukuran={15} />Hapus pekerjaan
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
         </>
+      )}
+
+      {bolehUbah && (s === 'DIKERJAKAN' || s === 'SELESAI') && pekerjaan.length === 0 && !wo.ganda && (
+        <div className="pw-aksi">
+          <button type="button" className="k-tombol k-tombol--bahaya" onClick={onHapusWo}><Ikon nama="hapus" ukuran={16} />Hapus WO</button>
+        </div>
       )}
 
       {bolehUbah && bolehTeruskan(t) && (
@@ -405,7 +512,30 @@ function FotoKecil({ api, f, onBuka }) {
   else if (galat) isi = <span className="pw-foto-kosong pw-foto-kosong--galat">Gagal memuat<button type="button" className="k-tautan" onClick={() => setUlang(ulang + 1)}>Coba lagi</button></span>;
   else if (!src) isi = <span className="pw-foto-kosong"><SisiLoader ukuran={24} label={'Memuat ' + f.label} /></span>;
   else isi = <button type="button" className="pw-foto-tombol" onClick={onBuka} aria-label={'Perbesar ' + f.label}><img src={src} alt={f.label} /></button>;
-  return <figure className="pw-foto">{isi}<figcaption>{f.label}</figcaption></figure>;
+  return (
+    <figure className="pw-foto">
+      {isi}
+      {ada && src && (
+        <button
+          type="button"
+          className="pw-unduh"
+          title={'Unduh ' + f.label}
+          aria-label={'Unduh ' + f.label}
+          onClick={async (e) => {
+            e.stopPropagation();
+            try {
+              await unduhFotoWo(api, f);
+            } catch {
+              setGalat('Foto gagal diunduh. Periksa sinyal lalu coba lagi.');
+            }
+          }}
+        >
+          <Ikon nama="unduh" ukuran={14} /><span>Unduh</span>
+        </button>
+      )}
+      <figcaption>{f.label}</figcaption>
+    </figure>
+  );
 }
 
 /** Foto penuh; panah kiri / kanan pindah foto dalam kelompok yang sama. */
@@ -433,7 +563,11 @@ function DialogFoto({ d, api, onTutup, onGeser }) {
         {n > 1 && <button type="button" className="k-ikon-tombol" onClick={() => geser(1)} aria-label="Foto berikutnya"><Ikon nama="kanan" /></button>}
       </div>
       <div className="k-dialog-aksi">
-        {src && <a className="k-tombol k-tombol--garis" href={src} download={[f.temuanId, f.tlId, f.slot].filter(Boolean).join('_') + '.jpg'}>Unduh</a>}
+        {src && (
+          <a className="k-tombol k-tombol--garis" href={src} download={namaUnduhFotoWo(f.kode, { pekerjaan: f.pekerjaan, slot: f.slot }) + '.jpg'}>
+            Unduh foto ini
+          </a>
+        )}
         <button type="button" className="k-tombol k-tombol--utama" onClick={onTutup} autoFocus>Tutup</button>
       </div>
     </Dialog>

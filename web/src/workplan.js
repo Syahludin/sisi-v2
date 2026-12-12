@@ -111,3 +111,49 @@ export function hariWorkplan(t) {
   const h = d.getUTCDay();
   return { hari: HARI_PENDEK[h], libur: h === 0 || h === 6 };
 }
+
+/**
+ * Susunan MINGGUAN (26 Nov 2026; mockup docs/superpowers/specs/mockup/workplan-popup): dari baris getWorkplanUp3 (satu nilai per tanggal)
+ * -> per penyulang > section (urut nomor master db_Jaringan `urutan` kecil ke besar, tanpa nomor paling kanan lalu nama) > pekerjaan
+ * (Pangkas sebelum Tebang pada ROW; selebihnya nama). Minggu = ceil(tanggal / 7) di bulan tanggal itu, 5 kolom [M1..M5]; harian =
+ * [{ tanggal, nilai }] per tanggal rentang (untuk popup). Jumlah minggu sama dengan total baris. master = [{ penyulang, section, urutan }].
+ * -> [{ penyulang, total, section: [{ nama, nomor, total, pekerjaan: [{ jenis, satuan, perMinggu, total, harian }] }] }]
+ */
+export function susunMingguan(baris, tanggal, master = []) {
+  const nomor = new Map();
+  (master || []).forEach((m) => { const n = Number(m.urutan) || 0; if (n > 0) nomor.set(kecil(m.penyulang) + '|' + kecil(m.section), n); });
+  const grup = new Map();
+  (baris || []).forEach((b) => {
+    const pk = kecil(b.penyulang);
+    if (!grup.has(pk)) grup.set(pk, { penyulang: b.penyulang, total: 0, seksi: new Map() });
+    const g = grup.get(pk), sk = kecil(b.section);
+    if (!g.seksi.has(sk)) g.seksi.set(sk, { nama: b.section, nomor: nomor.get(pk + '|' + sk) || 0, total: 0, pekerjaan: [] });
+    const sec = g.seksi.get(sk);
+    const perMinggu = [0, 0, 0, 0, 0];
+    const harian = tanggal.map((t, i) => {
+      const v = Number(b.realisasi[i]) || 0;
+      perMinggu[Math.min(4, Math.ceil(Number(t.slice(8, 10)) / 7) - 1)] += v;
+      return { tanggal: t, nilai: v };
+    });
+    sec.pekerjaan.push({ jenis: b.jenis, satuan: b.satuan, perMinggu: perMinggu.map(bulat), total: Number(b.total) || 0, harian });
+    sec.total = bulat(sec.total + (Number(b.total) || 0));
+    g.total = bulat(g.total + (Number(b.total) || 0));
+  });
+  const nomorUrut = (x) => (x.nomor > 0 ? x.nomor : Infinity);
+  const urutJenis = (j) => (/^pangkas$/i.test(j) ? '0' : '1' + kecil(j));
+  return [...grup.values()].sort((a, b) => a.penyulang.localeCompare(b.penyulang, 'id', { numeric: true })).map((g) => ({
+    penyulang: g.penyulang, total: g.total,
+    section: [...g.seksi.values()].sort((a, b) => (nomorUrut(a) === nomorUrut(b) ? 0 : nomorUrut(a) < nomorUrut(b) ? -1 : 1) || a.nama.localeCompare(b.nama, 'id', { numeric: true }))
+      .map((sc) => ({ ...sc, pekerjaan: sc.pekerjaan.sort((a, b) => urutJenis(a.jenis).localeCompare(urutJenis(b.jenis))) })),
+  }));
+}
+
+/** Potong data getWorkplanUp3 ke satu bulan ('YYYY-MM'): tanggal bulan itu saja, total dihitung ulang, baris tanpa nilai di bulan itu dibuang. */
+export function potongBulan(baris, tanggal, bulan) {
+  const ix = tanggal.map((t, i) => (String(t).slice(0, 7) === bulan ? i : -1)).filter((i) => i >= 0);
+  const hasil = (baris || []).map((b) => {
+    const realisasi = ix.map((i) => Number(b.realisasi[i]) || 0);
+    return { ...b, realisasi, total: bulat(realisasi.reduce((a, v) => a + v, 0)) };
+  }).filter((b) => b.total > 0);
+  return { baris: hasil, tanggal: ix.map((i) => tanggal[i]) };
+}

@@ -169,13 +169,13 @@ class SyncController extends ChangeNotifier {
 
   Future<int> _jumlahTiang(Sesi s) async {
     final a = _drafTiang;
-    return a != null && s.bisaUbah(DrafTiang.menu) ? await a.jumlahTertunda(s.userId) : 0;
+    return a != null && DrafTiang.bolehKirim(s) ? await a.jumlahTertunda(s.userId) : 0;
   }
 
   /// Kirim draf verifikasi tiang di latar (penjaga jalan-ganda ada di DrafTiang), lalu hitung ulang.
   Future<void> _sinkronTiang(Sesi s) async {
     final a = _drafTiang;
-    if (a == null || !s.bisaUbah(DrafTiang.menu)) return;
+    if (a == null || !DrafTiang.bolehKirim(s)) return;   // 24 Nov 2026: draf data awal petugas ikut dikirim
     await a.kirimSemua(s);
     if (_sesi?.token == s.token) await hitungUlang();
   }

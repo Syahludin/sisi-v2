@@ -18,14 +18,12 @@ void main() {
     return ctx;
   }
 
-  double opasitasCentang(WidgetTester t) =>
-      t.widget<Opacity>(find.byKey(const ValueKey('popup-centang'))).opacity;
+  double opasitasCentang(WidgetTester t) => t.widget<Opacity>(find.byKey(const ValueKey('popup-centang'))).opacity;
 
   testWidgets('v0.92.0: centang muncul, hilang, muncul, hilang, lalu menetap; pop up hilang sendiri', (t) async {
     final ctx = await pasang(t);
     var selesai = false;
-    unawaited(tampilPopupBerhasil(ctx, judul: 'Foto berhasil didownload', keterangan: '3 foto tersimpan di galeri')
-        .then((_) => selesai = true));
+    unawaited(tampilPopupBerhasil(ctx, judul: 'Foto berhasil didownload', keterangan: '3 foto tersimpan di galeri').then((_) => selesai = true));
     await t.pump();
     await t.pump();
     expect(find.text('Foto berhasil didownload'), findsOneWidget);

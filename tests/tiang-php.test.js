@@ -81,7 +81,7 @@ test('tiang pintu: jawaban tiang membawa Cache-Control no-store dan tabel tiang_
   assert.strictEqual(r.j.ok, true);
   assert.match(r.header.get('cache-control'), /no-store/);
   assert.deepStrictEqual(Object.keys(r.j.data.tabel).sort(),
-    ['tiang_audit', 'tiang_cabut', 'tiang_foto', 'tiang_jaringan', 'tiang_konstruksi', 'tiang_laju', 'tiang_op', 'tiang_pemetaan', 'tiang_segmen', 'tiang_sirkuit', 'tiang_switching', 'tiang_tiang', 'tiang_ukuran']);
+    ['tiang_audit', 'tiang_awalan', 'tiang_cabut', 'tiang_foto', 'tiang_jaringan', 'tiang_konstruksi', 'tiang_laju', 'tiang_op', 'tiang_pemetaan', 'tiang_segmen', 'tiang_sirkuit', 'tiang_switching', 'tiang_tiang', 'tiang_ukuran']);
   // tiang_laju berisi baris rem laju dari permintaan tadi; selebihnya masih kosong
   assert.ok(Object.entries(r.j.data.tabel).filter(([t]) => t !== 'tiang_laju').every(([, n]) => n === 0));
 });
@@ -91,7 +91,7 @@ test('tiang skema: kolom mengikuti header sheet SiSi_Tiang dan dibuat sekali (ve
   const kolom = JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); $o = [];
     foreach (['tiang_tiang','tiang_sirkuit','tiang_segmen','tiang_switching'] as $t) { $o[$t] = array_column($p->query("PRAGMA table_info($t)")->fetchAll(PDO::FETCH_ASSOC), 'name'); }
     $o['versi'] = $p->query("SELECT isi FROM sinkron_info WHERE modul = 'skema_tiang'")->fetchColumn(); echo json_encode($o);`));
-  const header = fs.readFileSync(path.join(__dirname, '..', 'backend', 'src', 'modules', '1102_Tiang_Master.js'), 'utf8');
+  const header = fs.readFileSync(path.join(__dirname, '..', 'backend', 'src', 'modules', '11_Aset', '1102_Tiang_Master.js'), 'utf8');
   const daftar = (nama) => {
     const m = new RegExp(nama + ': \\[([\\s\\S]*?)\\]').exec(header);
     return [...m[1].replace(/\/\/.*$/gm, '').matchAll(/'([a-z_0-9]+)'/g)].map((x) => x[1]).filter((x) => x !== 'No');
@@ -99,6 +99,15 @@ test('tiang skema: kolom mengikuti header sheet SiSi_Tiang dan dibuat sekali (ve
   const peta = { tiang_tiang: 'db_Tiang', tiang_sirkuit: 'db_Tiang_Sirkuit', tiang_segmen: 'db_Segmen', tiang_switching: 'db_Switching' };
   Object.entries(peta).forEach(([tabel, sheet]) => assert.deepStrictEqual(kolom[tabel], [...daftar(sheet), 'urut'], tabel + ' = header ' + sheet + ' + urut'));
   assert.ok(kolom.versi);
+});
+
+test('tiang skema v5: kolom alur verifikasi baru dan tabel tiang_awalan ada', { skip: SKIP }, async () => {
+  await panggil('tiangStatus', {});
+  const o = JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); echo json_encode(['k' => array_column($p->query("PRAGMA table_info(tiang_tiang)")->fetchAll(PDO::FETCH_ASSOC), 'name'),
+    'a' => array_column($p->query("PRAGMA table_info(tiang_awalan)")->fetchAll(PDO::FETCH_ASSOC), 'name'), 'v' => $p->query("SELECT isi FROM sinkron_info WHERE modul = 'skema_tiang'")->fetchColumn()]);`));
+  for (const k of ['nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id', 'ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada']) assert.ok(o.k.includes(k), k);
+  assert.deepStrictEqual(o.a.slice(0, 2), ['awalan', 'penyulang']);
+  assert.strictEqual(o.v, '5');
 });
 
 test('tiang skema: tabel lama yang kekurangan kolom (lat_gis / lng_gis) ditambah, baris lama utuh', { skip: SKIP }, async () => {
@@ -193,6 +202,13 @@ const tiketAdmin = () => tiket(isiTiket({ m: ['OPS_VERIFIKASI_TIANG', 'OPS_MASTE
 const JS_AKSI = { getVerifikasiTiang: 'getVerifikasiTiang_', getTiangJalur: 'getTiangJalur_', getPetaTiang: 'getPetaTiang_', getPetaKoordinatTiang: 'getPetaKoordinatTiang_', getSegmen: 'getSegmen_', getMasterSwitching: 'getMasterSwitching_' };
 
 /** Jawaban PHP sama persis dengan jawaban Apps Script (kunci `waktu` diabaikan). */
+const KUNCI_ALUR_BARU = ['nomorTiang', 'nomorUsulan', 'kategoriTiang', 'kategoriLain', 'refSebelumId', 'refSesudahId', 'perluReview', 'dataAwalOleh', 'dataAwalPada', 'akurasiM', 'terkunci'];
+/** Kunci jawaban tiang dari alur verifikasi baru (24 Nov 2026) hanya ada di PHP; dibuang sebelum dibandingkan dengan Apps Script. */
+function buangAlurBaru(o) {
+  if (Array.isArray(o)) o.forEach(buangAlurBaru);
+  else if (o && typeof o === 'object') { KUNCI_ALUR_BARU.forEach((k) => delete o[k]); Object.values(o).forEach(buangAlurBaru); }
+  return o;
+}
 async function samaDenganAppsScript(w, aksi, data = {}) {
   const harapan = j(w.g[JS_AKSI[aksi]](w.admin, data));
   const r = await panggil(aksi, data, tiketAdmin());
@@ -200,6 +216,7 @@ async function samaDenganAppsScript(w, aksi, data = {}) {
   const dapat = r.j.data;
   delete harapan.waktu;
   delete dapat.waktu;
+  buangAlurBaru(dapat);
   assert.deepStrictEqual(dapat, harapan, aksi);
   return dapat;
 }
@@ -353,6 +370,7 @@ function sheetBaris(w, sheet, filter) {
 function normApi(t) {
   const x = JSON.parse(JSON.stringify(t));
   x.verifikasiTerakhir = '<waktu>';
+  buangAlurBaru(x);
   (x.sirkuit || []).forEach((s) => { s.sirkuitId = '<id>'; });
   return x;
 }
@@ -461,17 +479,17 @@ test('simpan: TIDAK_DITEMUKAN, tiang baru dari lapangan, koordinat jauh (dasar T
   assert.strictEqual(peta.dapat.tiang.sumberKoordinat, 'peta');
 });
 
-test('simpan: koordinat terdaftar GIS = Apps Script (selisih, dasar TERDAFTAR memakai GIS, latAset ke klien)', { skip: SKIP }, async () => {
+test('simpan: koordinat terdaftar = ITB saja = Apps Script (selisih, dasar TERDAFTAR memakai ITB, latAset ke klien; GIS tidak dipakai)', { skip: SKIP }, async () => {
   const { w, seg, jalur } = duniaSimpan();
   const t0 = jalur[0], H = w.g.TIANG_HEADER_.db_Tiang;
   const b = w.sheets.t.db_Tiang.data.find((r, i) => i > 0 && String(r[H.indexOf('tiang_id')]) === t0.tiangId);
-  b[H.indexOf('lat_gis')] = -3.001; b[H.indexOf('lng_gis')] = 106.5;   // GIS ±111 m di selatan koordinat ITB (-3, 106.5)
-  const dekatItb = { ...verifAwal(w, t0, seg), koordinat: '-3.0001, 106.5' };
-  assert.ok((await bandingSimpan(w, dekatItb)).ditolak, 'dekat ITB tapi jauh dari GIS: wajib pilih dasar');
-  const terdaftar = await bandingSimpan(w, { ...dekatItb, dasarKoordinat: 'TERDAFTAR', akurasiM: 4 });
-  assert.deepStrictEqual([terdaftar.dapat.tiang.sumberKoordinat, terdaftar.dapat.tiang.lat, terdaftar.dapat.tiang.latAset], ['aset', -3.001, -3.001], 'TERDAFTAR memakai GIS');
-  const dekatGis = await bandingSimpan(w, { ...verifAwal(w, t0, seg), koordinat: '-3.00105, 106.5' });
-  assert.strictEqual(dekatGis.dapat.selisihM, 6, 'dekat GIS: dalam toleransi');
+  b[H.indexOf('lat_gis')] = -3.001; b[H.indexOf('lng_gis')] = 106.5;   // GIS ±111 m di selatan koordinat ITB (-3, 106.5), tidak dipakai
+  const dekatGis = { ...verifAwal(w, t0, seg), koordinat: '-3.001, 106.5' };
+  assert.ok((await bandingSimpan(w, dekatGis)).ditolak, 'dekat GIS tapi jauh dari ITB: wajib pilih dasar');
+  const terdaftar = await bandingSimpan(w, { ...dekatGis, dasarKoordinat: 'TERDAFTAR', akurasiM: 4 });
+  assert.deepStrictEqual([terdaftar.dapat.tiang.sumberKoordinat, terdaftar.dapat.tiang.lat, terdaftar.dapat.tiang.latAset], ['aset', -3, -3], 'TERDAFTAR memakai ITB');
+  const dekatItb = await bandingSimpan(w, { ...verifAwal(w, t0, seg), koordinat: '-3.00005, 106.5' });
+  assert.strictEqual(dekatItb.dapat.selisihM, 6, 'dekat ITB: dalam toleransi');
 });
 
 test('simpan: dua penyulang (posisi berbeda) diterima, posisi kembar ditolak, revision basi = 409', { skip: SKIP }, async () => {
@@ -1111,7 +1129,7 @@ function cli(args, env = {}) {
   const r = spawnSync(PHP, [path.join(API, 'cadangan.php'), ...args], { env: { ...process.env, SISI_API_CONFIG: cfg, ...env }, encoding: 'utf8' });
   return { status: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
-const TABEL_CADANGAN = ['tiang_tiang', 'tiang_sirkuit', 'tiang_segmen', 'tiang_switching', 'tiang_jaringan', 'tiang_konstruksi', 'tiang_ukuran', 'tiang_pemetaan', 'tiang_foto', 'tiang_op', 'tiang_audit', 'tiang_cabut'];
+const TABEL_CADANGAN = ['tiang_tiang', 'tiang_sirkuit', 'tiang_segmen', 'tiang_switching', 'tiang_jaringan', 'tiang_konstruksi', 'tiang_ukuran', 'tiang_pemetaan', 'tiang_awalan', 'tiang_foto', 'tiang_op', 'tiang_audit', 'tiang_cabut'];
 function dumpSemua() {
   const o = JSON.parse(phpKode(`$p = new PDO('sqlite:${garisMiring(dbFile)}'); $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC); $o = [];
     foreach (${JSON.stringify(TABEL_CADANGAN)} as $t) { $o[$t] = $p->query("SELECT * FROM $t")->fetchAll(); } echo json_encode($o);`));
@@ -1143,7 +1161,7 @@ test('cadangan.php: tulis jsonl.gz utuh (meta + semua baris, unicode / baris bar
   const berkas = fs.readdirSync(dir);
   assert.deepStrictEqual(berkas.length, 1, 'tidak ada berkas .tmp tersisa: ' + berkas.join(','));
   const baris = bacaCadangan(path.join(dir, berkas[0]));
-  assert.deepStrictEqual([baris[0].meta.format, baris[0].meta.skema], ['sisi-tiang-cadangan-1', '4']);
+  assert.deepStrictEqual([baris[0].meta.format, baris[0].meta.skema], ['sisi-tiang-cadangan-1', '5']);
   const sebut = (t) => baris.filter((x) => x.t === t);
   assert.strictEqual(sebut('tiang_tiang')[0].r.keterangan_sumber, 'baris 1\nbaris 2 "kutip" \\ ✓ unicode');
   const dump = dumpSemua();
@@ -1267,4 +1285,350 @@ test('uploadFotoSwitching: switching tak ada 404, sidik salah / slot asing / tan
   assert.deepStrictEqual([tanpaOp.http, tanpaOp.j.galat.some((x) => x.field === 'opId')], [422, true]);
   assert.strictEqual((await kirim({}, tiketAdmin())).j.kode, 'AKSES_DITOLAK');
   assert.deepStrictEqual(daftarBerkas('Switching'), [], 'tidak ada berkas dari permintaan yang ditolak');
+});
+
+// ===== penomoran tiang (tiang_nomor.php) =====
+const nomorPhp = (kode) => JSON.parse(phpKode(`require '${garisMiring(API)}/_lib.php'; require '${garisMiring(API)}/tiang_lib.php'; $pdo = db(); skemaTiang($pdo);
+  function t($pdo, $id, $nama, $lat, $lng, $nomor = null, $lap = true) { $pdo->prepare('INSERT INTO tiang_tiang (tiang_id, nama, nomor_tiang, lat, lng, lat_aset, lng_aset, aktif, urut) VALUES (?,?,?,?,?,?,?,1,0)')
+    ->execute([$id, $nama, $nomor, $lap ? $lat : null, $lap ? $lng : null, $lap ? null : $lat, $lap ? null : $lng]); }
+  ${kode}`, { SISI_API_CONFIG: cfg }));
+
+test('nomor: pecahNomorTiang, hurufSisipBerikut', { skip: SKIP }, () => {
+  const o = nomorPhp(`echo json_encode([pecahNomorTiang('PLS0001.C0215.B0071A'), pecahNomorTiang('TB0397'), pecahNomorTiang('PLS0001'), hurufSisipBerikut(['A','B']), hurufSisipBerikut([]),
+    hurufSisipBerikut(array_map('chr', range(65, 90))), hurufSisipBerikut(array_merge(array_map('chr', range(65, 90)), ['AA']))]);`);
+  assert.deepStrictEqual(o[0], { awalan: 'PLS0001', segmen: ['C0215', 'B0071'], sisip: 'A' });
+  assert.strictEqual(o[1], null);
+  assert.deepStrictEqual(o[2], { awalan: 'PLS0001', segmen: [], sisip: '' });
+  assert.deepStrictEqual(o.slice(3), ['C', 'A', 'AA', 'AB']);
+});
+
+test('nomor: usulNomorBaru utama dan cabang = terbesar+1 per grup, sisip bila ada nomor dekat, 9999 galat', { skip: SKIP }, () => {
+  const o = nomorPhp(`echo json_encode([
+    usulNomorBaru([], [], 'BIKANG'),
+    usulNomorBaru(['BIKANG.0071', 'BIKANG.0500', 'TOBOALI.0900'], [], 'BIKANG'),
+    usulNomorBaru(['BIKANG.0071'], ['BIKANG.0071'], 'BIKANG'),
+    usulNomorBaru(['BIKANG.0071', 'BIKANG.0071A'], ['BIKANG.0071A'], 'BIKANG'),
+    usulNomorBaru(['BIKANG.0071-B.0020', 'BIKANG.0071-A.0500'], [], 'BIKANG', '0071', 'B'),
+    (function () { try { usulNomorBaru(['BIKANG.9999'], [], 'BIKANG'); return 'tidak galat'; } catch (TiangGalat $g) { return [$g->http, $g->kode]; } })(),
+  ]);`);
+  assert.deepStrictEqual(o, ['BIKANG.0001', 'BIKANG.0501', 'BIKANG.0071A', 'BIKANG.0071B', 'BIKANG.0071-B.0021', [422, 'NOMOR_TIANG_PENUH']]);
+});
+
+test('nomor: usulNomorTiang < 5 m dari tiang bernomor = huruf sisip berikut, tidak menghitung dirinya, tanpa koordinat = null tanpa galat', { skip: SKIP }, () => {
+  kosongSemua();
+  const o = nomorPhp(`t($pdo, 'T1', 'PLS0001.C0215.B0071', 10.0, 106.0);
+    t($pdo, 'N1', '', 10.00002, 106.0);   // ~2,2 m dari T1
+    $a = usulNomorTiang($pdo, ['tiang_id' => 'N1', 'nama' => '', 'lat' => 10.00002, 'lng' => 106.0, 'kategori_tiang' => 'SISIP']);
+    t($pdo, 'S1', '', 10.00001, 106.0, 'PLS0001.C0215.B0071A');
+    $b = usulNomorTiang($pdo, ['tiang_id' => 'N1', 'lat' => 10.00002, 'lng' => 106.0, 'kategori_tiang' => 'SISIP']);
+    $c = usulNomorTiang($pdo, ['tiang_id' => 'X9', 'lat' => '', 'lng' => '']);
+    echo json_encode([$a, $b, $c]);`);
+  assert.strictEqual(o[0].nomor, 'PLS0001.C0215.B0071A');
+  assert.ok(o[0].sisip && o[0].terdekatId === 'T1' && o[0].jarakM < 5);
+  assert.strictEqual(o[1].nomor, 'PLS0001.C0215.B0071B', 'B0071A sudah dipakai tiang lain');
+  assert.strictEqual(o[2].nomor, null);
+  assert.ok(o[2].peringatan);
+});
+
+test('nomor: usulNomorTiang 20 m dari tiang lain memakai tiang referensi sebelum; tanpa referensi = null + alasan; awalan belum dipetakan = peringatan', { skip: SKIP }, () => {
+  kosongSemua();
+  const o = nomorPhp(`t($pdo, 'T1', 'PLS0001.C0215.B0071', 10.0, 106.0);
+    t($pdo, 'T2', 'PLS0001.C0215.B0072', 10.00018, 106.0);   // ~20 m
+    $a = usulNomorTiang($pdo, ['tiang_id' => 'N1', 'lat' => 10.00009, 'lng' => 106.0, 'kategori_tiang' => 'SISIP', 'ref_sebelum_id' => 'T1', 'ref_sesudah_id' => 'T2']);
+    $b = usulNomorTiang($pdo, ['tiang_id' => 'N2', 'lat' => 20.0, 'lng' => 106.0, 'kategori_tiang' => 'SISIP']);
+    $pdo->exec("INSERT INTO tiang_awalan (awalan, penyulang, aktif, urut) VALUES ('PLS0001', 'PLS', 1, 0)");
+    $c = usulNomorTiang($pdo, ['tiang_id' => 'N1', 'lat' => 10.00009, 'lng' => 106.0, 'kategori_tiang' => 'SISIP', 'ref_sebelum_id' => 'T1']);
+    echo json_encode([$a, $b, $c]);`);
+  assert.strictEqual(o[0].nomor, 'PLS0001.C0215.B0071A');
+  assert.match(o[0].peringatan, /belum dipetakan/);
+  assert.strictEqual(o[1].nomor, null);
+  assert.ok(o[1].peringatan);
+  assert.strictEqual(o[2].peringatan, '');
+});
+
+test('nomor: tiang ITB biasa memakai namanya sendiri; kodeCabangBerikut', { skip: SKIP }, () => {
+  kosongSemua();
+  const o = nomorPhp(`t($pdo, 'T1', 'PLS0001.C0215.B0071', 10.0, 106.0); t($pdo, 'T2', 'PLS0001.C0230.B0001', 10.001, 106.0); t($pdo, 'T3', 'TB0397', 10.002, 106.0);
+    echo json_encode([usulNomorTiang($pdo, ['tiang_id' => 'T1', 'nama' => 'PLS0001.C0215.B0071', 'lat' => 10.0, 'lng' => 106.0])['nomor'],
+      usulNomorTiang($pdo, ['tiang_id' => 'T3', 'nama' => 'TB0397', 'lat' => 10.002, 'lng' => 106.0])['nomor'], kodeCabangBerikut($pdo, 'PLS0001'), kodeCabangBerikut($pdo, 'ABC0001')]);`);
+  assert.deepStrictEqual(o, ['PLS0001.C0215.B0071', null, 'C0231', 'C0001']);
+});
+
+// ===== data awal petugas (kirimDataAwalTiang) =====
+const AWAL = ['OPS_TIANG_DATA_AWAL'];
+const tiketPetugas = (u = 'u-petugas', o = {}) => tiket(isiTiket({ u, role: 'PETUGAS', m: AWAL, t: AWAL, ...o }));
+const baris = (id) => JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+  $q = $p->prepare('SELECT * FROM tiang_tiang WHERE tiang_id = ?'); $q->execute(['${id}']); echo json_encode($q->fetch());`));
+const kirimAwal = (data, t = tiketPetugas()) => panggil('kirimDataAwalTiang', { opId: opBaru(), ...data }, t);
+
+test('petugas: kirimDataAwalTiang tiang ITB -> DATA_AWAL, data_awal_oleh = petugas, nama / nomor_tiang tidak berubah, bukan terverifikasi', { skip: SKIP }, async () => {
+  const { w, seg, jalur } = duniaSimpan();
+  semai(w);
+  const t = jalur[0];
+  const sebelum = baris(t.tiangId);
+  const r = await kirimAwal({ ...verifAwal(w, t, seg), revision: undefined, statusVerifikasi: 'TERVERIFIKASI', nomorTiang: 'PLS0001.C0001.B0001' });
+  assert.strictEqual(r.http, 200, r.teks);
+  const b = baris(t.tiangId);
+  assert.deepStrictEqual([b.status_verifikasi, b.data_awal_oleh, b.nama, b.nomor_tiang || '', b.perlu_review || ''], ['DATA_AWAL', 'u-petugas', sebelum.nama, '', '']);
+  assert.ok(b.data_awal_pada && !b.diverifikasi_oleh);
+});
+
+test('petugas: tiang baru wajib kategori dan tiang sebelum / sesudah; LAINNYA wajib kategoriLain; hasil BARU-nnnn perlu_review', { skip: SKIP }, async () => {
+  const { w, seg, jalur } = duniaSimpan();
+  semai(w);
+  const dasar = { koordinat: '-3.0001, 106.5001', sirkuit: [{ penyulang: 'TOBOALI 1' }] };
+  const kosong = await kirimAwal(dasar);
+  assert.strictEqual(kosong.http, 422);
+  assert.deepStrictEqual(['kategoriTiang', 'refSebelumId', 'refSesudahId'].filter((f) => !kosong.j.galat.some((x) => x.field === f)), []);
+  const lain = await kirimAwal({ ...dasar, kategoriTiang: 'LAINNYA', refSebelumId: jalur[0].tiangId, refSesudahId: jalur[1].tiangId });
+  assert.deepStrictEqual([lain.http, lain.j.galat.some((x) => x.field === 'kategoriLain')], [422, true]);
+  const ok = await kirimAwal({ ...dasar, kategoriTiang: 'DOUBLE_KOOI', refSebelumId: jalur[0].tiangId, refSesudahId: jalur[1].tiangId });
+  assert.strictEqual(ok.http, 200, ok.teks);
+  const b = baris(ok.j.data.tiang.tiangId);
+  assert.deepStrictEqual([ok.j.data.tiang.tiangId, b.status_verifikasi, b.perlu_review, b.kategori_tiang, b.ref_sebelum_id], ['BARU-0001', 'DATA_AWAL', '1', 'DOUBLE_KOOI', jalur[0].tiangId]);
+});
+
+test('petugas ditolak: TERVERIFIKASI 409, DATA_AWAL petugas lain 409, petugas yang sama menimpa; opId sama = satu tiang', { skip: SKIP }, async () => {
+  const { w, seg, jalur } = duniaSimpan();
+  semai(w);
+  beriFoto(w, jalur[0].tiangId);
+  semai(w);
+  const muatan = { ...verifAwal(w, jalur[0], seg), revision: undefined };
+  assert.strictEqual((await panggil('simpanVerifikasiTiang', { ...muatan, opId: opBaru() }, tiketUbah())).http, 200);
+  const sudah = await kirimAwal(muatan);
+  assert.deepStrictEqual([sudah.http, sudah.j.kode], [409, 'TIANG_SUDAH_TERVERIFIKASI']);
+  const t1 = jalur[1];
+  { const r1 = await kirimAwal({ ...verifAwal(w, t1, seg), dasarKoordinat: 'LAPANGAN', revision: undefined }); assert.strictEqual(r1.http, 200, r1.teks); }
+  const lain = await kirimAwal({ ...verifAwal(w, t1, seg), dasarKoordinat: 'LAPANGAN', revision: undefined }, tiketPetugas('u-lain'));
+  assert.deepStrictEqual([lain.http, lain.j.kode], [409, 'DATA_AWAL_MILIK_LAIN']);
+  assert.strictEqual((await kirimAwal({ ...verifAwal(w, t1, seg), dasarKoordinat: 'LAPANGAN', revision: undefined, ukuranTiang: '11 Meter 350 daN' })).http, 200);
+  assert.strictEqual(baris(t1.tiangId).ukuran_tiang, '11 Meter 350 daN');
+  const op = opBaru();
+  const baruData = { opId: op, koordinat: '-3.0001, 106.5001', kategoriTiang: 'SISIP', refSebelumId: jalur[0].tiangId, refSesudahId: jalur[1].tiangId, sirkuit: [{ penyulang: 'TOBOALI 1' }] };
+  const a = await panggil('kirimDataAwalTiang', baruData, tiketPetugas());
+  const b = await panggil('kirimDataAwalTiang', baruData, tiketPetugas());
+  assert.deepStrictEqual([a.j.data.tiang.tiangId, b.j.data.tiang.tiangId], ['BARU-0001', 'BARU-0001']);
+  assert.strictEqual(hitungTabel('tiang_tiang') - jalur.length, 1);
+});
+
+test('petugas: aksi admin ditolak 403, tiket petugas tanpa menu baru ditolak, peran selain PETUGAS / ADMIN ditolak', { skip: SKIP }, async () => {
+  const { w, seg, jalur } = duniaSimpan();
+  semai(w);
+  const muatan = { ...verifAwal(w, jalur[0], seg), revision: undefined };
+  for (const aksi of ['simpanVerifikasiTiang', 'getVerifikasiTiang', 'getTiangJalur']) {
+    const r = await panggil(aksi, { ...muatan, kode: 'PLS', opId: opBaru() }, tiketPetugas('u-petugas', { m: [...AWAL, 'OPS_VERIFIKASI_TIANG'], t: [...AWAL, 'OPS_VERIFIKASI_TIANG'] }));
+    assert.deepStrictEqual([aksi, r.http, r.j.kode], [aksi, 403, 'AKSES_DITOLAK']);
+  }
+  assert.strictEqual((await kirimAwal(muatan, tiketPetugas('u-petugas', { m: ['OPS_LAIN'], t: ['OPS_LAIN'] }))).http, 403);
+  assert.strictEqual((await kirimAwal(muatan, tiketPetugas('u-petugas', { role: 'VIEWER' }))).http, 403);
+  const daftar = await panggil('getTiangDataAwal', { cari: jalur[0].nama.slice(0, 4) }, tiketPetugas());
+  assert.strictEqual(daftar.http, 200);
+  assert.ok(daftar.j.data.tiang.length > 0 && 'nomorTiang' in daftar.j.data.tiang[0]);
+});
+
+// ===== admin: antrean, usulan nomor, kunci, verifikasi dengan nomor =====
+const auditTiang = (id) => JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+  $q = $p->prepare('SELECT aksi, detail FROM tiang_audit WHERE objek = ? ORDER BY id'); $q->execute(['${id}']); echo json_encode($q->fetchAll());`));
+
+async function siapDataAwal() {
+  const dunia = duniaSimpan();
+  semai(dunia.w);
+  beriFoto(dunia.w, dunia.jalur[0].tiangId);
+  semai(dunia.w);
+  const muatan = { ...verifAwal(dunia.w, dunia.jalur[0], dunia.seg), revision: undefined };
+  assert.strictEqual((await kirimAwal(muatan)).http, 200);
+  return { ...dunia, muatan };
+}
+
+test('admin: verifikasi DATA_AWAL dengan nomorTiang -> TERVERIFIKASI, nomor terisi, nama ITB tetap, tampil di getPetaTiang, terkunci', { skip: SKIP }, async () => {
+  const { jalur, muatan } = await siapDataAwal();
+  const id = jalur[0].tiangId;
+  const nama = baris(id).nama;
+  assert.ok(!(await panggil('getPetaTiang', {}, tiketUbah())).j.data.titik.some((t) => t.tiangId === id), 'DATA_AWAL belum di peta');
+  const r = await panggil('simpanVerifikasiTiang', { ...muatan, tiangId: id, statusVerifikasi: 'TERVERIFIKASI', nomorTiang: 'pls0001.c0215.b0071a', opId: opBaru() }, tiketUbah());
+  assert.strictEqual(r.http, 200, r.teks);
+  const b = baris(id);
+  assert.deepStrictEqual([b.status_verifikasi, b.nomor_tiang, b.perlu_review || '', b.nama], ['TERVERIFIKASI', 'PLS0001.C0215.B0071A', '', nama]);
+  assert.strictEqual(r.j.data.tiang.nomorTiang, 'PLS0001.C0215.B0071A');
+  assert.strictEqual(r.j.data.tiang.terkunci, true);
+  assert.ok((await panggil('getPetaTiang', {}, tiketUbah())).j.data.titik.some((t) => t.tiangId === id), 'terverifikasi muncul di peta');
+});
+
+test('admin: nomorTiang dipakai tiang lain = 422 NOMOR_TIANG_SUDAH_ADA, tidak berpola = 422, edit tiang terverifikasi tercatat di audit', { skip: SKIP }, async () => {
+  const { jalur, seg, w, muatan } = await siapDataAwal();
+  const [a, b] = [jalur[0].tiangId, jalur[1].tiangId];
+  const ok = await panggil('simpanVerifikasiTiang', { ...muatan, tiangId: a, statusVerifikasi: 'TERVERIFIKASI', nomorTiang: 'PLS0001.C0215.B0071', opId: opBaru() }, tiketUbah());
+  assert.strictEqual(ok.http, 200, ok.teks);
+  const dua = { ...verifAwal(w, jalur[1], seg), dasarKoordinat: 'LAPANGAN', revision: undefined, tiangId: b, opId: opBaru() };
+  const bentrok = await panggil('simpanVerifikasiTiang', { ...dua, statusVerifikasi: 'PERLU_PERBAIKAN', nomorTiang: 'PLS0001.C0215.B0071' }, tiketUbah());
+  assert.deepStrictEqual([bentrok.http, bentrok.j.kode], [422, 'NOMOR_TIANG_SUDAH_ADA']);
+  const jelek = await panggil('simpanVerifikasiTiang', { ...dua, opId: opBaru(), statusVerifikasi: 'PERLU_PERBAIKAN', nomorTiang: 'TB 397' }, tiketUbah());
+  assert.deepStrictEqual([jelek.http, jelek.j.galat.some((x) => x.field === 'nomorTiang')], [422, true]);
+  const edit = await panggil('simpanVerifikasiTiang', { ...muatan, tiangId: a, statusVerifikasi: 'TERVERIFIKASI', ukuranTiang: '12 Meter 500 daN', opId: opBaru() }, tiketUbah());
+  assert.strictEqual(edit.http, 200, edit.teks);
+  const log = auditTiang(a).filter((x) => x.aksi === 'TIANG_VERIFIKASI').pop();
+  assert.match(log.detail, /ukuran_tiang/);
+});
+
+test('admin: getAntrianTiang hanya DATA_AWAL / perlu review urut data_awal_pada; getUsulNomorTiang awalan belum dipetakan = peringatan', { skip: SKIP }, async () => {
+  const { jalur, muatan } = await siapDataAwal();
+  const baru = await kirimAwal({ koordinat: '-3.0001, 106.5001', kategoriTiang: 'SISIP', refSebelumId: jalur[0].tiangId, refSesudahId: jalur[1].tiangId, sirkuit: [{ penyulang: 'TOBOALI 1' }] });
+  assert.strictEqual(baru.http, 200, baru.teks);
+  const antre = (await panggil('getAntrianTiang', {}, tiketUbah())).j.data.tiang;
+  assert.deepStrictEqual(antre.map((t) => t.tiangId).sort(), [jalur[0].tiangId, baru.j.data.tiang.tiangId].sort());
+  assert.ok(antre.every((t, i) => i === 0 || antre[i - 1].dataAwalPada <= t.dataAwalPada));
+  assert.ok(antre.every((t) => typeof t.kode === 'string' && t.kode.length > 0), 'kode jalur ikut supaya HP bisa membuka tiangnya');
+  assert.strictEqual((await panggil('getTiangDataAwal', { tiangId: jalur[0].tiangId }, tiketUbah())).http, 200, 'admin boleh mengambil satu tiang lengkap');
+  const usul = await panggil('getUsulNomorTiang', { tiangId: baru.j.data.tiang.tiangId }, tiketUbah());
+  assert.strictEqual(usul.http, 200, usul.teks);
+  assert.ok('nomor' in usul.j.data && 'kodeCabangBerikut' in usul.j.data);
+  assert.strictEqual((await panggil('getUsulNomorTiang', { tiangId: 'TIDAK-ADA' }, tiketUbah())).http, 404);
+  assert.strictEqual(muatan.opId, undefined);
+});
+
+test('petugas: getPilihanTiang tanpa daftar jalur; petugas tanpa menu data awal ditolak', { skip: SKIP }, async () => {
+  const { w } = duniaSimpan();
+  semai(w);
+  const r = await panggil('getPilihanTiang', {}, tiketPetugas());
+  assert.strictEqual(r.http, 200, r.teks);
+  assert.deepStrictEqual(Object.keys(r.j.data).sort(), ['jaringan', 'konstruksi', 'segmen', 'switching', 'ukuran']);
+  assert.strictEqual((await panggil('getPilihanTiang', {}, tiketPetugas('u-petugas', { m: ['OPS_LAIN'], t: ['OPS_LAIN'] }))).http, 403);
+  assert.ok((await panggil('getPilihanTiang', {}, tiketAdmin())).j.data.konstruksi);
+});
+
+test('petugas: getTiangDataAwal dengan tiangId = satu tiang lengkap (sirkuit ikut); daftar ringkas memuat statusVerifikasi', { skip: SKIP }, async () => {
+  const { w, jalur } = duniaSimpan();
+  semai(w);
+  const satu = await panggil('getTiangDataAwal', { tiangId: jalur[0].tiangId }, tiketPetugas());
+  assert.strictEqual(satu.http, 200, satu.teks);
+  assert.ok(Array.isArray(satu.j.data.tiang[0].sirkuit) && satu.j.data.tiang[0].tiangId === jalur[0].tiangId);
+  assert.strictEqual((await panggil('getTiangDataAwal', { tiangId: 'TIDAK-ADA' }, tiketPetugas())).http, 404);
+  const daftar = await panggil('getTiangDataAwal', {}, tiketPetugas());
+  assert.ok(daftar.j.data.tiang.every((t) => 'statusVerifikasi' in t));
+});
+
+test('petugas: tiang baru ikut jalur tiang sebelum (kode), nama dari petugas diabaikan; referensi wajib tiang aktif yang ada dan berbeda', { skip: SKIP }, async () => {
+  const { w, jalur } = duniaSimpan();
+  semai(w);
+  const dasar = { koordinat: '-3.0001, 106.5001', kategoriTiang: 'SISIP', sirkuit: [{ penyulang: 'TOBOALI 1' }] };
+  const ok = await kirimAwal({ ...dasar, nama: 'NAMA-SENDIRI', refSebelumId: jalur[0].tiangId, refSesudahId: jalur[1].tiangId });
+  assert.strictEqual(ok.http, 200, ok.teks);
+  const b = baris(ok.j.data.tiang.tiangId);
+  assert.deepStrictEqual([b.kode_nama_aset, b.nama || ''], [baris(jalur[0].tiangId).kode_nama_aset, '']);
+  assert.strictEqual(ok.j.data.tiang.kode, 'PLS');
+  const asing = await kirimAwal({ ...dasar, refSebelumId: 'TIDAK-ADA', refSesudahId: jalur[1].tiangId });
+  assert.deepStrictEqual([asing.http, asing.j.galat.some((x) => x.field === 'refSebelumId')], [422, true]);
+  const sama = await kirimAwal({ ...dasar, refSebelumId: jalur[0].tiangId, refSesudahId: jalur[0].tiangId });
+  assert.deepStrictEqual([sama.http, sama.j.galat.some((x) => x.field === 'refSesudahId')], [422, true]);
+});
+
+// ===== 11 Des 2026: foto terbaru petugas Inspeksi Jaringan pada tiang TERVERIFIKASI (kirimFotoTiangPetugas) =====
+const tiketInsjar = () => tiket(isiTiket({ u: 'u-insjar', role: 'PETUGAS', nm: 'Tim Inspeksi 1', m: ['OPS_INSJAR_INPUT'], t: ['OPS_INSJAR_INPUT'] }));
+
+test('foto terbaru: tiang TERVERIFIKASI - foto diganti, status + titik TIDAK berubah (koordinat opsional, dikirim pun diabaikan); penanda waktu + nama terisi', { skip: SKIP }, async () => {
+  const { t, muatan } = siapFoto();
+  const a = buatJpeg(800, 600), b = buatJpeg(640, 480, 70);
+  assert.strictEqual((await panggil('simpanVerifikasiTiang', { ...muatan, opId: opBaru(), foto: { TIANG: fotoKirim(a), KEPALA: fotoKirim(b) } }, tiketUbah())).http, 200);
+  const sebelum = baris(t.tiangId);
+  assert.strictEqual(sebelum.status_verifikasi, 'TERVERIFIKASI');
+  const c = buatJpeg(700, 500, 60), d = buatJpeg(720, 540, 65);
+  const r = await panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, foto: { TIANG: fotoKirim(c), KEPALA: fotoKirim(d) } }, tiketInsjar());
+  assert.strictEqual(r.http, 200, r.teks.slice(0, 300));
+  const sesudah = baris(t.tiangId);
+  assert.deepStrictEqual([sesudah.status_verifikasi, sesudah.lat, sesudah.lng, sesudah.sumber_koordinat, sesudah.akurasi_m], [sebelum.status_verifikasi, sebelum.lat, sebelum.lng, sebelum.sumber_koordinat, sebelum.akurasi_m]);
+  assert.notStrictEqual(sesudah.foto_tiang_id, sebelum.foto_tiang_id, 'acuan foto tiang diganti');
+  assert.notStrictEqual(sesudah.foto_kepala_id, sebelum.foto_kepala_id, 'acuan foto konstruksi diganti');
+  assert.ok(sesudah.foto_tiang_pada && sesudah.foto_kepala_pada);
+  assert.deepStrictEqual([sesudah.foto_tiang_oleh, sesudah.foto_kepala_oleh], ['Tim Inspeksi 1', 'Tim Inspeksi 1']);
+  assert.strictEqual(r.j.data.tiang.fotoTiangPada, sesudah.foto_tiang_pada, 'HP membaca penanda waktu dari tiangKeApi');
+  assert.strictEqual(r.j.data.tiang.fotoKepalaOleh, 'Tim Inspeksi 1');
+  // koordinat yang ikut terkirim pada tiang terverifikasi tidak menimpa titik (perubahan titik lewat usulan)
+  const e = buatJpeg(710, 510, 55), f = buatJpeg(730, 550, 50);
+  const r2 = await panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, koordinat: '-3.5000, 106.9000', foto: { TIANG: fotoKirim(e), KEPALA: fotoKirim(f) } }, tiketInsjar());
+  assert.strictEqual(r2.http, 200, r2.teks.slice(0, 300));
+  const akhir = baris(t.tiangId);
+  assert.deepStrictEqual([akhir.lat, akhir.lng, akhir.status_verifikasi], [sebelum.lat, sebelum.lng, 'TERVERIFIKASI']);
+});
+
+test('foto terbaru: tiang belum terverifikasi - koordinat tetap wajib (422 field koordinat) dan titik ditulis; foto wajib dua-duanya', { skip: SKIP }, async () => {
+  const { t } = siapFoto();
+  const c = buatJpeg(700, 500, 60), d = buatJpeg(720, 540, 65);
+  const tanpa = await panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, foto: { TIANG: fotoKirim(c), KEPALA: fotoKirim(d) } }, tiketInsjar());
+  assert.deepStrictEqual([tanpa.http, tanpa.j.galat.some((x) => x.field === 'koordinat')], [422, true]);
+  assert.deepStrictEqual(barisFoto(t.tiangId), [], 'ditolak = tidak ada foto yang ditulis');
+  const satu = await panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, koordinat: '-3.5000, 106.9000', foto: { TIANG: fotoKirim(c) } }, tiketInsjar());
+  assert.deepStrictEqual([satu.http, satu.j.galat.some((x) => x.field === 'foto')], [422, true]);
+  const ok = await panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, koordinat: '-3.5000, 106.9000', foto: { TIANG: fotoKirim(c), KEPALA: fotoKirim(d) } }, tiketInsjar());
+  assert.strictEqual(ok.http, 200, ok.teks.slice(0, 300));
+  const b = baris(t.tiangId);
+  assert.deepStrictEqual([Number(b.lat), Number(b.lng)], [-3.5, 106.9]);
+  // 11 Des 2026: tiang tanpa data awal menjadi DATA_AWAL milik pengirim (menunggu admin)
+  assert.deepStrictEqual([b.status_verifikasi, b.data_awal_oleh, b.data_awal_nama], ['DATA_AWAL', 'u-insjar', 'Tim Inspeksi 1']);
+  assert.ok(b.data_awal_pada);
+  // kiriman ulang oleh pengirim lain tidak merebut data awal
+  const lain = await panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, koordinat: '-3.5001, 106.9001', foto: { TIANG: fotoKirim(buatJpeg(710, 510, 55)), KEPALA: fotoKirim(buatJpeg(730, 550, 50)) } }, tiket(isiTiket({ u: 'u-lain', role: 'PETUGAS', nm: 'Tim Lain', m: ['OPS_INSJAR_INPUT'], t: ['OPS_INSJAR_INPUT'] })));
+  assert.strictEqual(lain.http, 200, lain.teks.slice(0, 300));
+  assert.strictEqual(baris(t.tiangId).data_awal_oleh, 'u-insjar');
+});
+
+// ===== 11 Des 2026: kirimFotoTiangPetugas menerima `sirkuit` opsional (1-3 penyulang) untuk tiang belum terverifikasi =====
+const sirkuitAktif = (id) => JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+  $q = $p->prepare('SELECT penyulang, section_id, segmen_id, aktif, status_verifikasi FROM tiang_sirkuit WHERE tiang_id = ? AND aktif = 1 ORDER BY urut, sirkuit_id'); $q->execute(['${id}']); echo json_encode($q->fetchAll());`));
+const kirimFotoSirkuit = (t, extra, tk = tiketInsjar()) => panggil('kirimFotoTiangPetugas', { opId: opBaru(), tiangId: t.tiangId, koordinat: '-3.5000, 106.9000',
+  foto: { TIANG: fotoKirim(buatJpeg(700, 500, 60)), KEPALA: fotoKirim(buatJpeg(720, 540, 65)) }, ...extra }, tk);
+
+test('foto sirkuit: tiang BELUM + 2 penyulang -> baris tiang_sirkuit aktif diganti (urut), respons membawa penyulangSemua, audit menyebut penyulang', { skip: SKIP }, async () => {
+  const { t, seg } = siapFoto();
+  const r = await kirimFotoSirkuit(t, { sirkuit: [{ penyulang: 'TOBOALI 1', sectionId: 's2', segmenId: seg.segmenId }, { penyulang: 'PAYUNG', sectionId: 's3' }] });
+  assert.strictEqual(r.http, 200, r.teks.slice(0, 400));
+  const s = sirkuitAktif(t.tiangId);
+  assert.deepStrictEqual(s.map((x) => [x.penyulang, x.section_id, x.segmen_id || '']), [['TOBOALI 1', 's2', seg.segmenId], ['PAYUNG', 's3', '']]);
+  assert.strictEqual(baris(t.tiangId).status_verifikasi, 'DATA_AWAL');
+  assert.deepStrictEqual(r.j.data.tiang.sirkuit.map((x) => x.penyulang), ['TOBOALI 1', 'PAYUNG']);   // tiangKeApi: sirkuit aktif (penyulangSemua dibentuk HP dari sini)
+  const audit = JSON.parse(phpKode(`$p = new PDO('sqlite:${dbFile}'); echo json_encode($p->query("SELECT detail FROM tiang_audit WHERE aksi = 'TIANG_FOTO_INSPEKSI' ORDER BY rowid DESC LIMIT 1")->fetchColumn());`));
+  assert.ok(audit.includes('TOBOALI 1') && audit.includes('PAYUNG'), audit);
+  // kiriman ulang oleh pengirim yang sama (DATA_AWAL miliknya) mengganti lagi: tinggal 1 penyulang
+  const ulang = await kirimFotoSirkuit(t, { sirkuit: [{ penyulang: 'PAYUNG', sectionId: 's3' }] });
+  assert.strictEqual(ulang.http, 200, ulang.teks.slice(0, 400));
+  assert.deepStrictEqual(sirkuitAktif(t.tiangId).map((x) => x.penyulang), ['PAYUNG']);
+});
+
+test('foto sirkuit: tiang TERVERIFIKASI - sirkuit diabaikan (tidak diubah, tidak galat)', { skip: SKIP }, async () => {
+  const { t, muatan } = siapFoto();
+  assert.strictEqual((await panggil('simpanVerifikasiTiang', { ...muatan, opId: opBaru(), foto: { TIANG: fotoKirim(buatJpeg(800, 600)), KEPALA: fotoKirim(buatJpeg(640, 480, 70)) } }, tiketUbah())).http, 200);
+  const sebelum = sirkuitAktif(t.tiangId);
+  assert.ok(sebelum.length >= 1);
+  const r = await kirimFotoSirkuit(t, { sirkuit: [{ penyulang: 'PAYUNG', sectionId: 's3' }] });
+  assert.strictEqual(r.http, 200, r.teks.slice(0, 400));
+  assert.deepStrictEqual(sirkuitAktif(t.tiangId), sebelum);
+  assert.strictEqual(baris(t.tiangId).status_verifikasi, 'TERVERIFIKASI');
+});
+
+test('foto sirkuit: 422 DATA_TIDAK_VALID per field (kembar, kosong, >3, penyulang kosong, section / segmen bukan miliknya), tidak menulis apa pun', { skip: SKIP }, async () => {
+  const { t, seg } = siapFoto();
+  const galat = async (sirkuit, field) => {
+    const r = await kirimFotoSirkuit(t, { sirkuit });
+    assert.strictEqual(r.http, 422, r.teks.slice(0, 300));
+    assert.strictEqual(r.j.kode, 'DATA_TIDAK_VALID');
+    assert.ok(r.j.galat.some((x) => x.field === field), JSON.stringify(r.j.galat));
+  };
+  await galat([{ penyulang: 'PAYUNG', sectionId: 's3' }, { penyulang: 'payung', sectionId: 's3' }], 'sirkuit1');   // kembar
+  await galat([{ penyulang: 'TOBOALI 1', sectionId: 's3' }], 'sirkuit0');   // section milik penyulang lain
+  await galat([{ penyulang: 'PAYUNG', sectionId: 's3', segmenId: seg.segmenId }], 'sirkuit0');   // segmen bukan milik penyulang / section
+  await galat([{ penyulang: '' }], 'sirkuit0');
+  await galat([], 'sirkuit0');
+  await galat(['PAYUNG', 'TOBOALI 1', 'X', 'Y'].map((p) => ({ penyulang: p })), 'sirkuit0');
+  assert.strictEqual(baris(t.tiangId).status_verifikasi || '', baris(t.tiangId).status_verifikasi || '');
+  assert.notStrictEqual(baris(t.tiangId).status_verifikasi, 'DATA_AWAL', 'ditolak = tiang tidak berubah');
+  assert.deepStrictEqual(barisFoto(t.tiangId), []);
+});
+
+test('foto sirkuit: DATA_AWAL milik pengirim lain tetap tidak direbut - sirkuit tidak ditimpa', { skip: SKIP }, async () => {
+  const { t } = siapFoto();
+  assert.strictEqual((await kirimFotoSirkuit(t, { sirkuit: [{ penyulang: 'TOBOALI 1', sectionId: 's2' }] })).http, 200);
+  const lain = tiket(isiTiket({ u: 'u-lain', role: 'PETUGAS', nm: 'Tim Lain', m: ['OPS_INSJAR_INPUT'], t: ['OPS_INSJAR_INPUT'] }));
+  const r = await kirimFotoSirkuit(t, { sirkuit: [{ penyulang: 'PAYUNG', sectionId: 's3' }] }, lain);
+  assert.strictEqual(r.http, 200, r.teks.slice(0, 400));
+  assert.strictEqual(baris(t.tiangId).data_awal_oleh, 'u-insjar');
+  assert.deepStrictEqual(sirkuitAktif(t.tiangId).map((x) => x.penyulang), ['TOBOALI 1']);
 });

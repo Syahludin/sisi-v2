@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ASAL_EKS_GARDU_BA, ASAL_TRAFO_BA, BA_BONGKAR, dataSimpanBa, dataUbahBa, fotoKeJpegBa, galatIsianBa, isianAwalBa, isianDariDetail, isianDariGardu, KEPEMILIKAN_BA,
-  angkaIsian, BATAS_BETON_KVA, fotoKartuBa, kartuFotoBa, konstruksiMenurutKva, konstruksiSesudahBa, KONSTRUKSI_BA, kubikelBaruBa, MERK_TRAFO_BA, phbBaruBa, phbGantiBa,
+  angkaIsian, BATAS_BETON_KVA, fotoKartuBa, kartuFotoBa, konstruksiMenurutKva, konstruksiSesudahBa, KONSTRUKSI_BA, kubikelBaruBa, lewatBatasBeton, MERK_TRAFO_BA, phbBaruBa, phbGantiBa,
   lokasiJaringanBa, pilihanKvaBa, PREFIX_GARDU, slotFormBa, TERIMA_FOTO_BA,
 } from '../baForm.js';
 import { baSwitching, JENIS_ALAT_SWITCHING } from '../baForm.js';
@@ -265,11 +265,12 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
   );
   // Pengoperasian: kapasitas menentukan konstruksi (> 250 kVA Beton, <= 250 kVA Portal / Cantol)
   const ubahKva = (v) => ubah(jenis === 'Pengoperasian Trafo' ? { kva: v, konstruksi: konstruksiMenurutKva(v, isi.konstruksi) ?? isi.konstruksi } : { kva: v });
-  const dataTrafo = (akhiran = '') => <>
-    {dropdown('kva' + akhiran, 'Kapasitas (kVA) *', opsiKva, { bebas: true, placeholder: 'Pilih kVA', ...(akhiran ? {} : { onUbah: ubahKva }) })}
+  const dataTrafo = (akhiran = '', sisip = null) => <>
+    {dropdown('kva' + akhiran, 'Kapasitas (kVA) *', opsiKva, { bebas: true, placeholder: 'Pilih kVA', onUbah: akhiran ? (v) => ubah({ kvaSesudah: v, ...(lewatBatasBeton(isi.kvaSesudah, v) ? { konstruksiSesudah: '' } : {}) }) : ubahKva })}
     {dropdown('merk' + akhiran, 'Merk *', MERK_TRAFO_BA, { bebas: true, placeholder: 'Pilih merk' })}
     {teks('seri' + akhiran, 'Nomor Seri *', { maks: 60 })}
     {teks('tahun' + akhiran, 'Tahun *', { angka: true, contoh: '2024' })}
+    {sisip}
     {fotoDi('TRAFO' + (akhiran ? '_SESUDAH' : ''))}
   </>;
   /** Satu kotak foto (dipakai di kartu Foto dan di kartu kubikel arahnya). */
@@ -331,6 +332,14 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
   const konsSesudah = konstruksiSesudahBa(isi);
   const kapasitas = Number(angkaIsian(isi.kva)) || 0;
   const kapasitasSesudah = Number(angkaIsian(isi.kvaSesudah)) || 0;
+  // Konstruksi sesudah menyatu di kartu Data Trafo Sesudah: > 250 kVA Beton otomatis, selain itu pilih Portal / Cantol
+  const konstruksiSesudahMedan = jenis !== 'Penggantian Trafo' ? null : kapasitasSesudah > BATAS_BETON_KVA
+    ? betonOtomatis('konstruksiSesudah', 'Konstruksi Sesudah *')
+    : medan('konstruksiSesudah', 'Konstruksi Sesudah *',
+      <Pilih label="Konstruksi Sesudah" nilai={kapasitasSesudah > 0 ? konsSesudah : ''} opsi={['Portal', 'Cantol'].map((x) => ({ nilai: x, label: x }))}
+        placeholder={kapasitasSesudah > 0 ? 'Pilih Portal atau Cantol' : 'Isi kapasitas sesudah dahulu'}
+        mati={!!sibuk || !(kapasitasSesudah > 0)} galat={galat?.kolom === 'konstruksiSesudah'} onUbah={(v) => ubah({ konstruksiSesudah: v })} />,
+      { div: true });
   const sw = baSwitching(jenis);   // v1.0.49 BA Switching: tanpa gardu / OwnerId, nama switching diketik
   const relokasi = jenis === 'Relokasi Trafo', bongkar = BA_BONGKAR.includes(jenis);
   /** Penyulang + section master jaringan. sf 'Sesudah' = lokasi sesudah; label = akhiran label; o.onPenyulang / o.onSection tambahan. */
@@ -398,7 +407,9 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
         {kapasitas > BATAS_BETON_KVA
           ? betonOtomatis('konstruksi', 'Konstruksi *')
           : pilih('konstruksi', 'Konstruksi *', ['Portal', 'Cantol'], { kosong: 'Pilih Portal atau Cantol' })}
-        {pilih('kepemilikan', 'Kepemilikan *', KEPEMILIKAN_BA)}
+        {beton
+          ? medan('kepemilikan', 'Kepemilikan *', <p className="baf-nomor">Non-PLN</p>, { div: true })
+          : pilih('kepemilikan', 'Kepemilikan *', KEPEMILIKAN_BA)}
         {teks('koordinat', 'Koordinat Trafo *', { contoh: '-3.012345, 106.456789' })}
         {area('alamat', 'Alamat *', { baris: 2, maks: 200 })}
       </>, 'baf-trafo')}
@@ -437,6 +448,7 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
 
       {!operasi && !sw && kartu('Data Trafo & ' + (kubikelSebelum ? 'Kubikel' : 'PHB-TR') + (jenis === 'Penggantian Trafo' ? ' Sebelum' : ''), 'listrik', <>
         {dataTrafo()}
+        {jenis === 'Penggantian Trafo' && lokasi()}
         {pilih('konstruksi', 'Konstruksi', KONSTRUKSI_BA)}
         {teks('koordinat', relokasi ? 'Koordinat Lama' : 'Koordinat', { contoh: '-3.012345, 106.456789' })}
         {area('alamat', relokasi ? 'Alamat Lama *' : 'Alamat *', { baris: 2, maks: 200 })}
@@ -444,26 +456,18 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
       </>, 'baf-trafo')}
 
       {jenis === 'Penggantian Trafo' && kartu('Data Trafo Sesudah (Pengganti)', 'ulang', <>
-        {dataTrafo('Sesudah')}
-        {dropdown('asalTrafo', 'Asal Trafo *', ASAL_TRAFO_BA, { bebas: true, placeholder: 'Pilih asal trafo',
+        {dataTrafo('Sesudah', konstruksiSesudahMedan)}
+        {konsSesudah !== 'Beton' && dropdown('asalTrafo', 'Asal Trafo *', ASAL_TRAFO_BA, { bebas: true, placeholder: 'Pilih asal trafo',
           onUbah: (v) => ubah({ asalTrafo: v, ...(v === ASAL_EKS_GARDU_BA ? {} : { asalGardu: '' }) }) })}
-        {isi.asalTrafo === ASAL_EKS_GARDU_BA && dropdown('asalGardu', 'Nomor Gardu Asal *', opsiGardu.filter((g) => g.nilai !== isi.garduId).map((g) => ({ ...g, nilai: g.label })),
+        {konsSesudah !== 'Beton' && isi.asalTrafo === ASAL_EKS_GARDU_BA && dropdown('asalGardu', 'Nomor Gardu Asal *', opsiGardu.filter((g) => g.nilai !== isi.garduId).map((g) => ({ ...g, nilai: g.label })),
           { placeholder: 'Cari no gardu, mis. TB0012' })}
         {lokasiSesudah}
-        {pilih('kepemilikan', 'Kepemilikan', KEPEMILIKAN_BA)}
+        {konsSesudah === 'Beton'
+          ? medan('kepemilikan', 'Kepemilikan', <p className="baf-nomor">Non-PLN</p>, { div: true })
+          : pilih('kepemilikan', 'Kepemilikan', KEPEMILIKAN_BA)}
         {area('catatan', 'Catatan', { baris: 2 })}
       </>)}
-      {jenis === 'Penggantian Trafo' && kartu('Konstruksi Sesudah', 'ulang', <>
-        {kapasitasSesudah > BATAS_BETON_KVA
-          ? betonOtomatis('konstruksiSesudah', 'Konstruksi Sesudah *')
-          : kapasitasSesudah > 0
-            ? medan('konstruksiSesudah', 'Konstruksi Sesudah *',
-              <Pilih label="Konstruksi Sesudah" nilai={konsSesudah} opsi={['Portal', 'Cantol'].map((x) => ({ nilai: x, label: x }))} placeholder="Pilih Portal atau Cantol"
-                mati={!!sibuk} galat={galat?.kolom === 'konstruksiSesudah'} onUbah={(v) => ubah({ konstruksiSesudah: v })} />,
-              { div: true })
-            : <p className="baf-penuh k-catatan">Silahkan isi Kapasitas Sesudah Dahulu</p>}
-      </>, 'baf-konstruksi')}
-      {jenis === 'Penggantian Trafo' && konsSesudah !== 'Beton' && kartu('Data PHB-TR Sesudah', 'listrik', <>
+      {jenis === 'Penggantian Trafo' && !!konsSesudah && konsSesudah !== 'Beton' && kartu('Data PHB-TR Sesudah', 'listrik', <>
         {tanya('Apakah PHB-TR diganti?', phbGantiBa(isi), phbBaruBa(isi),
           (v) => ubah(v ? { phbDiganti: true } : { phbDiganti: false, merkPhbSesudah: isi.merkPhb, seriPhbSesudah: isi.seriPhb, tahunPhbSesudah: isi.tahunPhb, jurusanSesudah: isi.jurusan }),
           phbBaruBa(isi) ? 'Konstruksi berubah dari Beton: PHB-TR baru wajib diisi.' : '')}
@@ -546,10 +550,7 @@ export default function BaForm({ api, sesi, jenis, ubahBaId, onSelesai, onBatal 
       </div>
       <Konfirmasi k={yakinBatal ? { judul: 'Buang isian BA?', teks: 'Isian dan foto yang belum disimpan akan hilang.', tombol: 'Buang isian', bahaya: true } : null}
         onTutup={() => setYakinBatal(false)} onYa={() => { setYakinBatal(false); keluar(); }} />
-      <p className="k-catatan baf-kaki">
-        {edit ? 'Foto baru menggantikan foto lama. PDF dibuat ulang otomatis; BA TTD lama perlu diupload ulang.'
-          : 'Nomor BA dibuat server saat simpan, lalu PDF dibuat otomatis.' + (jenis === 'Pemeriksaan Trafo' || periksaKubikel || sw ? ' Master Gardu tidak berubah.' : ' Master Gardu ikut diperbarui.')}
-      </p>
+      {edit && <p className="k-catatan baf-kaki">Foto baru menggantikan foto lama. PDF dibuat ulang otomatis; BA TTD lama perlu diupload ulang.</p>}
     </div>
   );
 }

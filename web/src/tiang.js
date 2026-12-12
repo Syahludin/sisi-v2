@@ -118,9 +118,24 @@ export function kpiTiang(t, jumlahJalur) {
 
 /* ===== Alur verifikasi baru (24 Nov 2026): detail baca-saja, Edit, nomor, foto, koordinat ===== */
 
-/** Pola nomor tiang berformat baru (sama dengan server): awalan 3 huruf + 4 angka, lalu .C#### / .B####, akhiran huruf = tiang sisip. */
+/** Pola nomor tiang baru (spec 2026-12-09 §1, sama dengan server): utama TOKEN.NNNN, cabang TOKEN.NNNN-A.NNNN (A-D = arah), sisip di akhiran. */
+export const POLA_NOMOR_BARU = /^[A-Z][A-Z0-9]{2,11}\.\d{4}(?:-[A-D]\.\d{4})?(?:[A-Z]{1,2})?$/;
+/** Pola nomor lama (masa transisi, tetap terbaca): awalan 3 huruf + 4 angka, lalu .C#### / .B####, akhiran huruf = tiang sisip. */
 export const POLA_NOMOR_TIANG = /^[A-Z]{3}\d{4}(\.[A-Z]\d{4})*[A-Z]{0,2}$/;
-export const nomorTiangSah = (v) => { const n = teks(v).toUpperCase(); return !n || POLA_NOMOR_TIANG.test(n); };
+const PECAH_NOMOR_BARU = /^([A-Z][A-Z0-9]{2,11})\.(\d{4})(?:-([A-D])\.(\d{4}))?([A-Z]{1,2})?$/;
+
+/** BIKANG.0071 -> utama; BIKANG.0071-B.0021A -> cabang { token, induk, arah, nomor, sisip, utama }; bukan pola baru = null. */
+export const uraiNomorTiangBaru = (v) => {
+  const m = PECAH_NOMOR_BARU.exec(teks(v).toUpperCase());
+  if (!m) return null;
+  const sisip = m[5] || '';
+  return m[3] ? { token: m[1], induk: m[2], arah: m[3], nomor: m[4], sisip, utama: false } : { token: m[1], induk: '', arah: '', nomor: m[2], sisip, utama: true };
+};
+export const nomorTiangSah = (v) => { const n = teks(v).toUpperCase(); return !n || POLA_NOMOR_BARU.test(n) || POLA_NOMOR_TIANG.test(n); };
+/** Nomor yang ditampilkan: nomor baru bila ada, selain itu nomor lama. */
+export const nomorTampil = (t) => teks(t?.nomorTiang) || teks(t?.nomorLama) || '';
+/** "Nomor lama: ..." untuk rincian bila berbeda dari yang ditampilkan; selain itu ''. */
+export const nomorLamaTeks = (t) => { const lama = teks(t?.nomorLama); return lama && lama !== nomorTampil(t) ? 'Nomor lama: ' + lama : ''; };
 
 export const KATEGORI_TIANG = { SISIP: 'Tiang Sisip', DOUBLE_GARDU: 'Tiang Double (Gardu)', DOUBLE_KOOI: 'Tiang Double (Kooi)', LAINNYA: 'Lain-lain' };
 export const JENIS_TIANG = [['BETON', 'Beton'], ['BESI', 'Besi'], ['KAYU', 'Kayu']];
@@ -219,12 +234,21 @@ export function selisihTerdaftarM(t, koordinat) {
   return jarakMeter(t.latAset, t.lngAset, k[0], k[1]);
 }
 
+/** Isian awal untuk MENAMBAH tiang di satu jalur (web): tanpa id, nama & nomor kosong, satu kartu penyulang kosong. */
+export function isianTiangBaru(kode) {
+  const t = { tiangId: '', nama: '', kode, nomorTiang: '', latAset: null, lngAset: null, lat: null, lng: null, sirkuit: [], foto: {}, revision: 0, statusVerifikasi: 'BELUM', peralatan: [] };
+  return { ...isianDariTiang(t), baru: true, kode, statusVerifikasi: 'PERLU_PERBAIKAN', sirkuit: [isianSirkuit({})] };
+}
+
 /** Isian awal form edit dari satu tiang (bentuk API): nomor terisi nomor sekarang, kalau kosong usulan server. */
 export const isianDariTiang = (t, usulan = '') => ({
   tiang: t,
+  baru: false,
   statusVerifikasi: '',   // hasil verifikasi sengaja kosong: admin memilihnya di langkah terakhir
   sirkuit: (t.sirkuit || []).map(isianSirkuit),
   nomorTiang: teks(t.nomorTiang) || teks(usulan),
+  // 9 Des 2026 (Ketua): nama tiang (nomor ITB) boleh DIPERBAIKI admin lewat Edit, bukan hanya saat tiang baru dibuat
+  nama: teks(t.nama),
   koordinat: koordinatTeks(t),
   dasarKoordinat: '',
   jenisTiang: teks(t.jenisTiang) || teks(t.jenisTiangAset),
@@ -266,14 +290,28 @@ export function bentukPayloadVerifikasi(i) {
     p.sirkuit = daftar.map((s) => sirkuitBersih(daftar.length === 1 ? { ...s, posisi: 'ATAS' } : s));   // satu penyulang selalu Atas (aturan HP / server)
   }
   if (i.foto && Object.keys(i.foto).length) p.foto = i.foto;
+  // 9 Des 2026 (Ketua): tiang BARU dari web - tanpa tiangId/revision, membawa nama + kode jalur (status dihitung pemanggil)
+  if (i.baru) {
+    delete p.tiangId;
+    delete p.revision;
+    p.nama = teks(i.nama) || teks(t.nama);
+    p.kode = teks(i.kode || t.kode);
+  }
   return p;
 }
 
 /** Galat sebelum kirim (server tetap memeriksa ulang): kunci field -> pesan. */
 export function cekIsianTiang(i) {
   const g = {};
+  if (i.baru) {   // tiang baru: nama wajib; nomor TIDAK wajib (9 Des 2026: server membuat nomor dari penyulang yang dipilih)
+    // 9 Des 2026 (Ketua): layar kini menulis nama ke `i.nama`; validasi lama membaca `i.tiang.nama` sehingga isian yang
+    // sudah diisi tetap ditolak "wajib diisi". Terima keduanya supaya data lama/tes lama tidak patah.
+    if (!(teks(i.nama) || teks(i.tiang?.nama))) g.nama = 'Nama / nomor ITB tiang baru wajib diisi.';
+    if (!teks(i.sirkuit?.[0]?.penyulang)) g.sirkuit0 = 'Pilih penyulang tiang baru.';
+  }
   if (!teks(i.statusVerifikasi)) g.statusVerifikasi = 'Pilih hasil verifikasi.';
-  if (!nomorTiangSah(i.nomorTiang)) g.nomorTiang = 'Nomor tiang harus berpola PLS0001.C0215.B0071 (akhiran huruf untuk tiang sisip).';
+  // nomor boleh kosong: server membuatnya dari penyulang (BIKANG.0001 / BIKANG.0071-B.0021). Bila diisi, harus sah.
+  if (teks(i.nomorTiang) && !nomorTiangSah(i.nomorTiang)) g.nomorTiang = 'Nomor tiang harus berpola BIKANG.0071 atau BIKANG.0071-B.0021 (akhiran huruf untuk tiang sisip).';
   if (i.statusVerifikasi === 'TIDAK_DITEMUKAN') return g;
   if (!uraiKoordinat(i.koordinat)) g.koordinat = 'Koordinat wajib diisi, contoh: -3.0001, 106.5005.';
   const selisih = selisihTerdaftarM(i.tiang, i.koordinat);

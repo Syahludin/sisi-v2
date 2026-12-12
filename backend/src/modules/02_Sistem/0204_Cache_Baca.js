@@ -36,6 +36,33 @@ function ADMIN_bersihkanCacheBaca() {
 }
 
 /**
+ * 1 Des 2026 (permintaan Master Guswan): versi WEB dari ADMIN_bersihkanCacheBaca — tombol di halaman Pengaturan,
+ * supaya data sheet yang diedit manual langsung terbaca tanpa membuka editor Apps Script.
+ * Hanya peran web (ADMIN / ADMIN_ES / SUPER); rem 60 detik per akun supaya tidak dipakai berulang
+ * (setiap pembersihan memaksa semua pembacaan web menghitung ulang dari Sheet). Dicatat di log_Audit.
+ * -> { revisi, waktu, oleh }
+ */
+function bersihkanCacheBacaWeb_(sesi, data, platform) {
+  if (platform !== 'WEB') throw new SisiError_('AKSES_DITOLAK', 'bersihkan cache hanya dari website');
+  var role = String((sesi && sesi.role) || '');
+  if (role !== 'ADMIN' && role !== 'ADMIN_ES' && role !== 'SUPER') throw new SisiError_('AKSES_DITOLAK', 'bersihkan cache khusus admin');
+  var rem = null, kunci = 'bcbweb:' + String((sesi && sesi.userId) || '');
+  try {
+    rem = CacheService.getScriptCache();
+    if (rem.get(kunci)) throw new SisiError_('TERLALU_SERING', 'tunggu 60 detik');
+    rem.put(kunci, '1', 60);
+  } catch (e) {
+    if (e && e.kode) throw e;   // rem cache gagal (bukan TERLALU_SERING) = lanjut saja
+    rem = null;
+  }
+  var rev = revBaruCacheBaca_();
+  PropertiesService.getScriptProperties().setProperty(CACHE_BACA_REV_PROP_, rev);
+  hapusSemuaJawabanGarduMysql_();
+  try { auditLog_(sesi, 'bersihkanCacheBaca', 'cache baca web', 'revisi ' + rev, 'WEB'); } catch (eA) { /* audit gagal = abaikan */ }
+  return { revisi: rev, waktu: sekarangIso_(), oleh: (sesi && sesi.username) || '' };
+}
+
+/**
  * Jalankan fn() lewat cache. Hasil { isi, dariCache }. Tidak memenuhi syarat = langsung fn().
  */
 function denganCacheBaca_(ep, nama, sesi, data, platform, fn) {
@@ -44,33 +71,59 @@ function denganCacheBaca_(ep, nama, sesi, data, platform, fn) {
   try {
     cache = CacheService.getScriptCache();
     kunci = 'cb:' + revCacheBaca_() + ':' + String(sesi.userId || '').slice(0, 40) + ':' + nama + ':' + sha256Hex_(JSON.stringify(data)).slice(0, 24);
-    var kepala = cache.get(kunci);
-    if (kepala) {
-      var n = Number(kepala);
-      var bagian = [];
-      for (var i = 0; i < n; i++) bagian.push(kunci + ':' + i);
-      var semua = cache.getAll ? cache.getAll(bagian) : null;
-      var teks = '';
-      for (var j = 0; j < n; j++) {
-        var b = semua ? semua[bagian[j]] : cache.get(bagian[j]);
-        if (b === null || b === undefined) { teks = null; break; }
-        teks += b;
-      }
-      if (teks !== null) return { isi: JSON.parse(teks), dariCache: true };
-    }
+    var ada = ambilBagianCache_(cache, kunci);
+    if (ada !== null) return { isi: ada, dariCache: true };
   } catch (e) { cache = null; }
   var isi = fn();
-  if (cache) {
-    try {
-      var t = JSON.stringify(isi);
-      var m = Math.ceil(t.length / CACHE_BACA_POTONG_);
-      if (m > 0 && m <= CACHE_BACA_MAKS_) {
-        var o = {};
-        for (var k = 0; k < m; k++) o[kunci + ':' + k] = t.slice(k * CACHE_BACA_POTONG_, (k + 1) * CACHE_BACA_POTONG_);
-        cache.putAll(o, CACHE_BACA_DETIK_);
-        cache.put(kunci, String(m), CACHE_BACA_DETIK_);   // kepala terakhir: bagian sudah lengkap saat kepala terbaca
-      }
-    } catch (e2) { /* jawaban terlalu besar / cache penuh: abaikan */ }
-  }
+  if (cache) simpanBagianCache_(cache, kunci, isi, CACHE_BACA_DETIK_);
   return { isi: isi, dariCache: false };
+}
+
+/** Jawaban tersimpan (kepala = jumlah bagian, lalu bagian kunci:0..n-1), atau null. Galat cache dilempar ke pemanggil. */
+function ambilBagianCache_(cache, kunci) {
+  var kepala = cache.get(kunci);
+  if (!kepala) return null;
+  var n = Number(kepala);
+  var bagian = [];
+  for (var i = 0; i < n; i++) bagian.push(kunci + ':' + i);
+  var semua = cache.getAll ? cache.getAll(bagian) : null;
+  var teks = '';
+  for (var j = 0; j < n; j++) {
+    var b = semua ? semua[bagian[j]] : cache.get(bagian[j]);
+    if (b === null || b === undefined) return null;
+    teks += b;
+  }
+  return JSON.parse(teks);
+}
+
+/** Simpan jawaban per 90 KB (maks CACHE_BACA_MAKS_ bagian; lebih besar = tidak disimpan). Gagal = diabaikan. */
+function simpanBagianCache_(cache, kunci, isi, detik) {
+  try {
+    var t = JSON.stringify(isi);
+    var m = Math.ceil(t.length / CACHE_BACA_POTONG_);
+    if (m > 0 && m <= CACHE_BACA_MAKS_) {
+      var o = {};
+      for (var k = 0; k < m; k++) o[kunci + ':' + k] = t.slice(k * CACHE_BACA_POTONG_, (k + 1) * CACHE_BACA_POTONG_);
+      cache.putAll(o, detik);
+      cache.put(kunci, String(m), detik);   // kepala terakhir: bagian sudah lengkap saat kepala terbaca
+    }
+  } catch (e) { /* jawaban terlalu besar / cache penuh: abaikan */ }
+}
+
+/**
+ * Review Minggu 22 Nov 2026: jawaban baca HP yang sama untuk semua anggota satu tim (mis. getWoTim, 37% waktu server production)
+ * disimpan per tim + tanggal + revisi data [revProp] (naik di setiap tulis tab sumbernya, catatTulisTabel_). Guard / validasi
+ * WAJIB sudah dijalankan pemanggil sebelum ini. Revisi dibaca SEBELUM sheet: tulis di tengah baca = kunci lama, tidak terpakai lagi.
+ */
+function denganCacheTim_(nama, revProp, sesi, detik, fn) {
+  var cache, kunci;
+  try {
+    cache = CacheService.getScriptCache();
+    kunci = 'ct:' + nama + ':' + revTabel_(revProp) + ':' + sesi.jenisTim + ':' + sesi.timId + ':' + tanggalHariIniHartek_();
+    var ada = ambilBagianCache_(cache, kunci);
+    if (ada !== null) return ada;
+  } catch (e) { cache = null; }
+  var isi = fn();
+  if (cache) simpanBagianCache_(cache, kunci, isi, detik);
+  return isi;
 }

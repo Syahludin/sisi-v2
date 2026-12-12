@@ -22,7 +22,8 @@ void main() {
   for (final lebar in [320.0, 400.0]) {
     testWidgets('lebar $lebar: tanpa overflow, aksi + peringatan tampil', (t) async {
       await t.binding.setSurfaceSize(Size(lebar, 900));
-      await t.pumpWidget(MaterialApp(home: Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [kartu(catatan: '2 eksekusi foto belum lengkap')]))));
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [kartu(catatan: '2 eksekusi foto belum lengkap')]))));
       expect(t.takeException(), isNull);
       expect(find.text('Download Foto'), findsOneWidget);
       expect(find.text('Lihat eksekusi'), findsOneWidget);

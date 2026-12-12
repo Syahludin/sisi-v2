@@ -25,8 +25,8 @@ import '../row/watermark.dart';
 import 'wo_bantu.dart';
 import 'wo_foto_server.dart';
 import 'wo_peta.dart';
+import 'wo_peta_tim.dart';
 import 'wo_store.dart';
-import 'wo_tab.dart';
 import '../../widgets/sisi_loader.dart';
 import '../../widgets/refresh_sisi.dart';
 
@@ -62,6 +62,12 @@ class _WoTimScreenState extends State<WoTimScreen> {
   bool _muat = false;
   bool _selesai = false; // false = WO aktif, true = Selesai 7 hari
 
+  /// 9 Des 2026 (mockup peta WO): tampilan utama peta + filter penyulang; daftar kartu tetap ada sebagai cadangan
+  /// (WO tanpa koordinat tidak bisa dipetakan).
+  bool _peta = true;
+  String _pilihPenyulang = '';
+  String _pilihTitik = '';
+
   Sesi get _sesi => widget.sesi;
   WoStore get _store => widget.deps.wo;
   bool get _boleh => _sesi.bisaUbah(WoTimScreen.menu);
@@ -72,6 +78,14 @@ class _WoTimScreenState extends State<WoTimScreen> {
   List<dynamic> get _slotBawaan => _jenisTim == 'HARTEK' ? const ['SEBELUM', 'SESUDAH'] : const ['SEBELUM', 'PEKERJAAN', 'SESUDAH'];
   Map<String, dynamic> get _master => petaWo(_server['master']);
   List<Map<String, dynamic>> get _wo => _doc == null ? const [] : WoLokal.gabung(_doc!);
+
+  /// Penyulang yang ada di daftar WO (urut abjad, tanpa kembar) — pilihan filter peta.
+  List<String> get _penyulangWo => [for (final p in {for (final t in _wo) teksWo(t['penyulang'])}.where((x) => x.isNotEmpty)) p]
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  /// WO menurut filter penyulang (dipakai KPI header + isi peta/daftar).
+  List<Map<String, dynamic>> _saringPenyulang(List<Map<String, dynamic>> semua) =>
+      _pilihPenyulang.isEmpty ? semua : [for (final t in semua) if (teksWo(t['penyulang']) == _pilihPenyulang) t];
 
   @override
   void initState() {
@@ -187,8 +201,12 @@ class _WoTimScreenState extends State<WoTimScreen> {
         'Bisa dikerjakan tanpa sinyal.', 'Mulai kerjakan');
     if (!ya || !mounted) return;
     await _store.mulai(_sesi, t);
-    if (mounted) _pesan('WO dimulai. Catat pekerjaan dan fotonya.');
+    if (!mounted) return;
+    _pesan('WO dimulai. Catat pekerjaan dan fotonya.');
     _kirimLatar();
+    // mockup 9 Des 2026: sesudah "Mulai Kerjakan" petugas langsung mengisi form pekerjaan yang sudah ada.
+    final baru = _wo.where((x) => teksWo(x['temuanId']) == teksWo(t['temuanId'])).firstOrNull;
+    if (baru != null && _bisaKerja(baru)) await _tambahPekerjaan(baru);
   }
 
   Future<void> _navigasi(Map<String, dynamic> t) async {
@@ -518,12 +536,18 @@ class _WoTimScreenState extends State<WoTimScreen> {
           if (!e.key.startsWith('foto_')) e.key: e.value,
       };
 
-  /// v1.0.26 (permintaan Master Guswan 23 Okt 2026): pekerjaan boleh diubah selama DRAFT, foto Sebelum sudah ada, foto Sesudah
-  /// belum (server juga mengecek: FOTO_SEBELUM_BELUM_ADA / FOTO_SESUDAH_SUDAH_ADA).
+  /// v1.0.26 (permintaan Master Guswan 23 Okt 2026): pekerjaan boleh diubah selama DRAFT.
+  /// 30 Nov 2026 (pendekatan B): syarat foto Sebelum / Sesudah dilepas — petugas bisa memeriksa dan memperbaiki isian
+  /// sampai WO benar-benar Selesai. Foto tidak ikut berubah (server sama: ubahPekerjaanWo_).
   bool _bisaUbah(Map<String, dynamic> t, Map<String, dynamic> p) {
     if (!_bisaKerja(t) || teksWo(p['status']) != 'DRAFT') return false;
+    return true;
+  }
+
+  /// Pekerjaan sudah punya foto (di HP atau server): isian masih bisa diubah, foto tetap yang lama.
+  bool _adaFoto(Map<String, dynamic> p) {
     final hp = HartekLokal.fotoDiHp(p), srv = HartekLokal.fotoDiServer(p);
-    return (hp['SEBELUM'] != null || srv['SEBELUM'] != null) && hp['SESUDAH'] == null && srv['SESUDAH'] == null;
+    return slotFotoWo.any((s) => hp[s] != null || srv[s] != null);
   }
 
   static String _angkaIsian(Object? v) {
@@ -885,6 +909,121 @@ class _WoTimScreenState extends State<WoTimScreen> {
 
   // ---------- kartu ringkas (daftar) ----------
 
+  /// Filter penyulang peta WO (mockup 9 Des 2026: satu kolom pilihan; "Semua penyulang (n WO)").
+  /// Satu baris kendali (mockup wo-tim-peta-besar): Aktif / Selesai, filter penyulang, Peta / Daftar.
+  Widget _barisKendali(({int baru, int dikerjakan, int selesai}) n) {
+    Widget seg(List<(Key, String?, IconData?, bool, VoidCallback)> isi) => Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: HartekGaya.garis)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final (k, teks, ikon, pilih, tap) in isi)
+              Material(
+                color: pilih ? AppColors.brand700 : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                child: InkWell(
+                  key: k,
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: pilih ? null : tap,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: teks == null ? 9 : 10, vertical: 8),
+                    child: teks == null
+                        ? Icon(ikon, size: 18, color: pilih ? Colors.white : HartekGaya.redup)
+                        : Text(teks, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pilih ? Colors.white : HartekGaya.redup)),
+                  ),
+                ),
+              ),
+          ]),
+        );
+    final aktifPenyulang = [for (final t in _wo) if (statusWoDari(t) != StatusWo.selesai) t];
+    int jumlah(String p) => p.isEmpty ? aktifPenyulang.length : aktifPenyulang.where((t) => teksWo(t['penyulang']) == p).length;
+    return Row(children: [
+      seg([
+        (const ValueKey('wo-tab-aktif'), 'Aktif ${n.baru + n.dikerjakan}', null, !_selesai, () => setState(() => _selesai = false)),
+        (const ValueKey('wo-tab-selesai'), 'Selesai ${n.selesai}', null, _selesai, () => setState(() => _selesai = true)),
+      ]),
+      const SizedBox(width: 6),
+      Expanded(
+        child: _penyulangWo.isEmpty
+            ? const SizedBox.shrink()
+            : Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: HartekGaya.garis)),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    key: const ValueKey('wo-saring-penyulang'),
+                    isExpanded: true,
+                    value: _pilihPenyulang,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: HartekGaya.tinta),
+                    items: [
+                      DropdownMenuItem(value: '', child: Text('Semua penyulang (${jumlah('')})', overflow: TextOverflow.ellipsis)),
+                      for (final p in _penyulangWo) DropdownMenuItem(value: p, child: Text('$p (${jumlah(p)})', overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _pilihPenyulang = v ?? '';
+                      _pilihTitik = '';
+                    }),
+                  ),
+                ),
+              ),
+      ),
+      const SizedBox(width: 6),
+      seg([
+        (const ValueKey('wo-tampilan-peta'), null, Icons.map_outlined, _peta, () => setState(() => _peta = true)),
+        (const ValueKey('wo-tampilan-daftar'), null, Icons.list_rounded, !_peta, () => setState(() => _peta = false)),
+      ]),
+    ]);
+  }
+
+  PetaWoTim _petaWo(List<Map<String, dynamic>> tampil, {required double tinggi, bool penuh = false, String? pilihId, ValueChanged<String>? onPilih}) =>
+      PetaWoTim(
+        tinggi: tinggi,
+        penuh: penuh,
+        daftar: [for (final t in tampil) if (titikWo(t) != null) t],
+        pilihId: pilihId ?? _pilihTitik,
+        onPilih: (t) => (onPilih ?? (id) => setState(() => _pilihTitik = id))(teksWo(t['temuanId'])),
+        onLihatDetail: (t) => unawaited(_bukaDetail(teksWo(t['temuanId']))),
+        onNavigasi: (t) => unawaited(_navigasi(t)),
+        jumlahTanpaTitik: tampil.where((t) => titikWo(t) == null).length,
+        onLihatDaftar: () => setState(() => _peta = false),
+        onLayarPenuh: penuh ? null : () => unawaited(_layarPenuh(tampil)),
+      );
+
+  /// ⛶ Layar penuh (mockup layar 2): peta memenuhi HP tanpa header; ✕ / tombol Kembali = kembali ke layar WO.
+  Future<void> _layarPenuh(List<Map<String, dynamic>> tampil) async {
+    var pilih = _pilihTitik;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (c) => StatefulBuilder(
+          builder: (c, atur) => Scaffold(
+            body: LayoutBuilder(
+              builder: (c, ukuran) => Stack(children: [
+                _petaWo(tampil, tinggi: ukuran.maxHeight, penuh: true, pilihId: pilih, onPilih: (id) => atur(() => pilih = id)),
+                Positioned(
+                  top: MediaQuery.paddingOf(c).top + 8,
+                  right: 8,
+                  child: Material(
+                    color: AppColors.brand950,
+                    borderRadius: BorderRadius.circular(12),
+                    child: IconButton(
+                      key: const ValueKey('wo-tutup-layar-penuh'),
+                      tooltip: 'Tutup layar penuh',
+                      onPressed: () => Navigator.pop(c),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() => _pilihTitik = pilih);
+  }
+
   Widget _kartuRingkas(Map<String, dynamic> t) {
     final s = statusWoDari(t);
     if (s == StatusWo.selesai) return _kartuSelesai(t);
@@ -1120,6 +1259,10 @@ class _WoTimScreenState extends State<WoTimScreen> {
             children: [
               KartuHartek(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  // mockup 9 Des 2026: kartu ini = hasil inspeksi yang diteruskan ke tim (termasuk fotonya di bawah)
+                  const Text('HASIL INSPEKSI',
+                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: .8, color: AppColors.brand700)),
+                  const SizedBox(height: 6),
                   Row(children: [
                     _pil(statusTampilWo(t), warna, latar),
                     const Spacer(),
@@ -1176,7 +1319,7 @@ class _WoTimScreenState extends State<WoTimScreen> {
                   padding: EdgeInsets.only(top: 8),
                   child: KosongHartek(ikon: Icons.handyman_outlined, judul: 'Belum ada pekerjaan', petunjuk: 'Mulai kerjakan, lalu tambah pekerjaan dan fotonya.'),
                 ),
-              for (final p in pekerjaan) _blokPekerjaan(t, p),
+              for (var i = 0; i < pekerjaan.length; i++) _blokPekerjaan(t, pekerjaan[i], i + 1),
             ],
           ),
         ),
@@ -1194,7 +1337,7 @@ class _WoTimScreenState extends State<WoTimScreen> {
   /// v1.0.26 (permintaan Master Guswan 23 Okt 2026): kartu rincian pekerjaan baru. Kepala bertint merek (judul, kode, status,
   /// Ubah / Hapus), tiap pekerjaan Hartek blok beraksen merek dengan material beraksen kuning di dalamnya, info lokasi /
   /// catatan, lalu foto.
-  Widget _blokPekerjaan(Map<String, dynamic> t, Map<String, dynamic> p) {
+  Widget _blokPekerjaan(Map<String, dynamic> t, Map<String, dynamic> p, [int nomor = 1]) {
     final draft = teksWo(p['status']) == 'DRAFT';
     final bisa = _bisaKerja(t) && draft;
     final jml = num.tryParse(teksWo(p['jumlah']));
@@ -1292,6 +1435,19 @@ class _WoTimScreenState extends State<WoTimScreen> {
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final (teks, ikon) in chip) _pil(teks, HartekGaya.merek, HartekGaya.merek.withValues(alpha: .08), ikon: ikon),
               ]),
+            // 30 Nov 2026 (pendekatan B): isian masih bisa diubah walau foto sudah ada; foto tetap yang lama.
+            if (_bisaUbah(t, p) && _adaFoto(p))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.info_outline_rounded, size: 15, color: HartekGaya.redup),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text('Isian masih bisa diubah sampai WO Selesai; foto tidak ikut berubah.',
+                        style: TextStyle(fontSize: 12, height: 1.35, color: HartekGaya.redup)),
+                  ),
+                ]),
+              ),
             // v1.0.17: tiap pekerjaan diikuti material yang dipakainya
             for (var i = 0; i < pkR.length; i++) _blokRincianHartek(pkR[i], i < mtR.length ? mtR[i] : const []),
             if (teksWo(p['koordinat']).isNotEmpty) info(Icons.place_outlined, teksWo(p['koordinat'])),
@@ -1303,9 +1459,15 @@ class _WoTimScreenState extends State<WoTimScreen> {
               label: labelFotoWo,
               bolehTambah: bisa,
               onTap: (s) => unawaited(_ketukFoto(t, p, s)),
+              // 9 Des 2026 (Ketua): tiap foto pekerjaan bisa diunduh ke Galeri (album "SiSi WO")
               gambarServer: p['_lokal'] == true && teksWo(p[HartekLokal.sinkron]).isNotEmpty
                   ? null
-                  : (s) => GambarServerWo(key: ValueKey('wo-foto-${teksWo(p['tlId'])}-$s'), muat: _muatFoto, data: _dataFoto(t, p, s)),
+                  : (s) => GambarServerWoUnduh(
+                        key: ValueKey('wo-foto-${teksWo(p['tlId'])}-$s'),
+                        muat: _muatFoto,
+                        data: _dataFoto(t, p, s),
+                        nama: namaUnduhFotoWo(teksWo(t['kodeTemuan']), pekerjaan: nomor, slot: s),
+                      ),
             ),
           ]),
         ),
@@ -1379,8 +1541,9 @@ class _WoTimScreenState extends State<WoTimScreen> {
   @override
   Widget build(BuildContext context) {
     final semua = _wo;
-    final n = ringkasWoTim(semua);
-    final tampil = semua.where((t) => (statusWoDari(t) == StatusWo.selesai) == _selesai).toList()
+    // KPI + isi mengikuti filter penyulang (mockup: angka menyusut sesuai filter)
+    final n = ringkasWoTim(_saringPenyulang(semua));
+    final tampil = _saringPenyulang(semua).where((t) => (statusWoDari(t) == StatusWo.selesai) == _selesai).toList()
       ..sort((a, b) {
         int o(Map<String, dynamic> t) => t['_konflik'] != null ? 0 : statusWoDari(t) == StatusWo.dikerjakan ? 1 : 2;
         return o(a) - o(b);
@@ -1390,15 +1553,17 @@ class _WoTimScreenState extends State<WoTimScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent, // v1.0.19: latar bg-sisi
       body: SafeArea(
+        top: false, // zona hijau header menutup status bar (Hijau Mengalir)
         bottom: false,
         child: HalamanHeaderTetap(
+          menempel: true,
           // v1.0.28: header tetap, isi bergulir
           header: HeaderInsJar(
                 kicker: judulTab,
                 lonceng: true, // v1.0.19
                 judul: _sesi.timNama.isEmpty ? 'WO tim' : _sesi.timNama,
-                sub: '${n.baru} baru · ${n.dikerjakan} dikerjakan · ${n.selesai} selesai',
                 ikon: Icons.assignment_turned_in_outlined,
+                kpi: kpiWoTim(n.baru, n.dikerjakan, n.selesai),
                 aksi: [tombolSegarkanHeader(_segarkan, sibuk: _muat)],
               ),
           isi: RefreshSisi(
@@ -1414,24 +1579,10 @@ class _WoTimScreenState extends State<WoTimScreen> {
               if (_server['laporanUtamaAda'] == false && n.dikerjakan > 0)
                 _kotak(AppColors.accent700, AppColors.accent100, Icons.info_outline_rounded, 'Laporan Utama belum ada', _teksLaporanUtama()),
               const SizedBox(height: 14),
-              // v1.0.17: tab Aktif / Selesai baru (kartu gradasi + jumlah), sama untuk WO ROW / Hartek / Yandal
-              TabStatusWo(
-                selesai: _selesai,
-                onPilih: (v) => setState(() => _selesai = v),
-                jumlahAktif: n.baru + n.dikerjakan,
-                jumlahSelesai: n.selesai,
-                keteranganAktif: '${n.baru} baru · ${n.dikerjakan} dikerjakan',
-              ),
-              if (!_selesai && woBelumSelesaiBerpeta(semua).isNotEmpty) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => unawaited(Navigator.of(context).push<void>(MaterialPageRoute(
-                      builder: (_) => PetaWoScreen(wo: semua, onBuka: (t) => unawaited(_bukaDetail(teksWo(t['temuanId']))), judul: 'Peta ${_yandal ? 'TO P0' : 'WO'}')))),
-                  icon: const Icon(Icons.map_outlined),
-                  label: Text('Lihat Peta (${woBelumSelesaiBerpeta(semua).length} WO)'),
-                ),
-              ],
-              const SizedBox(height: 14),
+              // 10 Des 2026 (mockup wo-tim-peta-besar): tab Aktif / Selesai, filter penyulang, dan Peta / Daftar dirapatkan
+              // menjadi satu baris supaya peta mendapat sisa layar.
+              _barisKendali(n),
+              const SizedBox(height: 10),
               if (_doc == null || (_server.isEmpty && _muat))
                 const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: SisiLoader()))
               else if (_server.isEmpty && tampil.isEmpty)
@@ -1443,8 +1594,12 @@ class _WoTimScreenState extends State<WoTimScreen> {
                   judul: _selesai ? 'Belum ada WO selesai' : 'Belum ada WO',
                   petunjuk: _selesai ? 'WO yang selesai tampil di sini selama 7 hari.' : 'WO dari admin (temuan inspeksi yang diteruskan ke tim ini) muncul di sini.',
                 )
-              else
-                for (final t in tampil) _kartuRingkas(t),
+              else ...[
+                if (_peta)
+                  _petaWo(tampil, tinggi: (MediaQuery.sizeOf(context).height - 300).clamp(380.0, 900.0))
+                else
+                  for (final t in tampil) _kartuRingkas(t),
+              ],
             ],
           ),
         ),

@@ -9,9 +9,10 @@ import { muatMaster } from '../master.js';
 import { kodeGalat, pesan } from '../pesan.js';
 import { geserTanggal, hariIniWib } from '../tanggal.js';
 import {
-  angkaWorkplan, BATAS_WORKPLAN_MS, gabungWorkplan, hariWorkplan, MAKS_HARI_WORKPLAN, opsiWorkplan, ringkasWorkplan, saringWorkplan, TAB_WORKPLAN,
+  angkaWorkplan, BATAS_WORKPLAN_MS, gabungWorkplan, hariWorkplan, MAKS_HARI_WORKPLAN, opsiWorkplan, potongBulan, ringkasWorkplan, saringWorkplan, TAB_WORKPLAN,
   tglPendek, totalWorkplan, tsvWorkplan,
 } from '../workplan.js';
+import WorkplanMingguan from './WorkplanMingguan.jsx';
 import './workplan.css';
 
 
@@ -36,6 +37,7 @@ export default function WorkplanUp3({ sesi, api, rute, keRute }) {
   const [memuat, setMemuat] = useState(false);
   const [galat, setGalat] = useState('');
   const [tersalin, setTersalin] = useState(false);
+  const [tampil, setTampil] = useState('minggu');   // 26 Nov 2026: Mingguan (M1..M5 + popup rincian harian) | Harian (tabel tanggal untuk disalin)
   const urut = useRef(0);
   const penyulang = q.penyulang || '', section = q.section || '';
 
@@ -78,6 +80,13 @@ export default function WorkplanUp3({ sesi, api, rute, keRute }) {
   const total = useMemo(() => totalWorkplan(baris, tanggal.length), [baris, tanggal.length]);
   const ringkas = useMemo(() => ringkasWorkplan(baris), [baris]);
   const hari = useMemo(() => tanggal.map(hariWorkplan), [tanggal]);
+  const bulan = dari.slice(0, 7);
+  const mingguan = useMemo(() => potongBulan(baris, tanggal, bulan), [baris, tanggal, bulan]);
+  const ubahBulan = (v) => {
+    if (!/^\d{4}-\d{2}$/.test(v)) return;
+    const d = v + '-01', s2 = new Date(Date.UTC(Number(v.slice(0, 4)), Number(v.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    setDari(d); setSampai(s2); muat(tab, d, s2);
+  };
   const kelasJenis = (j) => 'wp-jenis' + (/^pangkas$/i.test(j) ? ' wp-jenis--pangkas' : /^tebang$/i.test(j) ? ' wp-jenis--tebang' : '');
 
   const salin = async () => {
@@ -113,12 +122,20 @@ export default function WorkplanUp3({ sesi, api, rute, keRute }) {
           <Pilih label="Section" nilai={section} opsi={opsi.section} kosong="Semua section" mati={!penyulang}
             placeholder={penyulang ? 'Semua section' : 'Pilih penyulang dulu'} onUbah={(v) => ubahFilter({ section: v })} />
         </div>
-        <label className="wp-isian wp-isian--tgl"><span className="k-label">Dari</span>
-          <input type="date" className="k-input" value={dari} onChange={(e) => setDari(e.target.value)} />
-        </label>
-        <label className="wp-isian wp-isian--tgl"><span className="k-label">Sampai</span>
-          <input type="date" className="k-input" value={sampai} onChange={(e) => setSampai(e.target.value)} />
-        </label>
+        {tampil === 'minggu' ? (
+          <label className="wp-isian wp-isian--tgl"><span className="k-label">Bulan</span>
+            <input type="month" className="k-input" value={bulan} onChange={(e) => ubahBulan(e.target.value)} />
+          </label>
+        ) : (
+          <>
+            <label className="wp-isian wp-isian--tgl"><span className="k-label">Dari</span>
+              <input type="date" className="k-input" value={dari} onChange={(e) => setDari(e.target.value)} />
+            </label>
+            <label className="wp-isian wp-isian--tgl"><span className="k-label">Sampai</span>
+              <input type="date" className="k-input" value={sampai} onChange={(e) => setSampai(e.target.value)} />
+            </label>
+          </>
+        )}
         <div className="wp-aksi">
           <button type="submit" className="k-tombol k-tombol--utama" disabled={memuat}>
             {memuat ? <SisiLoader ukuran={16} warna="#fff" label="Memuat" /> : <Ikon nama="cari" ukuran={16} />}{memuat ? 'Memuat…' : 'Tampilkan'}
@@ -129,7 +146,15 @@ export default function WorkplanUp3({ sesi, api, rute, keRute }) {
 
       {galat && <p className="k-pesan k-pesan--galat" role="alert">{galat}</p>}
 
-      {sesuai && (
+      <div className="k-tab wp-tampil" role="tablist" aria-label="Bentuk tampilan">
+        <button type="button" role="tab" aria-selected={tampil === 'minggu'} className={'k-tab-tombol' + (tampil === 'minggu' ? ' k-tab-tombol--aktif' : '')} onClick={() => setTampil('minggu')}>Mingguan</button>
+        <button type="button" role="tab" aria-selected={tampil === 'harian'} className={'k-tab-tombol' + (tampil === 'harian' ? ' k-tab-tombol--aktif' : '')} onClick={() => setTampil('harian')}>Harian (salin)</button>
+      </div>
+
+      {tampil === 'minggu' && sesuai && <WorkplanMingguan baris={mingguan.baris} tanggal={mingguan.tanggal} master={master} bulanTeks={bulan} api={api} tab={tab} />}
+      {tampil === 'minggu' && !sesuai && memuat && <div className="k-tengah wp-kosong"><SisiLoader ukuran={40} label="Memuat" /><p>Memuat data…</p></div>}
+
+      {tampil === 'harian' && sesuai && (
         <div className="wp-ringkas">
           <ul className="wp-ringkas-angka" aria-label="Total realisasi yang tampil">
             {ringkas.jenis.slice(0, 4).map((x) => (
@@ -144,7 +169,7 @@ export default function WorkplanUp3({ sesi, api, rute, keRute }) {
         </div>
       )}
 
-      <div className={'wp-bungkus' + (memuat && data ? ' wp-bungkus--muat' : '')} aria-busy={memuat}>
+      {tampil === 'harian' && <div className={'wp-bungkus' + (memuat && data ? ' wp-bungkus--muat' : '')} aria-busy={memuat}>
         <table className="wp-tabel">
           <thead>
             <tr>
@@ -185,7 +210,7 @@ export default function WorkplanUp3({ sesi, api, rute, keRute }) {
             </tfoot>
           )}
         </table>
-      </div>
+      </div>}
     </div>
   );
 }

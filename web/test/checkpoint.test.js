@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { angkaHar, cocokCp, matriksHar, mingguBulan, opsiCp, pangkalSection, properNama } from '../src/checkpoint.js';
+import { angkaHar, cocokCp, matriksHar, mingguBulan, opsiCp, pangkalSection, properNama, rincianHariHar } from '../src/checkpoint.js';
 
 const HAR = {
   kolom: ['no', 'tanggal', 'section', 'ulp', 'insSutmKms', 'rowRabas'],
@@ -36,4 +36,24 @@ test('minggu per bulan dan opsi filter', () => {
   const M = [{ penyulang: 'Palas', section: 'LBS A - X' }, { penyulang: 'PALAS', section: 'lbs a' }, { penyulang: 'Tungkal', section: 'LBS C' }];
   assert.deepEqual(opsiCp(M, ''), { penyulang: ['Palas', 'Tungkal'], section: ['LBS A', 'LBS C'] });
   assert.deepEqual(opsiCp(M, 'PALAS'), { penyulang: ['Palas', 'Tungkal'], section: ['LBS A'] });
+});
+
+test('rincianHariHar: jumlah rincian sama dengan sel matriks, hari kosong ikut tercantum, minggu 5 pendek, ikut filter', () => {
+  const m = matriksHar(HAR);
+  const r = rincianHariHar(HAR, 2026, 'insSutmKms', 2, 1);
+  assert.deepEqual([r.dari, r.sampai, r.hari.length], ['2026-03-01', '2026-03-07', 7]);
+  assert.equal(r.total, m.data.insSutmKms['2-1']);
+  assert.deepEqual(r.hari.filter((h) => h.jumlah).map((h) => [h.tanggal, h.jumlah, h.baris.length]), [['2026-03-02', 1.25, 1], ['2026-03-03', 0.5, 1]]);
+  assert.equal(rincianHariHar(HAR, 2026, 'rowRabas', 2, 2).total, m.data.rowRabas['2-2']);
+  const m5 = rincianHariHar(HAR, 2026, 'rowRabas', 2, 5);
+  assert.deepEqual([m5.dari, m5.sampai, m5.hari.length, m5.total], ['2026-03-29', '2026-03-31', 3, 0]);
+  assert.equal(rincianHariHar(HAR, 2026, 'insSutmKms', 2, 1, { penyulang: 'TUNGKAL' }).total, 0);
+  assert.equal(rincianHariHar(HAR, 2026, 'insSutmKms', 2, 1, { section: 'LBS A' }).total, 1.75);
+  assert.equal(rincianHariHar(null, 2026, 'insSutmKms', 2, 1).total, 0);
+});
+
+test('satuanHar / sumberHar: satuan label GASPOL, Titik bila tak terdaftar; sumber menurut grup', async () => {
+  const { satuanHar, sumberHar } = await import('../src/checkpoint.js');
+  assert.deepEqual(['insSutmKms', 'rowRabas', 'rowSedang', 'coverGardu', 'harkomIsolator'].map(satuanHar), ['kmS', 'Gwg', 'Btg', 'Set', 'Titik']);
+  assert.deepEqual(['Inspeksi', 'ROW', 'HARKOM', 'Gardu', 'SUTR / SR'].map(sumberHar), ['Inspeksi', 'ROW', 'Hartek', 'Hartek', 'Hartek']);
 });

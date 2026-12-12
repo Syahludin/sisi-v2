@@ -25,7 +25,14 @@ Map<String, dynamic> _sw(Map<String, dynamic> o) => {
 final _data = DataSwitching.dariJson({
   'switching': [
     _sw({}),
-    _sw({'switchingId': 'SWC-0002', 'jenis': 'ACR', 'nama': 'ACR Palas', 'bisaTrip': true, 'merkKontroler': 'Schneider', 'statusVerifikasi': 'PERLU_PERBAIKAN'}),
+    _sw({
+      'switchingId': 'SWC-0002',
+      'jenis': 'ACR',
+      'nama': 'ACR Palas',
+      'bisaTrip': true,
+      'merkKontroler': 'Schneider',
+      'statusVerifikasi': 'PERLU_PERBAIKAN'
+    }),
     _sw({'switchingId': 'SWC-0003', 'jenis': 'FCO', 'nama': 'FCO B', 'penyulang': 'Payung', 'lat': null, 'lng': null, 'statusVerifikasi': 'BELUM'}),
     _sw({'switchingId': 'SWC-0004', 'nama': 'LBS Lama', 'aktif': false}),
   ],
@@ -60,7 +67,9 @@ void main() {
 
   test('switching: saring jenis / penyulang / status / cari / nonaktif', () {
     List<String> id({String jenis = '', String penyulang = '', String status = '', String cari = '', bool nonaktif = false}) =>
-        saringSwitching(_data.switching, jenis: jenis, penyulang: penyulang, status: status, cari: cari, nonaktif: nonaktif).map((s) => s.id).toList();
+        saringSwitching(_data.switching, jenis: jenis, penyulang: penyulang, status: status, cari: cari, nonaktif: nonaktif)
+            .map((s) => s.id)
+            .toList();
     expect(id(), ['SWC-0001', 'SWC-0002', 'SWC-0003']);
     expect(id(jenis: 'ACR'), ['SWC-0002']);
     expect(id(penyulang: 'Payung'), ['SWC-0003']);
@@ -96,7 +105,8 @@ void main() {
   test('switching: isian dari data lama mengirim switchingId + revision + aktif', () {
     final i = IsianSwitching.dari(_data.cari('SWC-0002')!)..revision = 3;
     final p = i.payload();
-    expect([p['switchingId'], p['revision'], p['aktif'], p['statusVerifikasi'], p['koordinat']], ['SWC-0002', 3, true, 'PERLU_PERBAIKAN', '-3.01, 106.5']);
+    expect([p['switchingId'], p['revision'], p['aktif'], p['statusVerifikasi'], p['koordinat']],
+        ['SWC-0002', 3, true, 'PERLU_PERBAIKAN', '-3.01, 106.5']);
     expect(p['bisaTrip'], isTrue, reason: 'nilai lama ACR dipertahankan');
   });
 
@@ -165,7 +175,8 @@ void _uiTests() {
     await t.pump(const Duration(seconds: 5));
     await t.scrollUntilVisible(find.text('Fuse (FCO)'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Fuse (FCO)'), findsOneWidget);
-    await t.pumpWidget(MaterialApp(home: SwitchingFormScreen(key: const ValueKey('ubah'), sesi: _sesi(), repo: repo, data: _data, awal: _data.cari('SWC-0002'))));
+    await t.pumpWidget(
+        MaterialApp(home: SwitchingFormScreen(key: const ValueKey('ubah'), sesi: _sesi(), repo: repo, data: _data, awal: _data.cari('SWC-0002'))));
     await t.pumpAndSettle();
     expect(find.text('Ubah SWC-0002'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Aktif'), 400, scrollable: find.byType(Scrollable).first);

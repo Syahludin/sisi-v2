@@ -122,7 +122,8 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _jam?.cancel();
     _gps?.cancel();
-    _c?.dispose();
+    _tundaLepas?.cancel();
+    unawaited(_tutupAman(_c));
     SystemChrome.setPreferredOrientations(const []); // kembali ke bawaan app
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
@@ -130,15 +131,40 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final c = _c;
+    // 26 Nov 2026 (Samsung S): siklus inactive <-> resumed bisa berulang tiap beberapa detik tanpa app benar-benar ke latar
+    // (fokus jendela berpindah sebentar). Kamera dulu dilepas dan dibuka lagi tiap kali, dan pelepasan yang beradu dengan
+    // pembukaan melempar IllegalStateException (releaseFlutterSurfaceTexture). Sekarang inactive hanya menjadwalkan pelepasan;
+    // kembali ke resumed sebelum jedanya habis membatalkannya. paused / hidden melepas langsung.
     if (state == AppLifecycleState.inactive) {
-      _genKamera++; // v0.62.7: pembukaan kamera yang masih berjalan jadi basi
-      _c = null;
-      c?.dispose();
-      if (mounted) setState(() {});
-    } else if (state == AppLifecycleState.resumed && c == null) {
-      _bukaKamera();
+      _tundaLepas?.cancel();
+      _tundaLepas = Timer(const Duration(seconds: 5), _lepasKamera);
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _tundaLepas?.cancel();
+      _lepasKamera();
+    } else if (state == AppLifecycleState.resumed) {
+      if (_tundaLepas?.isActive ?? false) {
+        _tundaLepas!.cancel(); // hanya kedip: kamera tidak pernah dilepas
+      } else if (_c == null) {
+        _bukaKamera();
+      }
     }
+  }
+
+  Timer? _tundaLepas;
+
+  void _lepasKamera() {
+    final c = _c;
+    _genKamera++; // v0.62.7: pembukaan kamera yang masih berjalan jadi basi
+    _c = null;
+    unawaited(_tutupAman(c));
+    if (mounted) setState(() {});
+  }
+
+  /// Pelepasan kamera yang gagal tidak boleh menjadi galat tak tertangani (dulu: GALAT_DART PlatformException di log).
+  Future<void> _tutupAman(CameraController? c) async {
+    try {
+      await c?.dispose();
+    } catch (_) {/* sudah terlepas */}
   }
 
   /// v0.62.7 (audit 7 Okt 2026): app ke latar saat kamera masih dibuka lalu kembali = dua pembukaan berjalan bersamaan.
@@ -163,11 +189,11 @@ class _KameraRowScreenState extends State<KameraRowScreen> with WidgetsBindingOb
           _zMin = _zMax = _zoom = 1; // perangkat tanpa zoom: tombol zoom disembunyikan
         }
       } catch (_) {
-        await c.dispose();
+        await _tutupAman(c);
         rethrow;
       }
       if (!mounted || gen != _genKamera) {
-        await c.dispose();
+        await _tutupAman(c);
         return;
       }
       setState(() {

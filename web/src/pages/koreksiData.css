@@ -1,0 +1,11 @@
+.kd-saring { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kd-daftar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.kd-kartu { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--garis, #cfd8d3); border-radius: 12px; background: var(--kartu, #fff); color: inherit; cursor: pointer; font: inherit; }
+.kd-kartu:hover, .kd-kartu:focus-visible { border-color: var(--utama, #1f6b4a); }
+.kd-kartu span { font-size: 0.85rem; opacity: 0.8; overflow-wrap: anywhere; }
+.kd-rev { font-size: 0.75rem; opacity: 0.6; }
+.kd-halaman { display: flex; gap: 8px; justify-content: center; margin: 16px 0; }
+.kd-form { display: grid; gap: 10px; margin-bottom: 12px; }
+.kd-riwayat { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--garis, #cfd8d3); font-size: 0.9rem; }
+.kd-beda { font-family: ui-monospace, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .kd-daftar { grid-template-columns: 1fr; } }

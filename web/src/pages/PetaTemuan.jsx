@@ -3,16 +3,20 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import DialogTeruskanWo from '../components/DialogTeruskanWo.jsx';
+import DialogUbahTemuan from '../components/DialogUbahTemuan.jsx';
 import Ikon from '../components/Ikon.jsx';
 import Pilih from '../components/Pilih.jsx';
 import SisiLoader from '../components/SisiLoader.jsx';
 import RincianJenisTemuan from './RincianJenisTemuan.jsx';
+import { aksiMenu } from '../katalog.js';
+import { jaringanDariJawaban, opsiPenyulang, sertakanNilai } from '../jaringanPilihan.js';
+import { daftarDariJawaban, labelSaklarSwitching, lokasiSwitching, ringkasJenisSwitching, saringSwitchingPenyulang, titikPetaSwitching } from '../switchingPeta.js';
 import { sinkronWo } from '../sinkronWo.js';
 import useKirimWo from '../useKirimWo.jsx';
 import {
-  koordinatTemuan, LATAR_PETA, PUSAT_PETA, rentangAwalPeta, ringkasPeta, saringPeta, STATUS_PETA, statusPeta,
+  koordinatTemuan, LATAR_PETA, perluPaskanPandang, PUSAT_PETA, rentangAwalPeta, ringkasPeta, saringPeta, STATUS_PETA, statusPeta,
 } from '../petaTemuan.js';
-import { bolehTeruskanDariDaftar, lokasiTemuan, muatFotoWo, pilihanFilter, timInspeksi, urlPeta, waktuWo } from '../penerusanWo.js';
+import { bolehPindahDariDaftar, bolehTeruskanDariDaftar, lokasiTemuan, MENU_WO, muatFotoWo, pilihanFilter, timInspeksi, urlPeta, waktuWo } from '../penerusanWo.js';
 import { kodeGalat, pesan } from '../pesan.js';
 import { navigasi } from '../rute.js';
 import { hariIniWib } from '../tanggal.js';
@@ -35,8 +39,29 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
   const [simpanan, setSimpanan] = useState(0);
+  const [pindahT, setPindahT] = useState(null);   // temuan yang sedang dipindah timnya
   const [teruskan, setTeruskan] = useState(null);   // v1.0.58: temuan yang sedang dipilih timnya (Teruskan ke tim)
+  // 9 Des 2026 (Ketua): admin memperbaiki isian temuan langsung dari panel peta (dialog sama dengan Penerusan Tim)
+  const bolehUbahTemuan = aksiMenu(sesi, MENU_WO) === 'UBAH';
+  const [ubahT, setUbahT] = useState(null);
+  const [simpanUbah, setSimpanUbah] = useState({ sibuk: false, galat: '' });
+  const simpanTemuan = async (payload) => {
+    setSimpanUbah({ sibuk: true, galat: '' });
+    try {
+      await api('ubahTemuanWoAdmin', payload, { batasMs: 90000 });
+      setUbahT(null);
+      setSimpanUbah({ sibuk: false, galat: '' });
+      await muat(true);
+    } catch (e) {
+      setSimpanUbah({ sibuk: false, galat: pesan(kodeGalat(e)) });
+    }
+  };
   const [filter, setFilter] = useState({ status: '', penyulang: [], jenis: [], cari: '' });
+  // 9 Des 2026 (Ketua): lapisan aset switching — saklar disimpan di alamat (?sw=1)
+  const swAktif = rute.query.sw === '1';
+  const [titikSw, setTitikSw] = useState([]);
+  const [galatSw, setGalatSw] = useState('');
+  const [jaringan, setJaringan] = useState({ penyulang: [], section: [] });
   const [ketik, setKetik] = useState('');   // isi kotak Cari; baru menyaring saat tombol Cari / Enter ditekan
   const [latar, setLatar] = useState('peta');
   const [penuh, setPenuh] = useState(false);
@@ -44,6 +69,8 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
   const elPeta = useRef(null);
   const peta = useRef(null);
   const lapisTitik = useRef(null);
+  const lapisSwitching = useRef(null);
+  const pandang = useRef('');   // rentang yang sudah dipaskan ke peta (pandangan tidak direset saat data/filter berubah)
   const lapisLatar = useRef({});
   const urut = useRef(0);
 
@@ -66,14 +93,37 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
   }, [api, kunciWo, dari, sampai]);
   useEffect(() => { muat(); }, [muat]);
 
+  // aset switching diambil sekali per halaman (baca saja, isian ringkas)
+  useEffect(() => {
+    let hidup = true;
+    setGalatSw('');
+    // api() mengembalikan amplop jawaban { ok, data, ... }: daftar ada di j.data.switching
+    api('getSwitchingPeta', {}).then((j2) => {
+      if (!hidup) return;
+      setTitikSw(titikPetaSwitching(daftarDariJawaban(j2)));
+    }, (e) => { if (hidup) setGalatSw('Aset switching gagal dimuat: ' + pesan(kodeGalat(e))); });
+    return () => { hidup = false; };
+  }, [api]);
+
   // v1.0.58: Kirim WO dijalankan di latar (useKirimWo); panel ikut menampilkan status sementara lalu jawaban server
-  const { kirim: kirimWo, popup } = useKirimWo({
+  const { kirim: kirimWo, pindahWo, popup } = useKirimWo({
     api, data, setData, kunci: kunciWo, muat, onMulai: (dari, ke) => setPilih(ke), onGalat: setGalat,
   });
+
+  // 9 Des 2026 (Ketua): penyulang/section dari db_Jaringan (master), urut kolom `urutan`
+  useEffect(() => {
+    let hidup = true;
+    api('getMaster', { modul: ['jaringan'] })
+      .then((j2) => { if (hidup) setJaringan(jaringanDariJawaban(j2)); })
+      .catch(() => {});
+    return () => { hidup = false; };
+  }, [api]);
 
   const semua = data?.temuan || [];
   const tampil = useMemo(() => saringPeta(semua, filter), [semua, filter]);
   const ringkas = useMemo(() => ringkasPeta(tampil), [tampil]);
+  // 9 Des 2026 (Ketua): daftar switching ikut filter penyulang yang sedang aktif
+  const titikSwTampil = useMemo(() => saringSwitchingPenyulang(titikSw, filter.penyulang), [titikSw, filter.penyulang]);
 
   // peta dibuat sekali
   useEffect(() => {
@@ -91,6 +141,29 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
     Object.entries(lapisLatar.current).forEach(([k, l]) => { if (k === latar) l.addTo(m); else m.removeLayer(l); });
   }, [latar]);
 
+  // lapisan switching: dibuat sekali, isinya digambar ulang saat data / saklar berubah
+  useEffect(() => {
+    const m = peta.current;
+    if (!m) return;
+    if (!lapisSwitching.current) lapisSwitching.current = L.layerGroup();
+    const g = lapisSwitching.current;
+    g.clearLayers();
+    if (!swAktif) { m.removeLayer(g); return; }
+    titikSwTampil.forEach((t) => {
+      const ikon = L.divIcon({
+        className: 'pt-sw-ikon',
+        html: '<span style="background:' + t.warna + '">' + t.kode + '</span>',
+        iconSize: [34, 16], iconAnchor: [17, 8],
+      });
+      const aman = (v) => String(v || '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+      L.marker([t.lat, t.lng], { icon: ikon, zIndexOffset: -200 })
+        .bindTooltip(aman(t.nama), { direction: 'top', offset: [0, -8] })
+        .bindPopup('<b>' + aman(t.nama) + '</b><br>' + aman(t.kode) + ' ' + aman(t.switchingId) + '<br>' + aman(lokasiSwitching(t)), { closeButton: true })
+        .addTo(g);
+    });
+    g.addTo(m);
+  }, [swAktif, titikSwTampil]);
+
   // titik digambar ulang saat data / filter berubah; peta menyesuaikan ke semua titik
   useEffect(() => {
     const m = peta.current, g = lapisTitik.current;
@@ -107,9 +180,16 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
         .addTo(g);
       batas.push(k);
     });
-    if (batas.length === 1) m.setView(batas[0], 16);
-    else if (batas.length > 1) m.fitBounds(batas, { padding: [30, 30], maxZoom: 16 });
-  }, [tampil]);
+    // 9 Des 2026 (Ketua): pandangan peta TIDAK direset setiap data/filter berubah (dulu selalu fitBounds = ter-zoom out).
+    // Dipaskan hanya sekali per rentang tanggal, atau saat rentangnya diganti; selebihnya zoom/geser pengguna dipertahankan.
+    const kunci = dari + '|' + sampai;
+    const cek = perluPaskanPandang(pandang.current, kunci, batas.length);
+    if (cek.paskan) {
+      pandang.current = cek.kunci;
+      if (batas.length === 1) m.setView(batas[0], 16);
+      else m.fitBounds(batas, { padding: [30, 30], maxZoom: 16 });
+    }
+  }, [tampil, dari, sampai]);
 
   useEffect(() => { setTimeout(() => peta.current?.invalidateSize(), 60); }, [penuh, tab]);
   useEffect(() => {
@@ -143,13 +223,7 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
         <button type="button" role="tab" aria-selected={tab === 'rincian'} className={tab === 'rincian' ? 'aktif' : ''} onClick={() => ubahTab('rincian')}><Ikon nama="laporan" ukuran={17} />Rincian Jenis Temuan</button>
       </div>
       {tab === 'rincian' && (
-        <>
-          <div className="pt-filter">
-            <label className="pt-tgl"><span>Dari</span><input type="date" className="k-input" value={dari} max={sampai} onChange={(e) => e.target.value && ubahRentang({ dari: e.target.value })} /></label>
-            <label className="pt-tgl"><span>Sampai</span><input type="date" className="k-input" value={sampai} min={dari} max={hariIni} onChange={(e) => e.target.value && ubahRentang({ sampai: e.target.value })} /></label>
-          </div>
-          <RincianJenisTemuan api={api} dari={dari} sampai={sampai} />
-        </>
+        <RincianJenisTemuan api={api} sesi={sesi} dari={dari} sampai={sampai} hariIni={hariIni} onRentang={(d, s) => ubahRentang({ dari: d, sampai: s })} />
       )}
       <div hidden={tab !== 'peta'}>
 
@@ -174,8 +248,10 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
           </label>
           <button type="submit" className="k-tombol">Cari</button>
         </form>
-        <div className="pt-pilih"><Pilih label="Penyulang" nilai={filter.penyulang} opsi={pilihanFilter(semua, (t) => t.penyulang)} kosong="Semua penyulang" banyak
-          placeholder="Semua penyulang" onUbah={(v) => ubahFilter({ penyulang: v })} /></div>
+        <div className="pt-pilih"><Pilih label="Penyulang"
+          nilai={filter.penyulang}
+          opsi={jaringan.penyulang.length ? sertakanNilai(opsiPenyulang(jaringan), filter.penyulang[0] || '').map((o) => o.nilai) : pilihanFilter(semua, (t) => t.penyulang)}
+          kosong="Semua penyulang" banyak placeholder="Semua penyulang" onUbah={(v) => ubahFilter({ penyulang: v })} /></div>
         <div className="pt-pilih"><Pilih label="Jenis temuan" nilai={filter.jenis} opsi={pilihanFilter(semua, (t) => t.jenisTemuan)} kosong="Semua jenis temuan" banyak
           placeholder="Semua jenis temuan" onUbah={(v) => ubahFilter({ jenis: v })} /></div>
         <label className="pt-tgl"><span>Dari</span><input type="date" className="k-input" value={dari} max={sampai} onChange={(e) => e.target.value && ubahRentang({ dari: e.target.value })} /></label>
@@ -185,6 +261,7 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
 
       {simpanan > 0 && !memuat && <p className="k-banner" role="status"><Ikon nama="peringatan" ukuran={17} />Offline: titik dari data tersimpan. Gambar peta butuh koneksi.</p>}
       {galat && <p className="k-pesan k-pesan--galat" role="alert">{galat} <button type="button" className="k-tautan" onClick={() => muat()}>Coba lagi</button></p>}
+      {swAktif && galatSw && <p className="k-pesan k-pesan--galat pt-info" role="alert">{galatSw}</p>}
 
       <div className={'pt-bungkus' + (penuh ? ' pt-bungkus--penuh' : '')}>
         <div ref={elPeta} className="pt-peta" aria-label="Peta temuan inspeksi" />
@@ -195,14 +272,32 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
         <button type="button" className="pt-penuh" onClick={() => setPenuh((v) => !v)} aria-label={penuh ? 'Keluar layar penuh' : 'Layar penuh'} title={penuh ? 'Keluar layar penuh (Esc)' : 'Layar penuh'}>
           <Ikon nama={penuh ? 'tutup' : 'menu'} ukuran={16} />
         </button>
+        <button type="button" className={'pt-sw-toggle' + (swAktif ? ' on' : '')} aria-pressed={swAktif}
+          title={swAktif ? 'Sembunyikan aset switching' : 'Tampilkan aset switching'}
+          onClick={() => keRute({ query: { dari, sampai, ...(tab === 'rincian' ? { tab } : {}), sw: swAktif ? '' : '1' } }, { ganti: true })}>
+          <span className="pt-sw-saklar" />{labelSaklarSwitching(titikSwTampil.length)}
+        </button>
         <div className="pt-legenda" aria-label="Legenda">
           {STATUS_PETA.map((s) => <div key={s.kode}><i style={{ background: s.warna }} />{s.label}</div>)}
+          {swAktif && ringkasJenisSwitching(titikSwTampil).length > 0 && (
+            <>
+              <b className="pt-legenda-judul">Aset switching</b>
+              {ringkasJenisSwitching(titikSwTampil).map((j2) => (
+                <div key={j2.kode}><i className="pt-sw-kotak" style={{ background: j2.warna }} />{j2.kode} · {j2.jumlah}</div>
+              ))}
+            </>
+          )}
         </div>
         {memuat && !data && <div className="pt-muat"><SisiLoader ukuran={40} label="Memuat temuan" /></div>}
-        {pilih && <PanelTemuan t={pilih} api={api} sesi={sesi} onTeruskan={setTeruskan} onTutup={() => setPilih(null)} />}
+        {pilih && <PanelTemuan t={pilih} api={api} sesi={sesi} onTeruskan={setTeruskan} onPindah={setPindahT} onTutup={() => setPilih(null)}
+          onUbahTemuan={bolehUbahTemuan ? () => { setSimpanUbah({ sibuk: false, galat: '' }); setUbahT(pilih); } : null} />}
+        <DialogTeruskanWo mode="pindah" t={pindahT} tim={data?.tim || []} onTutup={() => setPindahT(null)}
+          onKirim={(t, tim, catatan) => { setPindahT(null); setGalat(''); pindahWo(t, tim, catatan); }} />
         <DialogTeruskanWo t={teruskan} tim={data?.tim || []} onTutup={() => setTeruskan(null)}
           onKirim={(t, tim, catatan) => { setTeruskan(null); setGalat(''); kirimWo(t, tim, catatan); }} />
         {popup}
+        <DialogUbahTemuan t={ubahT} daftar={semua} jaringan={jaringan} sibuk={simpanUbah.sibuk} galat={simpanUbah.galat}
+          onTutup={() => setUbahT(null)} onSimpan={simpanTemuan} />
       </div>
       <p className="k-catatan pt-info">
         {data ? `${ringkas.total - ringkas.tanpaKoordinat} titik di peta` + (ringkas.tanpaKoordinat ? ` · ${ringkas.tanpaKoordinat} temuan tanpa koordinat` : '') : 'Memuat...'}
@@ -213,7 +308,7 @@ export default function PetaTemuan({ sesi, api, rute, keRute }) {
 }
 
 /** Panel detail satu titik (di atas peta). */
-function PanelTemuan({ t, api, sesi, onTeruskan, onTutup }) {
+function PanelTemuan({ t, api, sesi, onTeruskan, onPindah, onTutup, onUbahTemuan }) {
   const [src, setSrc] = useState('');
   const st = statusPeta(t), gm = urlPeta(t.koordinat), ada = !!t.foto?.TEMUAN;
   useEffect(() => {
@@ -241,6 +336,14 @@ function PanelTemuan({ t, api, sesi, onTeruskan, onTutup }) {
         {gm && <a className="k-tombol k-tombol--garis" href={gm} target="_blank" rel="noopener noreferrer"><Ikon nama="lokasi" ukuran={15} />Google Maps</a>}
         {bolehTeruskanDariDaftar(sesi, t) && (
           <button type="button" className="k-tombol k-tombol--utama" onClick={() => onTeruskan(t)}><Ikon nama="kanan" ukuran={15} />Teruskan ke tim</button>
+        )}
+        {bolehPindahDariDaftar(sesi, t) && (
+          <button type="button" className="k-tombol k-tombol--garis" onClick={() => onPindah(t)}><Ikon nama="ulang" ukuran={15} />Pindah tim</button>
+        )}
+        {onUbahTemuan && (
+          <button type="button" className="k-tombol k-tombol--garis" onClick={onUbahTemuan}>
+            <Ikon nama="edit" ukuran={15} />Ubah temuan
+          </button>
         )}
         <button type="button" className="k-tombol k-tombol--utama" onClick={() => navigasi({ halaman: 'penerusan-wo', id: t.temuanId, query: { status: 'SEMUA' } })}>
           <Ikon nama="kanan" ukuran={15} />Buka di Penerusan Tim

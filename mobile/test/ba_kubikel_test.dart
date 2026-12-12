@@ -3,13 +3,16 @@ import 'package:sisi_row/features/gardu/ba_kubikel.dart';
 import 'package:sisi_row/features/gardu/ba_pemeriksaan_screen.dart';
 import 'package:sisi_row/features/gardu/ba_penggantian_screen.dart';
 import 'package:sisi_row/features/gardu/ba_pengoperasian_screen.dart';
+import 'package:sisi_row/features/gardu/detail_ba_screen.dart';
 import 'package:sisi_row/features/gardu/gardu_model.dart';
 
 /// 19 Nov 2026: BA gardu Beton (kubikel menggantikan PHB-TR). Aturan sama server (wajibFotoBa_, kubikelSesudahWajib_) dan web (baForm.js).
 void main() {
   test('Pengoperasian: konstruksi Beton = 4 foto kubikel menggantikan nameplate / box PHB-TR', () {
     expect([for (final s in slotFotoPengoperasianBa('Portal')) s.$1], ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_PHB', 'BOX_PHB']);
-    expect([for (final s in slotFotoPengoperasianBa('Beton')) s.$1], [
+    expect([
+      for (final s in slotFotoPengoperasianBa('Beton')) s.$1
+    ], [
       'NAMEPLATE',
       'FULL_GARDU',
       'NAMEPLATE_KUBIKEL_INCOMING',
@@ -68,10 +71,12 @@ void main() {
   test('21 Nov 2026: Relokasi + Pembongkaran: nameplate trafo wajib, foto wajib per jenis', () {
     expect(cekKelengkapanPemeriksaanBa(garduId: 'g', petugas1Id: 'p', jenis: 'Relokasi Trafo', slotTerisi: {'NAMEPLATE'}),
         'Foto belum lengkap: Konstruksi Lokasi Baru.');
-    expect(cekKelengkapanPemeriksaanBa(garduId: 'g', petugas1Id: 'p', jenis: 'Relokasi Trafo', slotTerisi: {'NAMEPLATE', 'FULL_GARDU_SESUDAH'}), isNull);
+    expect(
+        cekKelengkapanPemeriksaanBa(garduId: 'g', petugas1Id: 'p', jenis: 'Relokasi Trafo', slotTerisi: {'NAMEPLATE', 'FULL_GARDU_SESUDAH'}), isNull);
     expect(cekKelengkapanPemeriksaanBa(garduId: 'g', petugas1Id: 'p', jenis: 'Pembongkaran Trafo', slotTerisi: {'FULL_GARDU'}),
         'Foto belum lengkap: Nameplate Trafo.');
-    expect(cekKelengkapanPemeriksaanBa(garduId: 'g', petugas1Id: 'p', jenis: 'Pembongkaran Sementara Trafo', slotTerisi: {'NAMEPLATE', 'FULL_GARDU'}), isNull);
+    expect(cekKelengkapanPemeriksaanBa(garduId: 'g', petugas1Id: 'p', jenis: 'Pembongkaran Sementara Trafo', slotTerisi: {'NAMEPLATE', 'FULL_GARDU'}),
+        isNull);
     expect([for (final s in fotoKartuBa(slotFotoRelokasiBa, 'TRAFO_SESUDAH')) s.$1], ['FULL_GARDU_SESUDAH']);
     expect(fotoKartuBa(slotFotoBongkarBa, ''), isEmpty, reason: 'semua foto pembongkaran ada di kartu datanya');
     expect(jenisBaBongkar['Pembongkaran Trafo'], 'BATAL');
@@ -110,7 +115,8 @@ void main() {
         'outgoing': {'merk': 'Schneider', 'seri': '', 'tahun': null},
       },
     });
-    expect(g.kubikel, {'merkKubikelIncoming': 'ABB', 'seriKubikelIncoming': 'KI-1', 'tahunKubikelIncoming': '2020', 'merkKubikelOutgoing': 'Schneider'});
+    expect(
+        g.kubikel, {'merkKubikelIncoming': 'ABB', 'seriKubikelIncoming': 'KI-1', 'tahunKubikelIncoming': '2020', 'merkKubikelOutgoing': 'Schneider'});
     expect(Gardu.dariJson({'id': 'g2', 'no': 'TB0002', 'status': 'AKTIF'}).kubikel, isEmpty);
     expect(g.denganUkurTerbaru(tglUkur: '2026-11-19').kubikel, g.kubikel, reason: 'salinan tidak menghilangkan kubikel');
   });
@@ -134,7 +140,9 @@ void main() {
     expect(perluPilihKonstruksiBa('Beton', '', 100), isTrue);
     expect(perluPilihKonstruksiBa('Beton', 'Cantol', 100), isFalse);
     expect(perluPilihKonstruksiBa('Beton', '', 400), isFalse);
-    expect(perluPilihKonstruksiBa('Portal', '', 100), isFalse);
+    expect(perluPilihKonstruksiBa('Portal', '', 100), isTrue, reason: 'semua konstruksi sebelum: wajib dipilih, tanpa bawaan');
+    expect(perluPilihKonstruksiBa('Portal', 'Portal', 100), isFalse);
+    expect(perluPilihKonstruksiBa('Portal', '', null), isFalse, reason: 'kapasitas belum diisi: dicek di kolom kapasitas');
     expect(perluPilihKonstruksiBa('Beton', '', null), isFalse);
   });
 
@@ -152,6 +160,18 @@ void main() {
     expect([for (final x in fotoKartuBa(p, 'TRAFO_SESUDAH')) x.$1], ['NAMEPLATE_SESUDAH', 'FULL_GARDU_SESUDAH']);
     expect(kartuFotoBa('LAMPIRAN_1'), '');
     final g = slotFotoPenggantianBa(konstruksi: 'Portal', konstruksiSesudah: 'Beton', phbDiganti: false, kubikelDiganti: false).slot;
-    expect([for (final x in slotKubikelArah(g, 'OUTGOING', sesudah: true)) x.$1], ['NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH', 'FOTO_KUBIKEL_OUTGOING_SESUDAH']);
+    expect([for (final x in slotKubikelArah(g, 'OUTGOING', sesudah: true)) x.$1],
+        ['NAMEPLATE_KUBIKEL_OUTGOING_SESUDAH', 'FOTO_KUBIKEL_OUTGOING_SESUDAH']);
+  });
+
+  test('detail BA: hanya slot berfoto, label sesuai form jenisnya (Relokasi / Pembongkaran dikenali, kubikel tidak muncul di gardu non-Beton)', () {
+    List<String> nama(String j, Set<String> ada, [String k = 'Portal']) => [for (final s in slotFotoDetailBa(j, ada, k)) s.$1];
+    expect(nama('Pengoperasian Trafo', {'NAMEPLATE', 'FULL_GARDU', 'BOX_PHB'}), ['NAMEPLATE', 'FULL_GARDU', 'BOX_PHB']);
+    expect(nama('Pengoperasian Trafo', {}), ['NAMEPLATE', 'FULL_GARDU', 'NAMEPLATE_PHB', 'BOX_PHB'], reason: 'antrean belum terkirim, gardu Portal');
+    expect(nama('Pengoperasian Trafo', {}, 'Beton').any((s) => s.contains('KUBIKEL')), isTrue);
+    expect(nama('Pengoperasian Trafo', {}).any((s) => s.contains('KUBIKEL')), isFalse);
+    expect(nama('Relokasi Trafo', {'NAMEPLATE', 'FULL_GARDU_SESUDAH'}), ['NAMEPLATE', 'FULL_GARDU_SESUDAH']);
+    expect(slotFotoDetailBa('Relokasi Trafo', {'FULL_GARDU_SESUDAH'}, 'Portal').single.$2, 'Konstruksi Lokasi Baru');
+    expect(slotFotoDetailBa('Pembongkaran Trafo', {'FULL_GARDU_SESUDAH'}, 'Portal').single.$2, 'Lokasi Sesudah Dibongkar');
   });
 }

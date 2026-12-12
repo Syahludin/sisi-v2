@@ -190,3 +190,13 @@ export function gabungJadwal(daftar, baru) {
   const hasil = ada ? daftar.map((j) => (j.jadwalId === baru.jadwalId ? baru : j)) : [...daftar, baru];
   return hasil.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.jamPadam.localeCompare(b.jamPadam));
 }
+
+/** Baris KPI zona hijau Jadwal Padam (spec 2026-11-21 §6) dari ringkasJadwal (mengikuti saringan). */
+export function kpiJadwal(r) {
+  return [
+    { kunci: 'jadwal', label: 'Jadwal bulan ini', nilai: r.total, sub: r.terjadwal + ' terjadwal · ' + r.terealisasi + ' terealisasi · ' + r.batal + ' batal', bahaya: false },
+    { kunci: 'padam', label: 'Pemadaman', nilai: r.padam, sub: 'tanpa yang batal', bahaya: false },
+    { kunci: 'pelanggan', label: 'Pelanggan terdampak', nilai: angkaId(r.pelanggan), sub: 'dari Master Daerah Padam', bahaya: false },
+    { kunci: 'ens', label: 'ENS', nilai: rupiah(r.ens), sub: 'energi tak tersalurkan', bahaya: false },
+  ];
+}

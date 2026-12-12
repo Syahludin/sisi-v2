@@ -82,7 +82,7 @@ class InsJarStore extends ChangeNotifier {
     final j = await _gudang.bacaDoc(userId, tanggal);
     Map<String, dynamic> d;
     try {
-      d = j == null ? InsJarLokal.kosong(tanggal) : Map<String, dynamic>.from(jsonDecode(j) as Map);
+      d = j == null ? InsJarLokal.kosong(tanggal) : InsJarLokal.normal(Map<String, dynamic>.from(jsonDecode(j) as Map));
       if (d['realisasi'] is! List) d = InsJarLokal.kosong(tanggal); // bukan dokumen InsJar
     } catch (_) {
       d = InsJarLokal.kosong(tanggal);
@@ -120,36 +120,51 @@ class InsJarStore extends ChangeNotifier {
 
   // ---------- tulis lokal (dipanggil form) ----------
 
+  /// Header baru SATU Tier (isian: `tier`, `kmAwal`). Tier yang sudah punya header = LAPORAN_UTAMA_SUDAH_DIBUAT; Tier lain yang sudah
+  /// dipakai hari ini = (aturan 6 Des 2026 mencabut ini: tiap Tier sekali per hari, Tier 1 dan Tier 2 bebas urutan).
   Future<String> buatHeader(Sesi s, Map<String, dynamic> isian) => _kunci(() async {
         final tgl = tanggalIni();
-        if ((await _baca(s.userId, tgl))['header'] != null) throw ApiException('LAPORAN_UTAMA_SUDAH_DIBUAT');
+        final d0 = await _baca(s.userId, tgl);
+        final tier = '${isian['tier'] ?? ''}';
+        if (InsJarLokal.headerTier(d0, tier) != null) throw ApiException('LAPORAN_UTAMA_SUDAH_DIBUAT');
+        if (!InsJarLokal.tierBolehDimulai(d0, tier)) throw ApiException('TIER_LAIN_HARI_INI');
         final id = _uuid.v4();
         await _gudang.tambahOp(_op(s.userId, tgl, 'buatHeader', id, {'headerId': id, ..._tanpaAkurasi(isian)}));
         await _ubahDoc(s.userId, tgl, (d) => InsJarLokal.buatHeader(d, {'headerId': id, 'kodeHeader': '', 'revision': 1, ...isian}));
         return id;
       });
 
-  /// Ubah Laporan Utama (header ditolak = kiriman buatHeader diperbaiki).
-  Future<void> ubahHeader(Sesi s, Map<String, dynamic> isian) => _kunci(() async {
+  /// Ubah header satu Tier: km awal / km akhir / kendala (header belum diterima server = kiriman buatHeader diperbaiki).
+  Future<void> ubahHeader(Sesi s, String headerId, Map<String, dynamic> isian) => _kunci(() async {
         final tgl = tanggalIni();
-        final h = InsJarLokal.header(await _baca(s.userId, tgl));
-        if (h == null) throw ApiException('DATA_TIDAK_DITEMUKAN');
-        await _ubahNode(s, tgl, 'buatHeader', 'ubahHeader', '${h['headerId']}', {'headerId': '${h['headerId']}'}, _tanpaAkurasi(isian),
-            (d, tandai) => InsJarLokal.ubahIsianHeader(d, isian, tandaiUbah: tandai));
+        if (InsJarLokal.headerId(await _baca(s.userId, tgl), headerId) == null) throw ApiException('DATA_TIDAK_DITEMUKAN');
+        await _ubahNode(s, tgl, 'buatHeader', 'ubahHeader', headerId, {'headerId': headerId}, _tanpaAkurasi(isian),
+            (d, tandai) => InsJarLokal.ubahIsianHeader(d, headerId, isian, tandaiUbah: tandai));
+      });
+
+  /// 8 Des 2026 (Ketua): ADMIN membuka kembali laporan Tier hari ini yang sudah diisi KM akhir. Server menolak bila bukan
+  /// hari ini / bukan ADMIN; sesudah server menjawab, salinan HP ikut dikosongkan supaya kartu Tier kembali "Berjalan".
+  Future<void> bukaKembaliHeader(Sesi s, String headerId) => _kunci(() async {
+        final tgl = tanggalIni();
+        final d = await _baca(s.userId, tgl);
+        if (InsJarLokal.headerId(d, headerId) == null) throw ApiException('DATA_TIDAK_DITEMUKAN');
+        await _panggil(s, 'bukaKembaliHeaderInsJar', {'headerId': headerId});
+        InsJarLokal.bukaKembali(d, headerId);
+        await _tulis(s.userId, tgl, d);
       });
 
   /// Penyulang utama baru.
   Future<String> tambahRealisasi(Sesi s, Map<String, dynamic> data, Map<String, dynamic> tampil) => _kunci(() async {
         final tgl = tanggalIni();
         final d0 = await _baca(s.userId, tgl);
-        final h = InsJarLokal.header(d0);
+        final h = InsJarLokal.headerId(d0, '${data['headerId'] ?? ''}');
         if (h == null) throw ApiException('DATA_TIDAK_DITEMUKAN');
         if (InsJarLokal.realisasiGanda(d0, '${data['penyulang'] ?? ''}', '${data['tier'] ?? ''}', '${data['section'] ?? ''}')) {
           throw ApiException('REALISASI_GANDA');
         }
         final id = _uuid.v4();
         await _gudang.tambahOp(_op(s.userId, tgl, 'simpanRealisasi', id, {...data, 'headerId': '${h['headerId']}', 'idBaris': id}));
-        await _ubahDoc(s.userId, tgl, (d) => InsJarLokal.tambahRealisasi(d, {...tampil, 'realisasiId': id, 'kodeRealisasi': '', 'revision': 1}));
+        await _ubahDoc(s.userId, tgl, (d) => InsJarLokal.tambahRealisasi(d, {...tampil, 'headerId': '${h['headerId']}', 'realisasiId': id, 'kodeRealisasi': '', 'revision': 1}));
         return id;
       });
 
@@ -408,15 +423,20 @@ class InsJarStore extends ChangeNotifier {
     } on ApiException catch (e) {
       if (KodeError.sesiHabis.contains(e.kode) || HartekStore.putus(e.kode)) rethrow;
       if (op.aksi == 'buatHeader' && e.kode == 'LAPORAN_UTAMA_SUDAH_DIBUAT') {
-        final h = (await _panggil(s, 'getInsJarHarian', const {}))['header'];
-        if (h is Map && '${h['headerId'] ?? ''}'.isNotEmpty) {
-          await _kunci(() => _diterima(s, op, {'headerId': '${h['headerId']}', 'kodeHeader': '${h['kodeHeader'] ?? ''}'}, snapshot));
+        // header Tier ini sudah ada di server (perangkat lain / kiriman yang jawabannya hilang): pakai ID server; km awal HP yang
+        // belum ada di server dikirim sebagai ubahHeader (menutup lubang "km hilang")
+        final srv = InsJarLokal.dariServer(await _panggil(s, 'getInsJarHarian', const {}));
+        final h = srv.headers.where((x) => '${x['tier'] ?? ''}' == '${op.data['tier'] ?? ''}').firstOrNull;
+        if (h != null && '${h['headerId'] ?? ''}'.isNotEmpty) {
+          final kmHilang = InsJarLokal.angka(h['kmAwal']) == null && InsJarLokal.angka(op.data['kmAwal']) != null;
+          await _kunci(() => _diterima(
+              s, op, {'headerId': '${h['headerId']}', 'kodeHeader': '${h['kodeHeader'] ?? ''}', 'revision': h['revision'], if (kmHilang) '_kmHilang': op.data['kmAwal']}, snapshot));
           return _Hasil.terkirim;
         }
       }
       if (InsJarLokal.aksiUbah(op.aksi) && e.kode == 'KONFLIK_REVISION' && ke < 3) {
         // perangkat lain tim mengubah data: pakai revision terbaru lalu kirim ulang perubahan ini
-        final srv = await _panggil(s, 'getInsJarHarian', const {});
+        final srv = InsJarLokal.gabung(InsJarLokal.kosong(op.tanggal), await _panggil(s, 'getInsJarHarian', const {}));
         final nSrv = InsJarLokal.cari(srv, op.target);
         if (nSrv != null && nSrv['revision'] is num) {
           await _kunci(() async {
@@ -440,7 +460,11 @@ class InsJarStore extends ChangeNotifier {
         final baru = '${r['headerId'] ?? ''}'.isEmpty ? op.target : '${r['headerId']}';
         if (baru != op.target) {
           // digabung ke Laporan Utama tim dari perangkat lain: antrean ikut ID header server
-          InsJarLokal.gantiHeaderId(d, op.target, baru, '${r['kodeHeader'] ?? ''}');
+          InsJarLokal.gantiHeaderId(d, op.target, baru, '${r['kodeHeader'] ?? ''}', revision: r['revision']);
+          if (r['_kmHilang'] != null) {
+            await _gudang.tambahOp(_op(s.userId, op.tanggal, 'ubahHeader', baru, {'headerId': baru, 'kmAwal': r['_kmHilang']}));
+            InsJarLokal.ubahIsianHeader(d, baru, {'kmAwal': r['_kmHilang']}, tandaiUbah: true);
+          }
           for (final o in await _gudang.ops(s.userId)) {
             var ubah = false;
             if (o.target == op.target) {
@@ -537,11 +561,25 @@ enum _Hasil { terkirim, gagal, ulang }
 String pesanInsJar(String kode) {
   switch (kode) {
     case 'LAPORAN_UTAMA_SUDAH_DIBUAT':
-      return 'Laporan Utama telah dibuat. Buka laporan yang sudah ada.';
+      return 'Laporan Tier ini telah dibuat. Buka laporan yang sudah ada.';
     case 'KONFLIK_REVISION':
       return 'Data telah diubah perangkat lain. Segarkan laporan sebelum mengubahnya.';
     case 'KM_AKHIR_KURANG':
-      return 'KM akhir tidak boleh lebih kecil dari KM awal.';
+      return 'KM akhir harus lebih besar dari KM awal.';
+    case 'TIER1_BELUM_DITUTUP':
+      return 'Tier 2 baru bisa dimulai setelah Tier 1 ditutup (isi KM akhir Tier 1 dulu).';
+    case 'TIER_LAIN_HARI_INI':
+      return 'Hari ini sudah memakai Tier lain. Hanya satu Tier per hari supaya tidak ada laporan ganda.';
+    case 'KM_AWAL_BELUM_ADA':
+      return 'Isi KM awal Tier ini dulu di kartu utama.';
+    case 'LAPORAN_BELUM_DITUTUP':
+      return 'Laporan ini belum diisi KM akhir, jadi belum bisa dibuka kembali.';
+    case 'LAPORAN_BUKAN_HARI_INI':
+      return 'Hanya laporan hari ini yang bisa dibuka kembali. Laporan tanggal lalu tidak bisa dibuka dari HP.';
+    case 'LAPORAN_SUDAH_DIKIRIM':
+      return 'Tier ini sudah ditutup (KM akhir diisi), data tidak bisa diubah lagi.';
+    case 'TIER_BEDA_HEADER':
+      return 'Penyulang ini bertier lain dari laporan ini. Pilih laporan Tier yang sesuai.';
     case 'PENYULANG_TIDAK_VALID':
       return 'Pilih penyulang yang aktif dari daftar.';
     case 'SECTION_TIDAK_VALID':

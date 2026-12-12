@@ -122,8 +122,9 @@ function dunia({ gis, tiang } = {}) {
 test('gis: db_Tiang punya kolom lat_gis / lng_gis / lat_taksir / lng_taksir di belakang (tab lama cukup diperpanjang)', () => {
   const { g } = dunia();
   const h = g.TIANG_HEADER_.db_Tiang;
-  assert.deepStrictEqual(j(h.slice(-16, -6)), ['sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir', 'nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id']);   // 9 kolom alur verifikasi (24 Nov 2026) ditambah di belakang
-  assert.deepStrictEqual(j(h.slice(-6)), ['ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada', 'peralatan_tiang', 'peralatan_keterangan']);   // 1 Des 2026: peralatan tiang ditambah di ujung
+  assert.deepStrictEqual(j(h.slice(-23, -13)), ['sisi_jalan', 'lat_gis', 'lng_gis', 'lat_taksir', 'lng_taksir', 'nomor_tiang', 'nomor_usulan', 'kategori_tiang', 'kategori_lain', 'ref_sebelum_id']);   // 9 kolom alur verifikasi (24 Nov 2026) ditambah di belakang
+  assert.deepStrictEqual(j(h.slice(-13, -6)), ['ref_sesudah_id', 'perlu_review', 'data_awal_oleh', 'data_awal_pada', 'peralatan_tiang', 'peralatan_keterangan', 'perlu_cek_lapangan']);   // 1 Des 2026: peralatan tiang; 3 Des 2026: perlu_cek_lapangan
+  assert.deepStrictEqual(j(h.slice(-6)), ['usulan_data', 'usulan_oleh', 'usulan_pada', 'usulan_alasan', 'data_awal_nama', 'usulan_oleh_nama']);   // 8 Des 2026: + nama pengirim (admin tidak melihat hash)
 });
 
 test('gis: cek tidak menulis; isi menulis hanya lat_gis / lng_gis; ulang tidak menulis lagi; ringkasan tersimpan', () => {

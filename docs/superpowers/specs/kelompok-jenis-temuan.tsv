@@ -1,0 +1,39 @@
+jenis_temuan	satuan	kelompok_checklist	item_checklist	tier	pakai_jumlah	catatan
+Isolator Tarik Flash	Buah	Isolator		Tier 1	YA	
+Isolator Tarik Gompel	Buah	Isolator		Tier 1	YA	
+Isolator Tarik Iler	Buah	Isolator		Tier 1	YA	
+Isolator Tumpu Flash	Buah	Isolator		Tier 1	YA	
+Isolator Tumpu Gompel	Buah	Isolator		Tier 1	YA	
+Isolator Tumpu Miring	Buah	Isolator		Tier 1	YA	
+Sarang Semut di Isolator	Titik	Lain-lain		Tier 1	TIDAK	benda asing / sarang
+Andongan SUTM Kendur	Titik	Andongan		Tier 1	TIDAK	baru: 1 jenis, fasa dari item; 3 jenis lama per fasa dinonaktifkan (aktif = TIDAK), tidak dihapus
+Kawat Rantas	Titik	Konduktor		Tier 1	TIDAK	
+Joint Panas	Titik	Konduktor		Tier 2	TIDAK	otomatis dari Pengukuran Suhu (insjar_tiang_suhu): joint di gawang, ΔT Waspada/Kritis (tingkat di insjar_tiang_suhu.status)
+Suhu Sambungan Tinggi	Titik	Konduktor		Tier 2	TIDAK	otomatis: sambungan di tiang (jumper/konektor/schoen/klem), ΔT Waspada/Kritis (tingkat di insjar_tiang_suhu.status) · usulan ganti nama dari "Suhu Schoen >50°"
+SUTM Hampir Lepas	Titik	Konduktor		Tier 1	TIDAK	
+Layang - Layang	Titik	Lain-lain		Tier 1	TIDAK	benda asing / sarang
+Sarang Burung di Jaringan	Titik	Lain-lain		Tier 1	TIDAK	benda asing / sarang
+Pangkas	Gwg	ROW		Tier 1	TIDAK	
+Rabas	Gwg	ROW		Tier 1	TIDAK	
+Rabas / Tebang	Btg	ROW		Tier 1	TIDAK	
+Akar Merambat	Titik	Akar Merambat		Tier 1	TIDAK	kelompok tersendiri
+Arrester Tidak Ada	Titik	Perlengkapan	14,19,20	Tier 1	TIDAK	dirapikan dari "1 Arrester Tidak Ada"
+Arrester Rusak	Titik	Perlengkapan	14,19,20	Tier 1	TIDAK	
+Travers Bengkok	Titik	Perlengkapan	Travers	Tier 1	TIDAK	
+Travers Miring	Titik	Perlengkapan	Travers	Tier 1	TIDAK	
+Top Ties Lepas dari SUTM	Titik	Perlengkapan	Top Ties	Tier 1	TIDAK	
+Suhu Switching Tinggi	Titik	Switching	Switching (LBS)	Tier 2	TIDAK	otomatis: kontak LBS/switching, ΔT Waspada/Kritis (tingkat di insjar_tiang_suhu.status) · usulan gabung "Suhu LBS >40°" + "Suhu LBS >50°" (tingkat disimpan di insjar_tiang_suhu.status)
+Tiang Miring	Titik	Tiang	Kondisi Tiang	Tier 1	TIDAK	
+Tiang Retak Mayor	Titik	Tiang	Kondisi Tiang	Tier 1	TIDAK	
+Tiang Retak Minor	Titik	Tiang	Kondisi Tiang	Tier 1	TIDAK	
+Manset Tiang Pecah	Titik	Tiang	Kondisi Tiang	Tier 1	TIDAK	
+Tiang GSW Miring	Titik	Tiang	Kondisi Tiang	Tier 1	TIDAK	tiang penopang
+Tiang HGW Miring	Titik	Tiang	Kondisi Tiang	Tier 1	TIDAK	tiang penopang
+Skur GW Kendur	Titik	Tiang	Skur / Guy Wire	Tier 1	TIDAK	skur / guy wire penahan tiang
+Skur GW Lepas	Titik	Tiang	Skur / Guy Wire	Tier 1	TIDAK	skur / guy wire penahan tiang
+Skur GW Putus	Titik	Tiang	Skur / Guy Wire	Tier 1	TIDAK	skur / guy wire penahan tiang
+Skur HGW Lepas	Titik	Tiang	Skur / Guy Wire	Tier 1	TIDAK	skur / guy wire penahan tiang
+Skur HGW Putus	Titik	Tiang	Skur / Guy Wire	Tier 1	TIDAK	skur / guy wire penahan tiang
+Suhu Isolator Tinggi	Titik	Isolator		Tier 2	TIDAK	usulan baru · otomatis: isolator per fasa, ΔT Waspada/Kritis (tingkat di insjar_tiang_suhu.status)
+Suhu Arrester Tinggi	Titik	Perlengkapan	14,19,20	Tier 2	TIDAK	usulan baru · otomatis: arrester per fasa (hanya tiang ber-Arrester), ΔT Waspada/Kritis (tingkat di insjar_tiang_suhu.status)
+Sambungan Belitan	Titik	Konduktor		Tier 1	YA	baru 2 Des 2026: sambungan belitan di konduktor; dicatat per fasa (item Konduktor R/S/T)

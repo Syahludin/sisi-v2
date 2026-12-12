@@ -66,6 +66,11 @@ export default function VerifikasiTiang({ api, sesi }) {
   }, [api]);
 
   // muat() mengosongkan daftar tiang per jalur, jadi jalur yang terbuka dimuat ulang SESUDAHNYA (kalau bersamaan, panel bisa kosong)
+  /** 9 Des 2026 (Ketua): tambah tiang baru di jalur yang sedang dibuka (form memakai DetailTiang mode `baru`). */
+  const tambahTiang = useCallback((kode) => {
+    setDibuka({ t: { tiangId: '', nama: '', kode, nomorTiang: '', sirkuit: [], foto: {}, revision: 0, statusVerifikasi: 'BELUM', peralatan: [], lat: null, lng: null, latAset: null, lngAset: null }, baru: true });
+  }, []);
+
   const selesaiSimpan = useCallback(async (baru) => {
     setDibuka({ t: baru });
     const kode = pilih || baru.kode;
@@ -91,8 +96,9 @@ export default function VerifikasiTiang({ api, sesi }) {
       </header>
       {galat && <p className="k-pesan k-pesan--galat" role="alert">{galat}</p>}
       {antre.length > 0 && <Antrean antre={antre} onBuka={bukaDetail} />}
-      <Dialog buka={!!dibuka} judul={dibuka ? (dibuka.t.nomorTiang || dibuka.t.nama || dibuka.t.tiangId) : ''} sub="Detail tiang" onTutup={() => setDibuka(null)} lebar="min(1180px, 97vw)" tombolTutup>
-        {dibuka && <DetailTiang key={dibuka.t.tiangId + ':' + (dibuka.t.revision ?? '')} t={dibuka.t} api={api} aksi={aksi} pilihan={pilihan} kode={dibuka.t.kode || pilih} ukuranPilihan={ukuran} onTutup={() => setDibuka(null)} onSelesai={selesaiSimpan} />}
+      <Dialog buka={!!dibuka} judul={dibuka ? (dibuka.baru ? 'Tambah tiang baru' : (dibuka.t.nomorTiang || dibuka.t.nama || dibuka.t.tiangId)) : ''}
+        sub={dibuka?.baru ? 'Jalur ' + (dibuka.t.kode || pilih) : 'Detail tiang'} onTutup={() => setDibuka(null)} lebar="min(1180px, 97vw)" tombolTutup>
+        {dibuka && <DetailTiang key={(dibuka.baru ? 'BARU:' : '') + dibuka.t.tiangId + ':' + (dibuka.t.revision ?? '')} baru={!!dibuka.baru} t={dibuka.t} api={api} aksi={aksi} pilihan={pilihan} kode={dibuka.t.kode || pilih} ukuranPilihan={ukuran} onTutup={() => setDibuka(null)} onSelesai={selesaiSimpan} />}
       </Dialog>
       {!jalur && memuat && <div className="k-tengah"><SisiLoader ukuran={40} label="Memuat" /></div>}
       {jalur && (
@@ -100,7 +106,8 @@ export default function VerifikasiTiang({ api, sesi }) {
           {!jalur.length ? <p className="k-kosong">Belum ada tiang. Jalankan migrasi tiang dari ITB (ADMIN_migrasiTiangItb).</p> : (
             <div className={'vt-split' + (pilih ? ' vt-split--rincian' : '')}>
               <DaftarJalur jalur={jalur} pilih={pilih} onPilih={buka} />
-              <Rincian j={jalur.find((x) => x.kode === pilih)} isi={tiang[pilih]} onKembali={() => setPilih('')} onUlang={() => buka(pilih, true)} onBuka={bukaDetail} />
+              <Rincian j={jalur.find((x) => x.kode === pilih)} isi={tiang[pilih]} onKembali={() => setPilih('')} onUlang={() => buka(pilih, true)} onBuka={bukaDetail}
+                bolehTambah={aksi === 'UBAH'} onTambah={() => tambahTiang(pilih)} />
             </div>
           )}
         </>
@@ -119,7 +126,7 @@ function Antrean({ antre, onBuka }) {
           <li key={a.tiangId}>
             <button type="button" onClick={() => onBuka(a)}>
               <b>{a.nomorUsulan || a.nama || a.tiangId}</b>
-              <span className="vt-sub">{[a.perluReview ? 'Tiang baru' : 'Data awal', a.dataAwalOleh && 'oleh ' + a.dataAwalOleh, a.kode].filter(Boolean).join(' · ')}</span>
+              <span className="vt-sub">{[a.perluReview ? 'Tiang baru' : 'Data awal', (a.dataAwalNama || a.dataAwalOleh) && 'oleh ' + (a.dataAwalNama || a.dataAwalOleh), a.kode].filter(Boolean).join(' · ')}</span>
             </button>
           </li>
         ))}
@@ -169,7 +176,7 @@ function DaftarJalur({ jalur, pilih, onPilih }) {
   );
 }
 
-function Rincian({ j, isi, onKembali, onUlang, onBuka }) {
+function Rincian({ j, isi, onKembali, onUlang, onBuka, bolehTambah = false, onTambah }) {
   const [status, setStatus] = useState('');
   const [cari, setCari] = useState('');
   const el = useRef(null);
@@ -200,7 +207,10 @@ function Rincian({ j, isi, onKembali, onUlang, onBuka }) {
           <h2>Jalur {j.kode}</h2>
           <span>{selesaiJalur(j)} dari {j.jumlah} tiang selesai · {p}%</span>
         </div>
-        <button type="button" className="k-tombol k-tombol--garis" onClick={onUlang} disabled={isi?.memuat}><Ikon nama="ulang" ukuran={15} />Muat Ulang</button>
+        <div className="vt-rincian-aksi">
+          {bolehTambah && <button type="button" className="k-tombol k-tombol--utama" onClick={onTambah}><Ikon nama="tambah" ukuran={15} />Tambah tiang</button>}
+          <button type="button" className="k-tombol k-tombol--garis" onClick={onUlang} disabled={isi?.memuat}><Ikon nama="ulang" ukuran={15} />Muat Ulang</button>
+        </div>
       </header>
       <i className="vt-bar vt-bar--besar"><i style={{ width: p + '%' }} /></i>
 

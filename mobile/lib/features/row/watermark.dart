@@ -145,7 +145,7 @@ class DataWatermark {
   /// Tanda isi watermark. Beda = foto perlu dirender ulang dari file asli (mis. kode / diameter berubah).
   String get tanda => [judul, modul ?? '', ...baris.map((b) => '${b.$1}=${b.$2}')].join('|');
 
-  DataWatermark copyWith({DateTime? waktu, String? koordinat, double? akurasiM, bool hapusAkurasi = false}) => DataWatermark(
+  DataWatermark copyWith({DateTime? waktu, String? koordinat, double? akurasiM, bool hapusAkurasi = false, String? sumber}) => DataWatermark(
         kodeEksekusi: kodeEksekusi,
         ulp: ulp,
         tim: tim,
@@ -158,7 +158,7 @@ class DataWatermark {
         diameter: diameter,
         jenis: jenis,
         slot: slot,
-        sumber: sumber,
+        sumber: sumber ?? this.sumber,
         labelKode: labelKode,
         labelSubTim: labelSubTim,
         tampilDiameter: tampilDiameter,

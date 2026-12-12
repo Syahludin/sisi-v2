@@ -1085,3 +1085,31 @@ Mengganti tafsiran "pasangan terjauh" pada v26 nomor 1.
 2. **Panjang = total jarak dari tiang ke tiang.** Jarak jalan antar tiang-tiang itu dijumlahkan (bukan jarak pasangan terjauh). Jarak jalan tetap seperti C4A, dihitung di Apps Script.
 3. Tetap berlaku dari v26: tiang tanpa koordinat memakai tiang sebelumnya yang terverifikasi; tiang awal dan akhir dicatat di `tiang_awal_id` / `tiang_akhir_id`.
 4. **Asumsi yang perlu dikonfirmasi:** urutan penjumlahan mengikuti urutan jalur (hulu → hilir) agar percabangan tidak menggandakan jarak; bukan urutan waktu inspeksi.
+
+## Aturan v28 dan v29 (4 Des 2026, disetujui Ketua setelah uji APK staging 1.0.97)
+
+Menggantikan bagian v24 (Laporan Utama per tier dengan Kirim Laporan Tier n) dan v14-3 (peta hanya tiang terverifikasi) di bagian yang bertentangan. Rincian pelaksanaan: `docs/superpowers/plans/2026-12-04-terapkan-mockup-inspeksi-tiang.md` bagian 4A dan `2026-12-04-r1-hp-tugas-agent-c.md`.
+
+**v28, header laporan per Tier**
+1. Inspeksi Jaringan: SATU header (`insjar_header`) per tanggal + tim + Tier. Tier 1 dan Tier 2 = dua laporan. Kolom baru `tier` (kolom W di Sheet, nilai 'Tier 1' / 'Tier 2'; header lama kosong). Hartek dan Inspeksi Gardu tidak berubah (satu header per hari).
+2. Satu pintu km: kartu utama Inspeksi Jaringan. Form "Mulai inspeksi" = pilih Tier + KM awal saja, tanpa koordinat. Km awal dan km akhir disimpan di header itu (bukan tabel km terpisah). Tombol header "Inspeksi Tiang" dihapus.
+3. Km akhir (KM pulang) diisi lewat form yang sama pada kartu Tier itu, harus LEBIH BESAR dari km awal, hanya pada hari yang sama, dan menutup hanya header Tier itu. Km awal boleh diubah selama km akhir kosong; km awal boleh antre offline, km akhir harus online.
+4. Aturan Tier: Tier 2 boleh dibuat bila tidak ada header Tier 1 hari itu atau Tier 1 sudah ditutup; selain itu ditolak (`TIER1_BELUM_DITUTUP`). Tier 1 boleh kapan saja. Semua penyulang yang diinspeksi pada Tier n masuk laporan Tier n.
+5. Tidak ada pekerjaan sebelum km awal: tombol peta/Daftar Tiang tidak tampil, dan server menolak simpan inspeksi tiang tanpa header ber-km awal untuk Tier itu (`KM_AWAL_BELUM_ADA`). Aksi data awal tiang oleh admin tidak digerbang.
+6. Koordinat awal/akhir header diisi SERVER dari tiang pertama dan terakhir yang diinspeksi pada header itu; petugas tidak mengisi koordinat. Status SIAP laporan Inspeksi Jaringan tidak mensyaratkan koordinat.
+7. Tiang "Tidak ditemukan" ikut Tier header yang sedang dikerjakan (mengubah v22-1 yang memaksa Tier 1).
+8. Migrasi: header lama (tier kosong) dibaca apa adanya, tanpa mengubah data (tampil sebagai "Tanpa Tier").
+
+**v29, daftar dan peta semua tiang**
+1. Setelah km awal, ikon peta (kanan lonceng) membuka Daftar Tiang inspeksi untuk Tier header itu (dua header berjalan: pilih Tier dulu). Dua tab: Daftar dan Peta.
+2. Daftar dan peta memuat SEMUA tiang jalur terpilih, terverifikasi dan belum, karena inspeksi awal sekaligus memverifikasi tiang. Pin belum terverifikasi bertepi kuning (#F59E0B); warna isi = hasil hari ini.
+3. Ketuk tiang belum terverifikasi = Data Tiang dulu (Papan Periksa terkunci sampai data lengkap); terverifikasi langsung Papan Tier n.
+
+**v30, daftar tiang per penyulang dan satu pintu inspeksi (5 Des 2026, disetujui Ketua setelah uji APK 1.0.98)**
+1. Filter Daftar Tiang inspeksi = **Penyulang** (bukan kode jalur). Isi = semua tiang aktif yang punya sirkuit aktif pada penyulang itu, urut hulu ke hilir. Bukan "terdekat dari petugas", bukan semua tiang ULP. Tiang yang belum punya penyulang tidak tampil di filter ini. Server: `getTiangInspeksi {penyulang}`; tanpa parameter mengembalikan daftar penyulang + jumlah tiang (daftar jalur tetap untuk APK lama).
+2. Satu pintu inspeksi: pada kartu Tier, ringkasan Penyulang dan Temuan hanya angka (tidak bisa diketuk); input penyulang dan temuan manual dihapus. Realisasi per penyulang dan temuan lahir dari Inspeksi Tiang. Layar temuan tindak lanjut dari lonceng tetap ada.
+
+**v31, data tiang lokal, peta semua titik, filter "Semua" (5 Des 2026, disetujui Ketua)**
+1. Seluruh tiang aktif diunduh ke HP (otomatis saat ada sinyal, versi data dibandingkan agar hemat; tombol "Perbarui data tiang"); daftar dan peta Inspeksi Tiang dibaca dari HP lebih dulu, jadi tetap jalan tanpa sinyal.
+2. Peta selalu menampilkan semua titik tiang berkoordinat (terverifikasi dan belum); filter penyulang hanya menonjolkan tiangnya.
+3. Filter penyulang punya pilihan "Semua" (default) = semua tiang ULP, terverifikasi dan belum (belum terverifikasi bertepi kuning); memilih penyulang = tiang yang punya sirkuit penyulang itu, urut hulu ke hilir. Menggantikan v30 butir 1 hanya pada default dan sumber data.

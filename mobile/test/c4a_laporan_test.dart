@@ -29,8 +29,8 @@ final _sesi = Sesi(
   offlineSampai: DateTime(2030),
 );
 
-LaporanC4A _lap(String id, {String tanggal = '2026-11-15'}) => LaporanC4A(
-    c4aId: id, tanggal: tanggal, penyulang: 'PNY-A', section: 'ACR Palas - LBS Delas', latAwal: -3.01, lngAwal: 106.5, sumberAwal: 'GPS');
+LaporanC4A _lap(String id, {String tanggal = '2026-11-15'}) =>
+    LaporanC4A(c4aId: id, tanggal: tanggal, penyulang: 'PNY-A', section: 'ACR Palas - LBS Delas', latAwal: -3.01, lngAwal: 106.5, sumberAwal: 'GPS');
 
 void main() {
   test('C4A: uniqueid 8 hex huruf kecil', () {
@@ -85,14 +85,23 @@ void main() {
     });
 
     test('master penyulang + section diunduh di latar ke simpanan HP; ulang < 6 jam tidak mengunduh lagi; gagal = simpanan lama utuh', () async {
-      jawab = (aksi, data) => {'penyulang': {'PNY-A': ['SEC-1']}};
+      jawab = (aksi, data) => {
+            'penyulang': {
+              'PNY-A': ['SEC-1']
+            }
+          };
       await antre.segarkanMaster(_sesi);
       expect(panggil, ['getMasterTemuanInspeksi ']);
-      expect(jsonDecode(gudang.master[AntreanTemuanAdmin.kunciMaster('u1')]!), {'penyulang': {'PNY-A': ['SEC-1']}});
+      expect(jsonDecode(gudang.master[AntreanTemuanAdmin.kunciMaster('u1')]!), {
+        'penyulang': {
+          'PNY-A': ['SEC-1']
+        }
+      });
       await antre.segarkanMaster(_sesi);
       expect(panggil.length, 1, reason: 'masih segar');
       final lama = gudang.master[AntreanTemuanAdmin.kunciMaster('u1')];
-      final baru = AntreanTemuanAdmin(gudang, (s, aksi, data) async => throw Exception('tanpa sinyal'), bacaFoto: (p) async => [], hapusFoto: (p) async {});
+      final baru =
+          AntreanTemuanAdmin(gudang, (s, aksi, data) async => throw Exception('tanpa sinyal'), bacaFoto: (p) async => [], hapusFoto: (p) async {});
       await baru.segarkanMaster(_sesi);
       expect(gudang.master[AntreanTemuanAdmin.kunciMaster('u1')], lama);
     });
@@ -113,8 +122,17 @@ void main() {
       jawab = (aksi, data) => switch (aksi) {
             'buatLaporanC4A' => {
                 'ditolak': 'C4A_SUDAH_ADA',
-                'laporan': {'c4aId': 'bbbb0001', 'kodeC4a': 'C4A-16130261115001', 'tanggal': '2026-11-15', 'penyulang': 'PNY-B',
-                  'section': 'GH Toboali', 'latAwal': -3.1, 'lngAwal': 106.4, 'sumberAwal': 'GPS', 'status': 'TERBUKA'}
+                'laporan': {
+                  'c4aId': 'bbbb0001',
+                  'kodeC4a': 'C4A-16130261115001',
+                  'tanggal': '2026-11-15',
+                  'penyulang': 'PNY-B',
+                  'section': 'GH Toboali',
+                  'latAwal': -3.1,
+                  'lngAwal': 106.4,
+                  'sumberAwal': 'GPS',
+                  'status': 'TERBUKA'
+                }
               },
             'simpanTemuanInspeksi' => {'temuanId': data['idBaris'], 'kodeTemuan': 'PEG-1-TJR.001'},
             _ => {'status': 'SELESAI'},
@@ -161,7 +179,15 @@ void main() {
 
     test('item lama tanpa jenis tetap terkirim sebagai temuan', () async {
       gudang.master[AntreanTemuanAdmin.kunci('u1')] = jsonEncode([
-        {'idBaris': 'lama', 'temuanId': 'lama', 'kodeTemuan': '', 'data': {'jenisTemuanId': 'J1'}, 'tanggal': '2026-11-14', 'foto': {}, 'galat': ''}
+        {
+          'idBaris': 'lama',
+          'temuanId': 'lama',
+          'kodeTemuan': '',
+          'data': {'jenisTemuanId': 'J1'},
+          'tanggal': '2026-11-14',
+          'foto': {},
+          'galat': ''
+        }
       ]);
       expect(await antre.kirim(_sesi), 1);
       expect(panggil, ['simpanTemuanInspeksi ']);

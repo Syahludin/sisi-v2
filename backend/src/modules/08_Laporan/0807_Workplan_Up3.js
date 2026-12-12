@@ -88,10 +88,10 @@ function sumberWorkplan_(tab, dari, sampai) {
   }
   if (!c.HARTEK_SHEET_ID) return hasil;
   var aktif = {};
-  tabelHartek_(HARTEK_SHEET_.HEADER).rows.forEach(function (h) {
+  barisInspeksi_(HARTEK_SHEET_.HEADER).forEach(function (h) {
     if (wpTeks_(h.status || 'AKTIF') === 'AKTIF') aktif[String(h.header_id)] = true;
   });
-  tabelHartek_(HARTEK_SHEET_.PEKERJAAN).rows.forEach(function (r) {
+  barisInspeksi_(HARTEK_SHEET_.PEKERJAAN).forEach(function (r) {
     var t = tglHartek_(r);
     if (!aktif[String(r.header_id)] || !dalam(t)) return;
     hasil.push({ tanggal: t, penyulang: r.penyulang, section: r.section, pekerjaan: r.pekerjaan, satuan: r.satuan_pekerjaan, jumlah: r.jumlah_pekerjaan });
@@ -115,5 +115,117 @@ function getWorkplanUp3_(sesi, data) {
   if (d.dari > d.sampai) throw new SisiError_('TANGGAL_DI_LUAR_BATAS', 'dari > sampai');
   if (selisihHari_(d.dari, d.sampai) >= WORKPLAN_MAKS_HARI_) throw new SisiError_('TANGGAL_DI_LUAR_BATAS', 'maks ' + WORKPLAN_MAKS_HARI_ + ' hari');
   var tanggal = wpDaftarTanggal_(d.dari, d.sampai);
-  return { tab: d.tab, dari: d.dari, sampai: d.sampai, tanggal: tanggal, baris: susunWorkplan_(d.tab, tanggal, sumberWorkplan_(d.tab, d.dari, d.sampai)) };
+  return sertakanCatatanInspeksi_({ tab: d.tab, dari: d.dari, sampai: d.sampai, tanggal: tanggal, baris: susunWorkplan_(d.tab, tanggal, sumberWorkplan_(d.tab, d.dari, d.sampai)) });
+}
+
+/* ===== Rincian kegiatan + foto (26 Nov 2026, permintaan Master Guswan): isi popup Workplan UP3 dan Har ===== */
+
+/** Batas item getRincianKegiatan_ (satu popup; lebih dari ini = terpotong, filter diperkecil). */
+var RINCIAN_KEGIATAN_MAKS_ = 1000;
+
+/** kolom hitung ROW ('Rabas' | 'Sedang' | 'Besar') cocok dengan nama pekerjaan Workplan / Har: Pangkas = Rabas, Tebang = Sedang + Besar. Kosong = semua. */
+function jenisRowCocok_(kolom, jenis) {
+  var j = wpNorm_(jenis);
+  if (!j) return true;
+  if (j === 'pangkas' || j === 'rabas') return kolom === 'Rabas';
+  if (j === 'tebang') return kolom === 'Sedang' || kolom === 'Besar';
+  if (j === 'tebang sedang') return kolom === 'Sedang';
+  if (j === 'tebang besar') return kolom === 'Besar';
+  return false;
+}
+
+/**
+ * Eksekusi ROW (satu titik pekerjaan) dalam rentang, dengan saringan sama seperti sumberWorkplan_ (realisasi AKTIF, eksekusi AKTIF dengan
+ * foto lengkap, section dari master jaringan) supaya jumlahnya sama dengan angka sel. foto = foto AKTIF terbaru tiap slot.
+ */
+function rincianKegiatanRow_(d) {
+  var c = cfg_(), hasil = [];
+  if (!c.ROW_SHEET_ID) return hasil;
+  var dalam = function (t) { return !!t && t >= d.dari && t <= d.sampai; };
+  var master = masterRow_(), jenisById = {}, induk = {}, fotoPer = {};
+  master.jenis.forEach(function (j) { jenisById[j.jenis_id] = j; });
+  tabel_('ROW_SHEET_ID', ROW_SHEET_.realisasi).rows.forEach(function (r) {
+    var t = tanggalDariKode_(r['Kode Pekerjaan']);
+    if (r.status === 'AKTIF' && dalam(t)) induk[String(r.realisasi_id)] = { tanggal: t, penyulang: wpTeks_(r.Penyulang), tim: wpTeks_(r.Tim) };
+  });
+  tabel_('ROW_SHEET_ID', ROW_SHEET_.foto).rows.forEach(function (f) {
+    if (f.status !== 'AKTIF' || !wpTeks_(f.drive_file_id)) return;
+    var id = String(f.eksekusi_id);
+    if (!fotoPer[id]) fotoPer[id] = {};
+    fotoPer[id][String(f.slot)] = { slot: String(f.slot), fotoId: String(f.foto_id) };   // baris belakangan = foto pengganti
+  });
+  tabel_('ROW_SHEET_ID', ROW_SHEET_.eksekusi).rows.forEach(function (e) {
+    var r = induk[String(e.realisasi_id)];
+    if (!r || e.status !== 'AKTIF' || !isAktif_(e.foto_lengkap)) return;
+    var kol = kolomHitungJenis_(jenisById[String(e.jenis_id)]);
+    if (!kol || !jenisRowCocok_(kol, d.jenis)) return;
+    var j = master.jaringan[String(e.section_id)], section = j ? j.section : wpTeks_(e.Section);
+    if (d.penyulang && wpNorm_(r.penyulang) !== wpNorm_(d.penyulang)) return;
+    if (d.section && wpNorm_(section) !== wpNorm_(d.section)) return;
+    var foto = fotoPer[String(e.eksekusi_id)] || {};
+    hasil.push({
+      id: String(e.eksekusi_id), kode: wpTeks_(e['Kode Eksekusi']), tanggal: r.tanggal, tim: r.tim, penyulang: r.penyulang, section: section,
+      jenis: wpTeks_(e['Jenis Pekerjaan']) || wpTeks_(jenisById[String(e.jenis_id)] && jenisById[String(e.jenis_id)].nama), nomorTiang: wpTeks_(e['Nomor Tiang']),
+      koordinat: wpTeks_(e['Koordinat Pekerjaan']), diameter: e.Diameter === '' || e.Diameter === undefined ? null : Number(e.Diameter),
+      jumlah: 1, satuan: 'titik', foto: Object.keys(foto).sort().map(function (s) { return foto[s]; })
+    });
+  });
+  return hasil;
+}
+
+/** Pekerjaan Hartek (HARKONS) dalam rentang, header AKTIF; tim = nama tim di header. Filter: nama pekerjaan (jenis) atau kolom GASPOL (kolom, mis. harkomIsolator). */
+function rincianKegiatanHartek_(d) {
+  var c = cfg_(), hasil = [];
+  if (!c.HARTEK_SHEET_ID) return hasil;
+  var tim = {};
+  barisInspeksi_(HARTEK_SHEET_.HEADER).forEach(function (h) {
+    if (wpTeks_(h.status || 'AKTIF') === 'AKTIF') tim[String(h.header_id)] = wpTeks_(h.tim);
+  });
+  barisInspeksi_(HARTEK_SHEET_.PEKERJAAN).forEach(function (r) {
+    var t = tglHartek_(r);
+    if (!(String(r.header_id) in tim) || !t || t < d.dari || t > d.sampai || !wpTeks_(r.pekerjaan)) return;
+    if (d.kolom && kolomGaspolHartek_(r.kolom_gaspol) !== d.kolom) return;
+    if (d.jenis && wpNorm_(r.pekerjaan) !== wpNorm_(d.jenis)) return;
+    if (d.penyulang && wpNorm_(r.penyulang) !== wpNorm_(d.penyulang)) return;
+    if (d.section && wpNorm_(r.section) !== wpNorm_(d.section)) return;
+    hasil.push({
+      id: String(r.pekerjaan_id), kode: wpTeks_(r.kode_pekerjaan), tanggal: t, tim: tim[String(r.header_id)], penyulang: wpTeks_(r.penyulang), section: wpTeks_(r.section),
+      jenis: wpTeks_(r.pekerjaan), nomorTiang: '', koordinat: '', diameter: null, jumlah: Number(r.jumlah_pekerjaan) || 0, satuan: wpTeks_(r.satuan_pekerjaan), foto: []
+    });
+  });
+  return hasil;
+}
+
+/**
+ * getRincianKegiatan { sumber: 'ROW' | 'HARKONS', dari, sampai (maks 62 hari), penyulang?, section?, jenis?, kolom? } (admin; menu OPS_WORKPLAN_UP3,
+ * pintu Checkpoint = getRincianKegiatanCp): kegiatan satuan di balik satu angka Workplan / Har. -> { items: [{ id, kode, tanggal, tim, penyulang,
+ * section, jenis, nomorTiang, koordinat, diameter, jumlah, satuan, foto: [{ slot, fotoId }] }], total, terpotong }. Baca saja.
+ */
+function getRincianKegiatan_(sesi, data) {
+  peranLaporanUp3_(sesi, false);
+  var d = validasi_(data, {
+    sumber: { tipe: 'teks', wajib: true, maks: 10 }, dari: { tipe: 'tanggal', wajib: true }, sampai: { tipe: 'tanggal', wajib: true },
+    penyulang: { tipe: 'teks', maks: 120 }, section: { tipe: 'teks', maks: 200 }, jenis: { tipe: 'teks', maks: 120 }, kolom: { tipe: 'teks', maks: 40 }
+  });
+  if (!Object.prototype.hasOwnProperty.call(WORKPLAN_TAB_, d.sumber)) throw new SisiError_('FORMAT_SALAH', 'sumber');
+  if (d.dari > d.sampai) throw new SisiError_('TANGGAL_DI_LUAR_BATAS', 'dari > sampai');
+  if (selisihHari_(d.dari, d.sampai) >= WORKPLAN_MAKS_HARI_) throw new SisiError_('TANGGAL_DI_LUAR_BATAS', 'maks ' + WORKPLAN_MAKS_HARI_ + ' hari');
+  var semua = d.sumber === 'ROW' ? rincianKegiatanRow_(d) : rincianKegiatanHartek_(d);
+  semua.sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : a.tanggal > b.tanggal ? 1 : a.kode < b.kode ? -1 : a.kode > b.kode ? 1 : 0; });
+  var maks = RINCIAN_KEGIATAN_MAKS_;
+  return { items: semua.slice(0, maks), total: semua.length, terpotong: semua.length > maks };
+}
+
+/**
+ * getFotoKegiatan { fotoId } (admin; menu OPS_WORKPLAN_UP3, pintu Checkpoint = getFotoKegiatanCp): satu foto ROW (row_Foto AKTIF) dibaca dari Drive,
+ * sha256 diperiksa (bytesFotoTerverifikasi_). -> { fotoId, slot, mime, ukuranByte, sha256, data (base64) }.
+ */
+function getFotoKegiatan_(sesi, data) {
+  peranLaporanUp3_(sesi, false);
+  var d = validasi_(data, { fotoId: { tipe: 'uuid', wajib: true } });
+  if (!cfg_().ROW_SHEET_ID) throw new SisiError_('CONFIG_TIDAK_LENGKAP', 'ROW_SHEET_ID');
+  var f = tabel_('ROW_SHEET_ID', ROW_SHEET_.foto).rows.filter(function (r) { return String(r.foto_id) === String(d.fotoId) && r.status === 'AKTIF' && wpTeks_(r.drive_file_id); })[0];
+  if (!f) throw new SisiError_('FOTO_TIDAK_ADA', 'foto');
+  var v = bytesFotoTerverifikasi_(f.drive_file_id, f.sha256);
+  return { fotoId: String(d.fotoId), slot: String(f.slot), mime: 'image/jpeg', ukuranByte: v.bytes.length, sha256: v.sha256, data: Utilities.base64Encode(v.bytes) };
 }

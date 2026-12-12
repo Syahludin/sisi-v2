@@ -46,8 +46,11 @@ function ringkasSegel_(modul, doc) {
     if (!f || typeof f !== 'object') return;
     Object.keys(f).forEach(function (k) { if (teks(f[k])) foto++; });
   };
-  var h = doc && doc.header;
-  if (h) { r.header = 1; id.push('H:' + teks(h.headerId)); }
+  // 4 Des 2026: Inspeksi Jaringan = satu header per Tier (doc.headers, tiap header membawa realisasi); modul lain tetap satu header
+  var multi = modul === 'INSJAR' && doc && Array.isArray(doc.headers) && doc.headers.length > 0;
+  var hs = multi ? doc.headers : (doc && doc.header ? [doc.header] : []);
+  hs.forEach(function (h) { r.header++; id.push('H:' + teks(h.headerId)); });
+  var daftarReal = multi ? hs.reduce(function (a, h) { return a.concat(h.realisasi || []); }, []) : ((doc && doc.realisasi) || []);
   if (modul === 'HARTEK') {
     ((doc && doc.objek) || []).forEach(function (pg) {
       r.lokasi++;
@@ -65,7 +68,7 @@ function ringkasSegel_(modul, doc) {
       });
     });
   } else {
-    ((doc && doc.realisasi) || []).forEach(function (re) {
+    daftarReal.forEach(function (re) {
       r.realisasi++;
       id.push('R:' + teks(re.realisasiId));
       (re.temuan || []).forEach(function (t) {
@@ -117,7 +120,15 @@ function statusSegel_(rowsSegel, modul, tanggal, timId, kunci, ringkasSekarang) 
 
 function dokHarianSegel_(modul, sesi) {
   if (modul === 'HARTEK') return getHartekHarian_(sesi, {});
-  if (modul === 'INSJAR') return getInsJarHarian_(sesi, {});
+  if (modul === 'INSJAR') {
+    // 6 Des 2026: mode Hostinger (INSPEKSI_API_URL terisi) = HP membaca laporan dari MySQL, sedangkan Sheet hanya salinan yang ditarik tiap 10 menit.
+    // Menyegel terhadap Sheet membuat WA "masih memvalidasi" sampai tarikan berikutnya (atau selamanya bila pemicu tidak terpasang): bandingkan dengan MySQL.
+    var konf = konfigMysql_();
+    if (konf && infoVersi_().inspeksiApi) {
+      return kirimMysql_(konf, '/ekspor_inspeksi.php', { jenis: 'insjar_harian', tim_id: String(sesi.timId), tanggal: tanggalHariIniHartek_() });
+    }
+    return getInsJarHarian_(sesi, {});
+  }
   return getInsDuHarian_(sesi, {});
 }
 
@@ -195,6 +206,63 @@ function ringkasHartekBaris_(h, pgH, pkH, mtH, grH, pmH) {
 }
 
 /** Buat tab log_Sinkron di SiSi_Auth (sekali, dari editor Apps Script). */
+
+/**
+ * 9 Des 2026 (Ketua): diagnosa laporan HARTEK yang tertahan "Memvalidasi laporan di server".
+ * BACA SAJA. Jalankan dari editor Apps Script: ADMIN_cekSegelHartek('2026-12-09') lalu lihat Log.
+ * Menjawab tiga sebab PROSES: (1) Laporan Utama belum lengkap (KM/koordinat/pekerjaan), (2) belum ada segel
+ * LENGKAP di log_Sinkron, (3) segel ada tetapi ringkasan server berubah (ditampilkan per bagian yang beda).
+ */
+function ADMIN_cekSegelHartek(tanggal) {
+  pastikanPemilik_();
+  var tgl = tanggal ? String(tanggal) : tglJakarta_(new Date());
+  var H = barisInspeksi_(HARTEK_SHEET_.HEADER);
+  var PG = barisInspeksi_(HARTEK_SHEET_.PG);
+  var PK = barisInspeksi_(HARTEK_SHEET_.PEKERJAAN);
+  var MT = barisInspeksi_(HARTEK_SHEET_.MATERIAL);
+  var GR = barisInspeksi_(HARTEK_SHEET_.GROUNDING);
+  var PM = barisInspeksi_(HARTEK_SHEET_.PEMERATAAN);
+  var t = tabelSegel_();
+  var laporan = [];
+  H.forEach(function (h) {
+    if (!h.header_id || h.status !== 'AKTIF' || tglHartek_(h) !== tgl) return;
+    var hid = String(h.header_id), timId = String(h.tim_id || '');
+    var pgH = PG.filter(function (x) { return String(x.header_id) === hid; });
+    var pkH = PK.filter(function (x) { return String(x.header_id) === hid; });
+    var mtH = MT.filter(function (x) { return String(x.header_id) === hid; });
+    var grH = GR.filter(function (x) { return String(x.header_id) === hid; });
+    var pmH = PM.filter(function (x) { return String(x.header_id) === hid; });
+    var ringkas = ringkasHartekBaris_(h, pgH, pkH, mtH, grH, pmH);
+    var seal = t ? segelTerakhir_(t.rows, 'HARTEK', tgl, timId, hid) : null;
+    var beda = [];
+    if (seal) {
+      Object.keys(ringkas).forEach(function (k) {
+        if (String(seal.ringkas[k]) !== String(ringkas[k])) beda.push(k + ': server ' + ringkas[k] + ' vs segel ' + seal.ringkas[k]);
+      });
+    }
+    var lengkapHeader = String(h.koordinat_awal || '').trim() !== '' && String(h.koordinat_akhir || '').trim() !== '' &&
+      h.km_awal !== '' && h.km_awal !== null && h.km_akhir !== '' && h.km_akhir !== null;
+    laporan.push({
+      kode: String(h.kode_header || ''), tim: String(h.tim || ''), timId: timId, headerId: hid,
+      km: String(h.km_awal === null ? '' : h.km_awal) + ' s.d. ' + String(h.km_akhir === null ? '' : h.km_akhir),
+      kepalaLengkap: lengkapHeader,
+      lokasi: pgH.length, pekerjaan: pkH.length, material: mtH.length, grounding: grH.length, pemerataan: pmH.length,
+      adaLogSinkron: t !== null,
+      adaSegel: !!seal, waktuSegel: seal ? seal.waktu : '', beda: beda,
+      status: t === null ? 'TANPA_LOG_SINKRON' : (!seal ? 'BELUM_DISEGEL' : (beda.length ? 'SEGEL_BEDA' : 'LENGKAP')),
+      petunjuk: !lengkapHeader ? 'Lengkapi koordinat awal/akhir + KM di Laporan Utama (HP).'
+        : pkH.length === 0 ? 'Belum ada pekerjaan di laporan ini.'
+          : t === null ? 'log_Sinkron belum dibuat: jalankan ADMIN_siapkanSheetSinkron().'
+            : (!seal ? 'HP belum mengirim segel: pastikan antrean HP kosong lalu sinkron (APK 1.0.17+).'
+              : (beda.length ? 'Isi server berubah sesudah segel: kirim ulang dari HP sampai antrean kosong (segel ulang).' : 'Siap kirim WA.'))
+    });
+  });
+  var hasil = { tanggal: tgl, jumlah: laporan.length, laporan: laporan };
+  Logger.log(JSON.stringify(hasil, null, 2));
+  console.log(JSON.stringify(hasil, null, 2));
+  return hasil;
+}
+
 function ADMIN_siapkanSheetSinkron() {
   pastikanPemilik_();
   var ss = bukaSpreadsheet_(cfg_().AUTH_SHEET_ID);

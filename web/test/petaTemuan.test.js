@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { koordinatTemuan, rentangAwalPeta, ringkasPeta, saringPeta, statusPeta } from '../src/petaTemuan.js';
+import { koordinatTemuan, rentangAwalPeta, ringkasPeta, saringPeta, statusPeta, perluPaskanPandang,
+} from '../src/petaTemuan.js';
 
 const T = (o) => ({ temuanId: 'x', kodeTemuan: 'IJR-1', jenisTemuan: 'FCO rusak', penyulang: 'Bikang', koordinat: '-3.01, 106.5', wo: { status: '' }, ...o });
 
@@ -62,4 +63,18 @@ test('rekapJenisTemuan: section diurutkan menurut nomor, bukan abjad', async () 
   const { rekapJenisTemuan } = await import('../src/petaTemuan.js');
   const b = ['Section 10', 'Section 2', 'Section 1'].map((s) => ({ penyulang: 'A', section: s, jenisTemuan: 'X', tier: 'Tier 1', jumlah: 1 }));
   assert.deepEqual(rekapJenisTemuan(b).kolom.map((k) => k.section), ['Section 1', 'Section 2', 'Section 10']);
+});
+
+test('rekap jenis temuan: kolom section diurut nomor urut (kecil ke besar, kiri ke kanan); tanpa nomor urut paling kanan', async () => {
+  const { rekapJenisTemuan } = await import('../src/petaTemuan.js');
+  const j = (section, urutan) => ({ penyulang: 'PALAS', section, urutan, jenisTemuan: 'Tebang Sedang', tier: 'Tier 1', jumlah: 1 });
+  const r = rekapJenisTemuan([j('Gamma', 60), j('Alfa', 100), j('Tanpa', 0), j('Beta', 20), j('Abjad Awal', undefined)]);
+  assert.deepEqual(r.kolom.map((c) => c.section), ['Beta', 'Gamma', 'Alfa', 'Abjad Awal', 'Tanpa']);
+});
+
+test('perluPaskanPandang: zoom tidak direset saat data/filter berubah (bug peta ter-zoom out)', () => {
+  assert.deepEqual(perluPaskanPandang('', '2026-12-01|2026-12-09', 0), { paskan: false, kunci: '' }, 'belum ada titik = jangan pas-kan');
+  assert.deepEqual(perluPaskanPandang('', '2026-12-01|2026-12-09', 5), { paskan: true, kunci: '2026-12-01|2026-12-09' });
+  assert.deepEqual(perluPaskanPandang('2026-12-01|2026-12-09', '2026-12-01|2026-12-09', 5), { paskan: false, kunci: '2026-12-01|2026-12-09' }, 'data segar tidak me-reset pandangan');
+  assert.deepEqual(perluPaskanPandang('2026-12-01|2026-12-09', '2026-12-05|2026-12-09', 3), { paskan: true, kunci: '2026-12-05|2026-12-09' }, 'rentang baru = pas-kan lagi');
 });

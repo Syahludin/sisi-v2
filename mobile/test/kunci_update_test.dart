@@ -20,8 +20,8 @@ void main() {
       return http.Response(jsonEncode({'ok': true, 'env': Env.name, 'data': {}}), 200);
     }));
     KunciUpdate.aktif.value = true;
-    await expectLater(api.call('simpanTemuanInspeksi', token: 'a' * 64),
-        throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'UPDATE_APLIKASI_DULU')));
+    await expectLater(
+        api.call('simpanTemuanInspeksi', token: 'a' * 64), throwsA(isA<ApiException>().having((e) => e.kode, 'kode', 'UPDATE_APLIKASI_DULU')));
     expect(terkirim, 0);
     await api.call('getMaster', token: 'a' * 64);
     expect(terkirim, 1);
@@ -32,8 +32,9 @@ void main() {
 
   test('revisi master di jawaban server memicu onMasterServer', () async {
     final revisi = <String>[];
-    final api = ApiClient(client: MockClient((_) async =>
-        http.Response(jsonEncode({'ok': true, 'env': Env.name, 'data': {}, 'master': '2026-10-23T05:00:00.000Z'}), 200)))
+    final api = ApiClient(
+        client:
+            MockClient((_) async => http.Response(jsonEncode({'ok': true, 'env': Env.name, 'data': {}, 'master': '2026-10-23T05:00:00.000Z'}), 200)))
       ..onMasterServer = revisi.add;
     await api.call('ping');
     expect(revisi, ['2026-10-23T05:00:00.000Z']);

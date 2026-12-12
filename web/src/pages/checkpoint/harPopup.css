@@ -1,0 +1,23 @@
+/* Popup rincian harian Har (desain 26 Nov 2026: docs/superpowers/specs/mockup/har-klik-minggu.html). */
+.hp-ringkas { margin: 4px 0 6px; font-size: 14px; text-align: center; color: #5b6b62; }
+.hp-ringkas b { color: #1b2a22; }
+.hp-jalur { display: flex; position: relative; margin: 12px 0 14px; }
+.hp-jalur::before { content: ''; position: absolute; left: 4%; right: 4%; top: 17px; height: 3px; background: #b6c2bb; border-radius: 2px; }
+.hp-hari { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; text-align: center; }
+.hp-hari small { font-size: 11px; color: #5b6b62; }
+.hp-titik { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #b6c2bb; margin-top: 12px; }
+.hp-bulat { min-width: 36px; height: 36px; padding: 0 4px; box-sizing: border-box; border-radius: 18px; background: #8cc3a3; color: #1b2a22; font: 700 14px var(--font-teks); border: 3px solid #fff; box-shadow: 0 0 0 2px #8cc3a3; cursor: pointer; }
+.hp-bulat--aktif { background: #1f5f3f; color: #fff; box-shadow: 0 0 0 2px #1f5f3f; }
+.hp-kartu { background: linear-gradient(135deg, #fff 60%, #eef6f1); border: 1px solid #d5ddd8; border-radius: 12px; padding: 10px 14px; box-shadow: 0 2px 6px rgba(31, 95, 63, .1); }
+.hp-kartu-kepala { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.hp-kartu-kepala span { background: #f8d9d5; color: #8e2418; border-radius: 10px; padding: 0 10px; font-weight: 700; font-size: 12px; }
+.hp-baris { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #e3e8e5; padding: 8px 0; }
+.hp-baris:first-of-type { border-top: 0; }
+.hp-baris small { display: block; font-size: 12px; color: #5b6b62; }
+.hp-nilai { font: 700 20px var(--font-judul); color: #1f5f3f; white-space: nowrap; }
+.hp-nilai small { display: inline; font: 600 11px var(--font-teks); }
+.hp-jumlah { margin: 10px 0 0; padding: 6px 10px; background: #f3f7f4; border-left: 3px solid #1f5f3f; font-size: 13.5px; }
+.hp-rincian { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #b6c2bb; text-align: left; }
+.hp-rincian > b { display: block; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: #5b6b62; margin-bottom: 4px; }
+.hp-rincian small { display: block; font-size: 12px; color: #5b6b62; }
+.hp-foto { margin: 10px 0 0; text-align: center; }

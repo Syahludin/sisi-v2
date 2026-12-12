@@ -26,7 +26,9 @@ void main() {
         body: SingleChildScrollView(
           child: KalenderBulan(
             bulan: DateTime(2026, 10, 1),
-            tanda: const {'2026-10-25': [TandaHari(WarnaKalender.padam, 2, 'padam')]},
+            tanda: const {
+              '2026-10-25': [TandaHari(WarnaKalender.padam, 2, 'padam')]
+            },
             dipilih: null,
             onPilih: (d) => dipilih = d,
             onGantiBulan: (b) => bulanBaru = b,

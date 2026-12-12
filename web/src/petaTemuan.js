@@ -84,14 +84,17 @@ export function rekapJenisTemuan(baris, { penyulang = [], jenis = [], cocok = nu
   (baris || []).forEach((b) => {
     if ((peny.size && !peny.has(String(b.penyulang).toLowerCase())) || (jen.size && !jen.has(b.jenisTemuan)) || (cocok && !cocok(b))) return;
     const p = String(b.penyulang || '').trim(), s = String(b.section || '').trim(), kunci = p.toLowerCase() + '|' + s.toLowerCase();
-    if (!kolom.has(kunci)) kolom.set(kunci, { kunci, penyulang: p, section: s, total: 0 });
+    if (!kolom.has(kunci)) kolom.set(kunci, { kunci, penyulang: p, section: s, urutan: Number(b.urutan) || 0, total: 0 });
     kolom.get(kunci).total += b.jumlah;
     const k = b.jenisTemuan.toLowerCase();
     if (!kelompok.has(k)) kelompok.set(k, { jenisTemuan: b.jenisTemuan, tier: b.tier || TIER_BELUM, satuan: satuanTemuan(b.jenisTemuan), volume: 0, perKolom: {} });
     const r = kelompok.get(k);
     r.volume += b.jumlah; r.perKolom[kunci] = (r.perKolom[kunci] || 0) + b.jumlah; total += b.jumlah;
   });
-  const kol = [...kolom.values()].sort((a, b) => a.penyulang.localeCompare(b.penyulang, 'id', { numeric: true }) || a.section.localeCompare(b.section, 'id', { numeric: true }));
+  // section per penyulang: nomor urut db_Jaringan dari terkecil (kiri) ke terbesar (kanan); tanpa nomor urut paling kanan, lalu nama
+  const urutSection = (c) => (c.urutan > 0 ? c.urutan : Infinity);
+  const kol = [...kolom.values()].sort((a, b) => a.penyulang.localeCompare(b.penyulang, 'id', { numeric: true })
+    || (urutSection(a) === urutSection(b) ? 0 : urutSection(a) < urutSection(b) ? -1 : 1) || a.section.localeCompare(b.section, 'id', { numeric: true }));
   const grup = [];
   kol.forEach((c) => {
     const g = grup[grup.length - 1];
@@ -105,4 +108,16 @@ export function rekapJenisTemuan(baris, { penyulang = [], jenis = [], cocok = nu
   });
   const maks = rows.reduce((m, x) => Math.max(m, ...Object.values(x.perKolom)), 0);
   return { kolom: kol.map(({ kunci, penyulang: p, section }) => ({ kunci, penyulang: p, section })), grupPenyulang: grup, rows, perTier, total, maks };
+}
+
+/**
+ * 9 Des 2026 (Ketua): pandangan peta hanya dipaskan sekali per rentang tanggal. Data/filter berubah (sinkron latar,
+ * sesudah ubah data) tidak boleh me-reset zoom pengguna — itu penyebab peta "ter-zoom out" sendiri.
+ * hasil: { paskan, kunci } — paskan = true hanya bila ada titik dan kunci rentang berbeda dari yang sudah dipasang.
+ */
+export function perluPaskanPandang(kunciTerpasang, kunci, jumlahTitik) {
+  const k = String(kunci || '');
+  if (!(Number(jumlahTitik) > 0)) return { paskan: false, kunci: String(kunciTerpasang || '') };
+  if (String(kunciTerpasang || '') === k) return { paskan: false, kunci: k };
+  return { paskan: true, kunci: k };
 }

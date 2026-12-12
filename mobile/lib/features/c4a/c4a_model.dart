@@ -6,6 +6,10 @@ import 'dart:math';
 
 final _acak = Random.secure();
 
+/// Titik awal / akhir laporan C4A (dari GPS HP atau layar pilih titik di peta).
+typedef TitikC4A = ({double lat, double lng});
+
+
 /// 8 karakter hex huruf kecil (seperti UNIQUEID AppSheet).
 String buatUniqueIdC4a([Random? r]) {
   final g = r ?? _acak;

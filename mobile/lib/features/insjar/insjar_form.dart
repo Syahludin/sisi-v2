@@ -46,6 +46,10 @@ class MasterInsJar {
           for (final j in InsJarLokal.daftar(m['jenisTemuan']))
             if ('${j['jenisTemuanId'] ?? ''}'.trim().isNotEmpty) '${j['jenisTemuanId']}'.trim(): '${j['uiwKategori'] ?? ''}'.trim(),
         },
+        satuanJenis = {
+          for (final j in InsJarLokal.daftar(m['jenisTemuan']))
+            if ('${j['nama'] ?? ''}'.trim().isNotEmpty && '${j['satuan'] ?? ''}'.trim().isNotEmpty) '${j['nama']}'.trim(): '${j['satuan']}'.trim(),
+        },
         tier = [for (final t in (m['tier'] as List<dynamic>? ?? const ['Tier 1', 'Tier 2'])) '$t'],
         gardu = {
           for (final g in InsJarLokal.daftar(m['gardu']))
@@ -62,6 +66,9 @@ class MasterInsJar {
 
   /// C4A (15 Nov 2026): jenisTemuanId -> kategori Daftar Kategori UIW (Komponen / Peralatan / Pohon, kosong = belum dipetakan).
   final Map<String, String> kategoriUiw;
+
+  /// 26 Nov 2026: nama jenis temuan -> satuan master (Titik / Gwg / Btg ...); jenis tanpa satuan tidak ada di peta (laporan WA jatuh ke 'Titik').
+  final Map<String, String> satuanJenis;
   final List<String> tier;
 
   /// v1.0.11: gardu AKTIF db_Gardu (master admin) untuk temuan object Gardu: garduId -> gardu.
@@ -138,7 +145,8 @@ List<IsianHartek> isianTemuan(Sesi s, MasterInsJar m,
           pratinjau: watermarkTemuan(s, kode: kode, nilai: nilai, slot: slot),
           folder: folderFoto,
           pathAda: ada,
-          bolehGaleri: true)); // v1.0.5: kamera (watermark) atau galeri (tanpa watermark)
+          bolehGaleri: true,   // 10 Des 2026 (Ketua): tim inspeksi boleh memakai foto dari galeri
+          watermarkGaleri: slot == 'TEMUAN')); // galeri ber-watermark hanya untuk foto temuan (foto tiang tetap apa adanya)
   return [
     if (objekTetap != null)
       IsianHartek('objekInspeksi', 'Object inspeksi', bacaSaja: true, grup: 'Kriteria inspeksi')

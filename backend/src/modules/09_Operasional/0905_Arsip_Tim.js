@@ -24,13 +24,13 @@ function urutArsipTim_(a, b) { return a.tanggal < b.tanggal ? 1 : a.tanggal > b.
 function getArsipHartek_(sesi, data) {
   wajibPetugasHartek_(sesi);
   var d = rentangArsipTim_(data);
-  var hdr = tabelHartek_(HARTEK_SHEET_.HEADER).rows.filter(function (h) {
+  var hdr = barisInspeksi_(HARTEK_SHEET_.HEADER).filter(function (h) {
     var tg = tglHartek_(h);
     return String(h.tim_id) === String(sesi.timId) && h.status === 'AKTIF' && tg >= d.dari && tg <= d.sampai;
   });
   if (!hdr.length) return { dari: d.dari, sampai: d.sampai, laporan: [] };
-  var pg = tabelHartek_(HARTEK_SHEET_.PG).rows, pk = tabelHartek_(HARTEK_SHEET_.PEKERJAAN).rows, mt = tabelHartek_(HARTEK_SHEET_.MATERIAL).rows;
-  var gr = tabelHartek_(HARTEK_SHEET_.GROUNDING).rows, pm = tabelHartek_(HARTEK_SHEET_.PEMERATAAN).rows;
+  var pg = barisInspeksi_(HARTEK_SHEET_.PG), pk = barisInspeksi_(HARTEK_SHEET_.PEKERJAAN), mt = barisInspeksi_(HARTEK_SHEET_.MATERIAL);
+  var gr = barisInspeksi_(HARTEK_SHEET_.GROUNDING), pm = barisInspeksi_(HARTEK_SHEET_.PEMERATAAN);
   return {
     dari: d.dari, sampai: d.sampai,
     laporan: hdr.map(function (h) { return dokHartekBaris_(h, tglHartek_(h), pg, pk, mt, gr, pm); }).sort(urutArsipTim_)
@@ -40,12 +40,12 @@ function getArsipHartek_(sesi, data) {
 function getArsipInsJar_(sesi, data) {
   wajibPetugasInsJar_(sesi);
   var d = rentangArsipTim_(data);
-  var hdr = tabelInsJar_(INSJAR_SHEET_.HEADER).rows.filter(function (h) {
+  var hdr = barisInspeksi_(INSJAR_SHEET_.HEADER).filter(function (h) {
     var tg = tglInsJar_(h);
     return String(h.tim_id) === String(sesi.timId) && h.status === 'AKTIF' && tg >= d.dari && tg <= d.sampai;
   });
   if (!hdr.length) return { dari: d.dari, sampai: d.sampai, laporan: [] };
-  var real = tabelInsJar_(INSJAR_SHEET_.REALISASI).rows, temu = tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows;
+  var real = barisInspeksi_(INSJAR_SHEET_.REALISASI), temu = barisInspeksi_(INSJAR_SHEET_.TEMUAN);
   return {
     dari: d.dari, sampai: d.sampai,
     laporan: hdr.map(function (h) { return dokInsJarBaris_(h, tglInsJar_(h), real, temu); }).sort(urutArsipTim_)
@@ -55,12 +55,12 @@ function getArsipInsJar_(sesi, data) {
 function getArsipInsDu_(sesi, data) {
   wajibPetugasInsDu_(sesi);
   var d = rentangArsipTim_(data);
-  var hdr = tabelInsDu_(INSDU_SHEET_.HEADER).rows.filter(function (h) {
+  var hdr = barisInspeksi_(INSDU_SHEET_.HEADER).filter(function (h) {
     var tg = tglInsJar_(h);
     return String(h.tim_id) === String(sesi.timId) && String(h.status || 'AKTIF') === 'AKTIF' && tg >= d.dari && tg <= d.sampai;
   });
   if (!hdr.length) return { dari: d.dari, sampai: d.sampai, laporan: [] };
-  var tR = tabelInsDu_(INSDU_SHEET_.REALISASI).rows, tP = tabelInsDu_(INSDU_SHEET_.PENGUKURAN).rows, tT = tabelInsDu_(INSJAR_SHEET_.TEMUAN).rows;
+  var tR = barisInspeksi_(INSDU_SHEET_.REALISASI), tP = barisInspeksi_(INSDU_SHEET_.PENGUKURAN), tT = barisInspeksi_(INSJAR_SHEET_.TEMUAN);
   return {
     dari: d.dari, sampai: d.sampai,
     laporan: hdr.map(function (h) { return dokInsDuBaris_(h, tglInsJar_(h), tR, tP, tT); }).sort(urutArsipTim_)

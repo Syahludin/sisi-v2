@@ -1605,8 +1605,10 @@ class _HartekScreenState extends State<HartekScreen> {
     return Scaffold(
       backgroundColor: bertingkat ? HartekGaya.latar : Colors.transparent, // v1.0.19: tab utama = latar bg-sisi
       body: SafeArea(
+        top: false, // zona hijau header menutup status bar (Hijau Mengalir)
         bottom: false,
         child: HalamanHeaderTetap(
+          menempel: true,
           header: header,
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           lebarMaks: 680,

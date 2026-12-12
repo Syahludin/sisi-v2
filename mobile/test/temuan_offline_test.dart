@@ -3,7 +3,14 @@ import 'package:sisi_row/features/insjar/temuan_offline.dart';
 
 void main() {
   final semua = <Map<String, dynamic>>[
-    {'temuanId': '1', 'jenisTemuan': 'Pohon dekat jaringan', 'tanggal': '2026-10-20', 'penyulang': 'TB-01', 'sumber': 'INSPEKSI', 'tim': 'INSPEKSI 01'},
+    {
+      'temuanId': '1',
+      'jenisTemuan': 'Pohon dekat jaringan',
+      'tanggal': '2026-10-20',
+      'penyulang': 'TB-01',
+      'sumber': 'INSPEKSI',
+      'tim': 'INSPEKSI 01'
+    },
     {'temuanId': '2', 'jenisTemuan': 'Pohon dekat jaringan', 'tanggal': '2026-10-21', 'penyulang': 'TB-02', 'sumber': 'ADMIN', 'tim': ''},
     {'temuanId': '3', 'jenisTemuan': 'Isolator retak', 'tanggal': '2026-10-21', 'penyulang': 'TB-01', 'sumber': 'INSPEKSI', 'tim': ''},
     {'temuanId': '4', 'jenisTemuan': '', 'tanggal': '2026-10-19', 'penyulang': 'TB-03', 'sumber': 'INSPEKSI', 'tim': 'INSPEKSI 02'},
@@ -51,7 +58,10 @@ void main() {
       {'penyulang': 'TB-01', 'section': 'Asing', 'jenisTemuan': 'Pohon'},
     ];
     final urutan = urutanSectionTemuan([
-      {'nama': 'TB-01', 'section': ['Kampung Baru', 'Gadung']},
+      {
+        'nama': 'TB-01',
+        'section': ['Kampung Baru', 'Gadung']
+      },
     ]);
     final r = ringkasPenyulangTemuan(l, urutan);
     expect(r.map((p) => (p.penyulang, p.jumlah)).toList(), [('TB-01', 5), ('TB-02', 1)]);
@@ -63,10 +73,30 @@ void main() {
   test('v1.0.21 status penanganan temuan per jenis / section / penyulang (bukan filter)', () {
     final l = [
       {'penyulang': 'TB-01', 'section': 'Gadung', 'jenisTemuan': 'Pohon'},
-      {'penyulang': 'TB-01', 'section': 'Gadung', 'jenisTemuan': 'Pohon', 'wo': {'status': 'TERKIRIM'}},
-      {'penyulang': 'TB-01', 'section': 'Gadung', 'jenisTemuan': 'Pohon', 'wo': {'status': 'DIKERJAKAN'}},
-      {'penyulang': 'TB-01', 'section': 'Rias', 'jenisTemuan': 'Isolator', 'wo': {'status': 'SELESAI'}},
-      {'penyulang': 'TB-02', 'section': 'Rias', 'jenisTemuan': 'Pohon', 'wo': {'status': ''}},
+      {
+        'penyulang': 'TB-01',
+        'section': 'Gadung',
+        'jenisTemuan': 'Pohon',
+        'wo': {'status': 'TERKIRIM'}
+      },
+      {
+        'penyulang': 'TB-01',
+        'section': 'Gadung',
+        'jenisTemuan': 'Pohon',
+        'wo': {'status': 'DIKERJAKAN'}
+      },
+      {
+        'penyulang': 'TB-01',
+        'section': 'Rias',
+        'jenisTemuan': 'Isolator',
+        'wo': {'status': 'SELESAI'}
+      },
+      {
+        'penyulang': 'TB-02',
+        'section': 'Rias',
+        'jenisTemuan': 'Pohon',
+        'wo': {'status': ''}
+      },
     ];
     expect(hitungStatusTemuan(l), [2, 1, 1, 1], reason: 'belum tim, di tim, dikerjakan, selesai');
     expect(ringkasJenisTemuan(l).first.status, [2, 1, 1, 0]);
@@ -77,7 +107,8 @@ void main() {
 
   test('v1.0.17 simpanan offline: temuan baru disisipkan tanpa ganda, urut tanggal terbaru', () {
     final isi = {'dari': '2026-10-01', 'sampai': '2026-10-21', 'temuan': semua};
-    final baru = SimpananTemuanOffline.sisipkan(isi, {'temuanId': '3', 'jenisTemuan': 'Isolator pecah', 'tanggal': '2026-10-22', 'kodeTemuan': 'PEG-1'});
+    final baru =
+        SimpananTemuanOffline.sisipkan(isi, {'temuanId': '3', 'jenisTemuan': 'Isolator pecah', 'tanggal': '2026-10-22', 'kodeTemuan': 'PEG-1'});
     final l = baru['temuan'] as List;
     expect(l.length, 4);
     expect((l.first as Map)['jenisTemuan'], 'Isolator pecah');

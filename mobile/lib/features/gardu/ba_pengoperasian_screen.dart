@@ -368,7 +368,7 @@ Future<void> _ambilFoto(String slot, String label) => ambilFotoBa(
         if (_seriPhb.text.trim().isNotEmpty) 'seriPhb': _seriPhb.text.trim(),
         if (bulat(_tahunPhb) != null) 'tahunPhb': bulat(_tahunPhb),
       },
-      'kepemilikan': _kepemilikan,
+      'kepemilikan': _konstruksi == 'Beton' ? 'Non-PLN' : _kepemilikan,   // 23 Nov 2026: gardu Beton = Non-PLN otomatis
       if (angka(_perluasan) != null) 'perluasanSutm': angka(_perluasan),
       if (_vendor.text.trim().isNotEmpty) 'vendor': _vendor.text.trim(),
       if (_catatan.text.trim().isNotEmpty) 'catatan': _catatan.text.trim(),
@@ -790,12 +790,15 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
     return SectionCard(judul: 'Data Pengoperasian', ikon: Icons.assignment_outlined, children: [
       const Text('Kepemilikan', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.neutral500)),
       const SizedBox(height: 6),
-      SegmentedButton<String>(
-        showSelectedIcon: false,
-        segments: const [ButtonSegment(value: 'PLN', label: Text('PLN')), ButtonSegment(value: 'Non-PLN', label: Text('Non-PLN'))],
-        selected: {_kepemilikan},
-        onSelectionChanged: (v) => _ubah(() => _kepemilikan = v.first),
-      ),
+      if (_konstruksi == 'Beton')
+        const Text('Non-PLN', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))
+      else
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: const [ButtonSegment(value: 'PLN', label: Text('PLN')), ButtonSegment(value: 'Non-PLN', label: Text('Non-PLN'))],
+          selected: {_kepemilikan},
+          onSelectionChanged: (v) => _ubah(() => _kepemilikan = v.first),
+        ),
       const SizedBox(height: 12),
       Container(
         padding: const EdgeInsets.all(12),

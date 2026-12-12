@@ -145,6 +145,15 @@ class _BaPenggantianScreenState extends State<BaPenggantianScreen> {
   String? _pny, _sectionId;
   bool _phbDiganti = false;
   String _pilihKons = ''; // pilihan Portal / Cantol saat kapasitas sesudah <= 250 kVA
+  bool _kvaSesDiAtasBeton = false;
+
+  /// Kapasitas sesudah berpindah sisi batas Beton (250 kVA): pilihan Portal / Cantol lama dikosongkan, wajib dipilih lagi.
+  void _periksaBatasKva() {
+    final atas = (_kvaSesNilai ?? 0) > batasBetonKva;
+    if (atas != _kvaSesDiAtasBeton) _pilihKons = '';
+    _kvaSesDiAtasBeton = atas;
+  }
+
   double? get _kvaSesNilai => _kvaSesPilih == _lainnya ? angkaIsianBa(_kvaSes.text)?.toDouble() : double.tryParse(_kvaSesPilih ?? '');
 
   /// Konstruksi sesudah menurut Kapasitas Sesudah (> 250 kVA Beton, selain itu Portal / Cantol); kosong = sama dengan sebelum.
@@ -601,8 +610,6 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
                     KeyedSubtree(key: _kunci['sesudah'], child: _kartuSesudah(tahunIni)),
                     const SizedBox(height: 12),
                     KeyedSubtree(key: _kunci['phb'], child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      _kartuKonstruksiSesudah(),
-                      const SizedBox(height: 12),
                       _kartuPhbSesudah(tahunIni),
                     ])),
                     const SizedBox(height: 12),
@@ -807,19 +814,19 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
         ),
       ];
 
-  /// Konstruksi sesudah: "Sama" = tidak berubah. Beton -> Portal / Cantol = PHB-TR baru wajib; ke Beton = kubikel baru wajib.
-  Widget _kartuKonstruksiSesudah() {
+  /// Konstruksi sesudah, di dalam kartu Data Trafo Sesudah. Selalu tampil dan kosong sampai dipilih: > 250 kVA Beton otomatis,
+  /// <= 250 kVA wajib dipilih Portal / Cantol (tanpa bawaan dari konstruksi sebelum). Beton -> Portal / Cantol = PHB-TR baru wajib; ke Beton = kubikel baru wajib.
+  List<Widget> _kolomKonstruksiSesudah() {
     final kva = _kvaSesNilai;
-    final sesudah = konstruksiSesudahBa(_konstruksi, _konsSes);
-    return SectionCard(judul: 'Konstruksi Sesudah', ikon: Icons.foundation_outlined, children: [
-      if (kva == null || kva <= 0)
-        const Text('Silahkan isi Kapasitas Sesudah Dahulu',
-            style: TextStyle(fontSize: 12, color: AppColors.neutral500))
-      else if (kva > batasBetonKva)
+    final ada = kva != null && kva > 0;
+    return [
+      const Text('Konstruksi Sesudah *', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.navy900)),
+      const SizedBox(height: 6),
+      if (ada && kva > batasBetonKva)
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: AppColors.brand50, borderRadius: BorderRadius.circular(12)),
-          child: const Text('Konstruksi sesudah: Beton',
+          child: const Text('Beton',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.brand800)),
         )
       else ...[
@@ -827,16 +834,19 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
           showSelectedIcon: false,
           emptySelectionAllowed: true,
           segments: const [ButtonSegment(value: 'Portal', label: Text('Portal')), ButtonSegment(value: 'Cantol', label: Text('Cantol'))],
-          selected: {if (sesudah == 'Portal' || sesudah == 'Cantol') sesudah},
-          onSelectionChanged: (v) => _ubah(() => _pilihKons = v.isEmpty ? '' : v.first),
+          selected: {if (ada && (_pilihKons == 'Portal' || _pilihKons == 'Cantol')) _pilihKons},
+          onSelectionChanged: ada ? (v) => _ubah(() => _pilihKons = v.isEmpty ? '' : v.first) : null,
         ),
-        if (perluPilihKonstruksiBa(_konstruksi, _pilihKons, kva)) ...[
-          const SizedBox(height: 6),
-          const Text('Gardu sebelumnya Beton: pilih Portal atau Cantol.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.red700, fontWeight: FontWeight.w600)),
-        ],
+        const SizedBox(height: 6),
+        Text(
+          ada ? 'Pilih Portal atau Cantol.' : 'Isi kapasitas sesudah dahulu.',
+          style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: ada && perluPilihKonstruksiBa(_konstruksi, _pilihKons, kva) ? AppColors.red700 : AppColors.neutral500),
+        ),
       ],
-    ]);
+    ];
   }
 
   /// Gardu (sesudah) Beton: kubikel sesudah wajib bila konstruksi berubah ke Beton, opsional (dicentang) bila tetap Beton.
@@ -879,7 +889,10 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
         pilihan: [for (final k in _kvaOpsi) PilihanItem('$k', '$k kVA'), const PilihanItem(_lainnya, 'Lainnya (ketik)')],
         nilaiAwal: _kvaSesPilih,
         validator: (v) => v == null ? 'Wajib dipilih' : null,
-        onChanged: (v) => _ubah(() => _kvaSesPilih = v),
+        onChanged: (v) => _ubah(() {
+          _kvaSesPilih = v;
+          _periksaBatasKva();
+        }),
       ),
       if (_kvaSesPilih == _lainnya) ...[
         const SizedBox(height: 10),
@@ -888,7 +901,7 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: sisiInput('Kapasitas sesudah lainnya (kVA) *'),
           validator: (v) => cekAngkaBa(v, min: 1, max: 5000),
-          onChanged: (_) => _ubah(() {}),
+          onChanged: (_) => _ubah(_periksaBatasKva),
         ),
       ],
       const SizedBox(height: 12),
@@ -924,6 +937,8 @@ Future<bool> _bolehKeluar() async => !_kotor || await konfirmasiBuangBa(context)
           ),
         ),
       ]),
+      const SizedBox(height: 12),
+      ..._kolomKonstruksiSesudah(),
       ..._fotoDi('TRAFO_SESUDAH'),
       const SizedBox(height: 12),
       KolomPilih(

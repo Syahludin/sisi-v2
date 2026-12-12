@@ -31,7 +31,8 @@ test('tiang: skema tanpa kolom ganda, kunci ada, terdaftar di skemaHeader_', () 
     // db_Tiang_Sirkuit: kolom konfirmasi induk ditambah di belakang kolom audit (tab lama cukup diperpanjang)
     // db_Tiang: sisi_jalan (10 Nov 2026) + lat_gis, lng_gis (17 Nov 2026) + 9 kolom alur verifikasi (24 Nov 2026); db_Tiang_Sirkuit: + konstruksi_id (10 Nov 2026)
     // db_Segmen: kolom segmen kabel tanah (10 Nov 2026) juga di belakang kolom audit
-    const tanpaTambahan = nama === 'db_Tiang_Sirkuit' ? header.slice(0, -4) : nama === 'db_Tiang' ? header.slice(0, -16) : nama === 'db_Segmen' ? header.slice(0, -6) : header;
+    // 3 Des 2026 (lanjutan): db_Tiang + 4 kolom usulan, db_Tiang_Sirkuit + peralatan_sirkuit, peralatan_keterangan
+    const tanpaTambahan = nama === 'db_Tiang_Sirkuit' ? header.slice(0, -6) : nama === 'db_Tiang' ? header.slice(0, -23) : nama === 'db_Segmen' ? header.slice(0, -6) : header;
     assert.strictEqual(tanpaTambahan.slice(-1)[0], 'diubah_oleh', nama + ' berakhir dengan kolom audit');
     assert.strictEqual(header[0], 'No', nama + ' berkolom pertama No');
   }

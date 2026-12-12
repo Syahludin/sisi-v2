@@ -132,8 +132,8 @@ function sumberGaspol_(dari, sampai) {
   };
   var src = { insJar: [], row: [], hartek: [], gardu: [], yandal: [] };
   if (c.INSJAR_SHEET_ID) {
-    var hj = aktif(tabelInsJar_(INSJAR_SHEET_.HEADER).rows);
-    tabelInsJar_(INSJAR_SHEET_.REALISASI).rows.forEach(function (r) {
+    var hj = aktif(barisInspeksi_(INSJAR_SHEET_.HEADER));
+    barisInspeksi_(INSJAR_SHEET_.REALISASI).forEach(function (r) {
       var t = tglInsJar_(r);
       if (!hj[String(r.header_id)] || !dalam(t)) return;
       src.insJar.push({ tanggal: t, penyulang: r.penyulang, tier: r.tier, tiang: Number(r.total_tiang) || 0, section: r.section });
@@ -147,16 +147,16 @@ function sumberGaspol_(dari, sampai) {
     });
   }
   if (c.HARTEK_SHEET_ID) {
-    var hh = aktif(tabelHartek_(HARTEK_SHEET_.HEADER).rows);
-    tabelHartek_(HARTEK_SHEET_.PEKERJAAN).rows.forEach(function (r) {
+    var hh = aktif(barisInspeksi_(HARTEK_SHEET_.HEADER));
+    barisInspeksi_(HARTEK_SHEET_.PEKERJAAN).forEach(function (r) {
       var t = tglHartek_(r), kolom = kolomGaspolHartek_(r.kolom_gaspol);
       if (!kolom || !hh[String(r.header_id)] || !dalam(t)) return;
       src.hartek.push({ tanggal: t, penyulang: r.penyulang, kolom: kolom, jumlah: r.jumlah_pekerjaan, section: r.section });
     });
   }
   if (c.INSDU_SHEET_ID) {
-    var hd = headerAktifInsDu_(tabelInsDu_(INSDU_SHEET_.HEADER).rows);
-    tabelInsDu_(INSDU_SHEET_.REALISASI).rows.forEach(function (r) {
+    var hd = headerAktifInsDu_(barisInspeksi_(INSDU_SHEET_.HEADER));
+    barisInspeksi_(INSDU_SHEET_.REALISASI).forEach(function (r) {
       var t = tglInsJar_(r);
       if (!hd[String(r.header_id)] || realisasiBatalInsDu_(r) || !dalam(t)) return;
       src.gardu.push({ tanggal: t, penyulang: r.penyulang, tier: r.tier, noGardu: r.no_gardu, section: r.section });
@@ -189,8 +189,8 @@ function getGaspolUp3_(sesi, data) {
   peranLaporanUp3_(sesi, false);
   var d = rentangGaspol_(data);
   var r = rekapGaspol_(d);
-  return { dari: d.dari, sampai: d.sampai, kolom: GASPOL_KOLOM_, baris: r.map(function (x) { return x.baris; }),
-           penyulang: r.map(function (x) { return x.penyulang; }), bisaKirim: !!cfg_().GASPOL_SHEET_ID };
+  return sertakanCatatanInspeksi_({ dari: d.dari, sampai: d.sampai, kolom: GASPOL_KOLOM_, baris: r.map(function (x) { return x.baris; }),
+           penyulang: r.map(function (x) { return x.penyulang; }), bisaKirim: !!cfg_().GASPOL_SHEET_ID });
 }
 
 /** Baris data terakhir yang NYATA = baris terakhir kolom B (Tanggal) terisi (sheet berisi rumus sampai jauh ke bawah). */

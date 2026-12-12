@@ -59,7 +59,9 @@ void main() {
     HartekLokal.diterima(d, 'simpanPekerjaan', 'k1', {'kodePekerjaan': 'K1-PKJ.001'});
     HartekLokal.diterima(d, 'simpanMaterial', 'm1', {'kodeMaterial': 'K1-PKJ.001-MAT.001'});
     expect(HartekLokal.hitung(d).menunggu, 0);
-    HartekLokal.ubahIsianPekerjaan(d, 'k1', {'pekerjaan': 'Pemerataan Beban Gardu', 'jenisId': 'jh1', 'jumlahPekerjaan': 5, 'satuanPekerjaan': 'unit'}, tandaiUbah: true);
+    HartekLokal.ubahIsianPekerjaan(
+        d, 'k1', {'pekerjaan': 'Pemerataan Beban Gardu', 'jenisId': 'jh1', 'jumlahPekerjaan': 5, 'satuanPekerjaan': 'unit'},
+        tandaiUbah: true);
     expect(HartekLokal.hitung(d).menunggu, 1);
     final server = {
       'tanggal': '2026-10-14',
@@ -71,7 +73,16 @@ void main() {
           'jenisPekerjaan': 'Gardu',
           'noGardu': 'TB0001',
           'pekerjaan': [
-            {'pekerjaanId': 'k1', 'kodePekerjaan': 'K1-PKJ.001', 'pekerjaan': 'Ganti Arrester', 'jumlahPekerjaan': 1, 'revision': 2, 'material': <dynamic>[], 'grounding': <dynamic>[], 'pemerataan': <dynamic>[]},
+            {
+              'pekerjaanId': 'k1',
+              'kodePekerjaan': 'K1-PKJ.001',
+              'pekerjaan': 'Ganti Arrester',
+              'jumlahPekerjaan': 1,
+              'revision': 2,
+              'material': <dynamic>[],
+              'grounding': <dynamic>[],
+              'pemerataan': <dynamic>[]
+            },
           ],
         },
       ],
@@ -119,7 +130,11 @@ void main() {
               'pekerjaanId': 'k1',
               'material': [],
               'grounding': [
-                {'idBaris': 'g1', 'kodeGrounding': 'G1', 'foto': {'SESUDAH': 'https://drive/b'}}
+                {
+                  'idBaris': 'g1',
+                  'kodeGrounding': 'G1',
+                  'foto': {'SESUDAH': 'https://drive/b'}
+                }
               ],
               'pemerataan': [],
             }
@@ -157,4 +172,3 @@ void main() {
     expect(HartekLokal.rincianFotoKurang(d), 0);
   });
 }
-

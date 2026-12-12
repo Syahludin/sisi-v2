@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup HP (mengikuti layar berjalan) · Peralatan di Tiang</title>
+<style>
+  :root {
+    --brand-950:#0d2a1d; --brand-900:#153f2c; --brand-800:#1a5238; --brand-700:#1f6b45; --brand-600:#28804f;
+    --brand-100:#d6e9da; --brand-50:#eef5ef;
+    --neutral-900:#1b2822; --neutral-700:#3d4f46; --neutral-500:#5c6f65; --neutral-400:#8a9a91;
+    --neutral-300:#b3c1b9; --neutral-200:#d8cdb0; --neutral-150:#e6dcc2; --neutral-100:#efe7d2; --neutral-50:#f6f1e4;
+    --accent-600:#ffd21e; --accent-100:#f3e8c6; --red-700:#a63a3a; --success-700:#1f6b45;
+    --font: Roboto, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0e2a1c; color:var(--neutral-900); font:14px/1.4 var(--font); padding:20px 14px 40px; }
+  h1 { color:#eaf4ee; font:900 18px var(--font); margin:0 0 4px; }
+  .intro { color:#b8d9c4; font-size:12.5px; margin:0 0 20px; max-width:900px; }
+  .panggung { display:flex; gap:26px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
+  figure { margin:0; width:392px; }
+  figcaption { color:#b8d9c4; font:700 12px var(--font); text-align:center; margin-top:10px; }
+  .layar { width:392px; height:802px; border-radius:30px; border:9px solid #091a11; background:var(--neutral-50);
+           overflow:hidden; position:relative; display:flex; flex-direction:column; box-shadow:0 16px 36px rgba(0,0,0,.45); }
+  .sbar { height:24px; background:var(--brand-900); color:#dff0e6; font-size:10px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; }
+  .appbar { background:var(--brand-900); color:#fff; height:56px; display:flex; align-items:center; gap:14px; padding:0 14px; flex:0 0 auto; }
+  .appbar .judul { font:800 16px var(--font); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .appbar .ikon { opacity:.95; font-size:17px; }
+  .isi { flex:1; overflow:auto; padding:12px 16px 96px; }
+  .judul-bagian { font:900 13.5px var(--font); color:var(--brand-950); margin:0 0 8px; }
+  .info-aset { background:var(--neutral-100); border:1px solid var(--neutral-150); border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:11.5px; color:var(--neutral-700); }
+  .info-aset b { color:var(--brand-950); }
+  .medan { margin-bottom:12px; }
+  .medan label { display:block; font:700 12px var(--font); color:var(--neutral-700); margin-bottom:5px; }
+  .inp { width:100%; height:48px; border:1px solid #7a8a80; border-radius:6px; padding:0 12px; font:14px var(--font); background:#fff; color:var(--neutral-900); }
+  .inp::placeholder { color:var(--neutral-400); }
+  .bantu { display:block; font-size:11px; color:var(--neutral-500); margin-top:4px; }
+  .pilih { position:relative; }
+  .pilih select { appearance:none; -webkit-appearance:none; padding-right:34px; background:#fff; }
+  .pilih .panah { position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--neutral-500); font-size:12px; pointer-events:none; }
+  .chipbar { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { height:32px; border:1px solid #8a9a91; background:transparent; color:var(--neutral-700); border-radius:8px;
+          padding:0 12px; font:700 13px var(--font); display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; }
+  .chip[aria-pressed="true"] { background:var(--brand-100); border-color:var(--brand-100); color:var(--brand-950); }
+  .chip .cek { font-size:13px; opacity:0; }
+  .chip[aria-pressed="true"] .cek { opacity:1; }
+  .segmen { display:flex; border:1px solid #8a9a91; border-radius:8px; overflow:hidden; height:44px; }
+  .segmen button { flex:1; border:0; background:transparent; font:700 13px var(--font); color:var(--neutral-700); cursor:pointer; }
+  .segmen button + button { border-left:1px solid #c9d3cd; }
+  .segmen button.on { background:var(--brand-100); color:var(--brand-950); }
+  .foto { display:flex; gap:12px; }
+  .kfoto { flex:1; aspect-ratio:4/3; background:var(--neutral-100); border-radius:10px; display:flex; flex-direction:column;
+           gap:4px; align-items:center; justify-content:center; color:var(--neutral-500); font-size:10.5px; font-weight:700; }
+  .kfoto span { font-size:20px; }
+  .blok-baru { border:2px dashed var(--brand-600); background:var(--brand-50); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .blok-baru .judul-bagian { margin-bottom:2px; }
+  .blok-baru .sub { margin:0 0 10px; font-size:11.5px; color:var(--neutral-500); }
+  .peta-mini { position:relative; height:150px; border:1px solid var(--neutral-200); border-radius:10px; overflow:hidden; background:#eef1e6; }
+  .peta-mini svg { display:block; width:100%; height:100%; }
+  .peta-lencana { position:absolute; right:6px; bottom:6px; font:600 9px var(--font); color:#5c6f65; background:rgba(255,255,255,.82); padding:1px 6px; border-radius:4px; }
+  .peta-label { position:absolute; left:8px; top:8px; font:700 10.5px var(--font); color:var(--brand-950); background:rgba(255,255,255,.88); padding:3px 8px; border-radius:6px; }
+  .kartu-sirkuit { border:1px solid var(--neutral-150); background:#fff; border-radius:12px; padding:12px; margin-bottom:10px; }
+  .kartu-sirkuit h4 { margin:0 0 8px; font:800 13px var(--font); color:var(--brand-950); }
+  .bawah { position:absolute; left:0; right:0; bottom:0; background:var(--neutral-50); padding:8px 16px 12px; }
+  .tombol { width:100%; height:52px; border:0; border-radius:8px; background:var(--brand-700); color:#fff; font:800 14px var(--font); display:flex; align-items:center; justify-content:center; gap:8px; }
+  .tombol--50 { height:50px; }
+  .saring { display:flex; gap:8px; overflow:auto; padding:10px 12px 8px; flex:0 0 auto; }
+  .daftar { padding:0 12px 0; overflow:auto; flex:1; }
+  .baris { background:#fff; border:1px solid var(--neutral-150); border-radius:12px; padding:10px 12px; margin-bottom:8px;
+           display:flex; align-items:flex-start; gap:12px; }
+  .titik { width:12px; height:12px; border-radius:50%; margin-top:5px; flex:0 0 auto; }
+  .titik--hijau { background:var(--success-700); }
+  .titik--kuning { background:var(--accent-600); }
+  .titik--abu { background:var(--neutral-300); }
+  .baris .isi2 { flex:1; min-width:0; }
+  .baris b { display:block; font:800 14.5px var(--font); color:var(--brand-950); }
+  .baris .sub { display:block; font-size:12px; color:var(--neutral-500); margin-top:2px; }
+  .baris .peralatan { display:block; font-size:11px; color:var(--brand-800); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pil { font:800 11px var(--font); padding:3px 8px; border-radius:99px; white-space:nowrap; }
+  .pil--hijau { background:rgba(31,107,69,.12); color:var(--success-700); }
+  .pil--kuning { background:rgba(255,210,30,.16); color:#6b520a; }
+  .pil--abu { background:rgba(92,111,101,.12); color:var(--neutral-500); }
+  .catatan-luar { max-width:900px; margin:26px auto 0; background:#173826; border:1px solid #2b5c40; border-radius:12px; padding:14px 16px; color:#d8ecdf; font-size:12.5px; }
+  .catatan-luar b { color:#fff; }
+  .catatan-luar li { margin-bottom:5px; }
+  .catatan-luar code { background:rgba(255,255,255,.1); padding:1px 5px; border-radius:4px; font-size:11.5px; }
+</style>
+</head>
+<body>
+  <h1>Mockup HP · Peralatan di Tiang (mengikuti layar mobile yang berjalan)</h1>
+  <p class="intro">Disusun dari kode yang ada: <b>tiang_form_screen.dart</b> (form data awal / verifikasi tiang) dan
+    <b>jalur_tiang_screen.dart</b> (daftar tiang satu jalur). Urutan bagian, bentuk chip, segmented button, kartu, dan tombol bawah
+    sama seperti aplikasi; hanya blok “Peralatan di Tiang” yang baru (bingkai putus-putus hanya penanda mockup).</p>
+
+  <div class="panggung">
+    <!-- ===== HP 1: FORM (tiang_form_screen.dart) ===== -->
+    <figure>
+      <div class="layar">
+        <div class="sbar"><span>08.14</span><span>4G · 87%</span></div>
+        <div class="appbar">
+          <span class="ikon">←</span>
+          <span class="judul">PLS0001.C0215.B0071</span>
+        </div>
+        <div class="isi">
+          <div class="info-aset"><b>ITB:</b> PLS.215.71 · <b>GIS:</b> — · <b>Konstruksi aset:</b> BETON · <b>Status:</b> BELUM</div>
+
+          <div class="medan">
+            <label>Nomor Tiang</label>
+            <input class="inp" value="PLS0001.C0215.B0071" />
+            <span class="bantu">Usulan sistem: PLS0001.C0215.B0071</span>
+          </div>
+
+          <p class="judul-bagian">Koordinat Tiang</p>
+          <div class="medan"><input class="inp" value="-3.01123, 106.51234 · akurasi 4 m" /></div>
+          <div class="peta-mini">
+            <svg viewBox="0 0 320 150" preserveAspectRatio="none" aria-label="Pratinjau peta OpenStreetMap">
+              <rect width="320" height="150" fill="#eef1e6" />
+              <path d="M0 96 H320" stroke="#ffffff" stroke-width="12" />
+              <path d="M0 96 H320" stroke="#e5c98a" stroke-width="7" />
+              <path d="M96 0 V150" stroke="#ffffff" stroke-width="9" />
+              <path d="M96 0 V150" stroke="#e5c98a" stroke-width="5" />
+              <path d="M190 0 L250 150" stroke="#ffffff" stroke-width="7" />
+              <path d="M190 0 L250 150" stroke="#dcdcd2" stroke-width="4" />
+              <path d="M0 26 H320" stroke="#d6dcd0" stroke-width="3" />
+              <rect x="118" y="16" width="52" height="34" rx="3" fill="#dbe6cf" />
+              <rect x="126" y="108" width="42" height="30" rx="3" fill="#dbe6cf" />
+              <circle cx="172" cy="86" r="9" fill="#1f6b45" stroke="#fff" stroke-width="3" />
+              <circle cx="172" cy="86" r="2.5" fill="#fff" />
+            </svg>
+            <span class="peta-lencana">OpenStreetMap</span>
+            <span class="peta-label">Titik tiang · ketuk untuk ubah di peta</span>
+          </div>
+          <div style="margin:8px 0 14px; color:var(--brand-700); font:700 13px var(--font)">✎ Pilih di Peta</div>
+
+          <p class="judul-bagian">Foto Tiang &amp; Konstruksi *</p>
+          <div class="foto" style="margin-bottom:14px">
+            <div class="kfoto"><span>⛰</span>Full Tiang</div>
+            <div class="kfoto"><span>⛰</span>Konstruksi SUTM</div>
+          </div>
+
+          <p class="judul-bagian">Fisik Tiang *</p>
+          <div class="chipbar" data-single="true" role="radiogroup" aria-label="Jenis tiang" style="margin-bottom:10px">
+            <button class="chip" aria-pressed="true"><span class="cek">✓</span>Beton</button>
+            <button class="chip" aria-pressed="false"><span class="cek">✓</span>Besi</button>
+            <button class="chip" aria-pressed="false"><span class="cek">✓</span>Kayu</button>
+          </div>
+          <div class="medan">
+            <label>Ukuran Tiang *</label>
+            <div class="pilih">
+              <select class="inp">
+                <option>11 Meter 350 daN</option>
+                <option>11 Meter 200 daN</option>
+                <option>9 Meter 200 daN</option>
+                <option>9 Meter 100 daN</option>
+              </select>
+              <span class="panah">▾</span>
+            </div>
+            <span class="bantu">Daftar dari db_Ukuran_Tiang (aktif, urut kolom urutan).</span>
+          </div>
+
+          <p class="judul-bagian">Lokasi Sisi Tiang *</p>
+          <p style="margin:-4px 0 8px; font-size:12.5px; color:var(--neutral-500); font-weight:600">Patokan penentuan Kiri dan Kanan dari sumber utama GI / PLTD</p>
+          <div class="segmen" style="margin-bottom:16px">
+            <button class="on">Kiri</button><button>Kanan</button>
+          </div>
+
+          <!-- ===== BLOK BARU: pola _Judul + Wrap FilterChip + TextFormField ===== -->
+          <div class="blok-baru">
+            <p class="judul-bagian">Peralatan di Tiang</p>
+            <p class="sub">Centang semua yang ada di tiang ini, boleh lebih dari satu.</p>
+            <div class="chipbar" role="group" aria-label="Peralatan di tiang" style="margin-bottom:12px">
+              <button class="chip" aria-pressed="true"><span class="cek">✓</span>Switching</button>
+              <button class="chip" aria-pressed="true"><span class="cek">✓</span>Arrester</button>
+              <button class="chip" aria-pressed="true"><span class="cek">✓</span>GSW</button>
+              <button class="chip" aria-pressed="false"><span class="cek">✓</span>IGSW</button>
+              <button class="chip" aria-pressed="true"><span class="cek">✓</span>Gardu</button>
+              <button class="chip" aria-pressed="false"><span class="cek">✓</span>Lainnya</button>
+            </div>
+            <div class="medan" style="margin:0">
+              <label>Keterangan peralatan (opsional)</label>
+              <input class="inp" placeholder="mis. arrester 2 unit sisi kiri" />
+            </div>
+          </div>
+
+          <p class="judul-bagian">Jumlah Penyulang *</p>
+          <div class="segmen" style="margin-bottom:14px">
+            <button class="on">1</button><button>2</button><button>3</button>
+          </div>
+
+          <div class="kartu-sirkuit">
+            <h4>Penyulang 1</h4>
+            <div class="medan"><label>Penyulang *</label><input class="inp" value="Palas" /></div>
+            <div class="medan"><label>Section *</label><input class="inp" value="PMT Palas - ACR Palas" /></div>
+            <div class="medan"><label>Segmen *</label><input class="inp" value="PMT Palas - LBS Delas" /></div>
+            <div class="medan" style="margin:0"><label>Peran titik *</label><input class="inp" value="switching" /></div>
+          </div>
+        </div>
+        <div class="bawah"><button class="tombol">➤ Kirim Data Awal</button></div>
+      </div>
+      <figcaption>Form data awal tiang — blok baru di antara “Lokasi Sisi Tiang” dan “Jumlah Penyulang”</figcaption>
+    </figure>
+
+    <!-- ===== HP 2: DAFTAR JALUR (jalur_tiang_screen.dart) ===== -->
+    <figure>
+      <div class="layar">
+        <div class="sbar"><span>08.21</span><span>4G · 86%</span></div>
+        <div class="appbar">
+          <span class="ikon">←</span>
+          <span class="judul">Jalur PLS</span>
+          <span class="ikon">⟳</span>
+        </div>
+        <div class="saring">
+          <button class="chip" aria-pressed="true"><span class="cek">✓</span>Semua</button>
+          <button class="chip" aria-pressed="false"><span class="cek">✓</span>Belum</button>
+          <button class="chip" aria-pressed="false"><span class="cek">✓</span>Bertanda Cek</button>
+          <button class="chip" aria-pressed="false"><span class="cek">✓</span>Selesai</button>
+          <button class="chip" aria-pressed="false"><span class="cek">✓</span>Draf</button>
+        </div>
+        <div class="daftar">
+          <div class="baris">
+            <span class="titik titik--hijau"></span>
+            <div class="isi2">
+              <b>PLS0001.C0215.B0071</b>
+              <span class="sub">Palas · Beton 11 m</span>
+              <span class="peralatan">Switching · Arrester · GSW · Gardu</span>
+            </div>
+            <span class="pil pil--hijau">Terverifikasi</span>
+          </div>
+
+          <div class="baris">
+            <span class="titik titik--hijau"></span>
+            <div class="isi2">
+              <b>PLS0001.C0215.B0072</b>
+              <span class="sub">Palas · Beton 11 m</span>
+              <span class="peralatan">Arrester · IGSW</span>
+            </div>
+            <span class="pil pil--hijau">Terverifikasi</span>
+          </div>
+
+          <div class="baris">
+            <span class="titik titik--hijau"></span>
+            <div class="isi2">
+              <b>PLS0001.C0215.B0073</b>
+              <span class="sub">Palas · Beton 11 m</span>
+              <span class="peralatan" style="color:var(--neutral-400)">Tanpa peralatan</span>
+            </div>
+            <span class="pil pil--hijau">Terverifikasi</span>
+          </div>
+
+          <div class="baris">
+            <span class="titik titik--kuning"></span>
+            <div class="isi2">
+              <b>PLS0001.C0215.B0074</b>
+              <span class="sub" style="color:var(--red-700)">Bertanda cek · Besi 9 m</span>
+              <span class="peralatan">GSW · Lainnya: penangkal petir</span>
+            </div>
+            <span class="pil pil--kuning">Bertanda cek</span>
+          </div>
+
+          <div class="baris">
+            <span class="titik titik--abu"></span>
+            <div class="isi2">
+              <b>PLS0001.C0215.B0075</b>
+              <span class="sub">Palas · Beton 11 m</span>
+              <span class="peralatan" style="color:var(--neutral-400)">—</span>
+            </div>
+            <span class="pil pil--abu">Belum</span>
+          </div>
+
+          <div class="baris">
+            <span class="titik titik--abu"></span>
+            <div class="isi2">
+              <b>PLS0001.C0215.B0076</b>
+              <span class="sub">Palas · Beton 11 m</span>
+              <span class="peralatan" style="color:var(--neutral-400)">—</span>
+            </div>
+            <span class="pil pil--abu">Belum</span>
+          </div>
+        </div>
+        <div class="bawah"><button class="tombol tombol--50">▶ Lanjutkan: PLS0001.C0215.B0075</button></div>
+      </div>
+      <figcaption>Daftar tiang jalur — peralatan jadi baris kecil di bawah subjudul</figcaption>
+    </figure>
+  </div>
+
+  <div class="catatan-luar">
+    <b>Yang mengikuti layar berjalan</b>
+    <ul>
+      <li>Form: urutan nyata <code>_InfoAset</code> → Nomor Tiang → Koordinat (+ Pilih di Peta) → Foto Tiang &amp; Konstruksi (2 kotak 4:3) → Fisik Tiang (chip jenis + ukuran) → Lokasi Sisi Tiang (segmented, dengan catatan patokan GI/PLTD) → <b>Peralatan di Tiang (baru)</b> → Jumlah Penyulang → kartu per penyulang. Tombol bawah <code>FilledButton</code> 52 px (“Kirim Data Awal” untuk petugas, “Simpan Verifikasi” untuk admin).</li>
+      <li>Daftar: AppBar “Jalur &lt;kode&gt;” + muat ulang, baris chip saringan (Semua / Belum / Bertanda Cek / Selesai / Draf), kartu putih radius 12 dengan titik status di kiri dan pil status redup di kanan, tombol bawah “Lanjutkan: &lt;tiang&gt;” 50 px.</li>
+      <li>Blok peralatan memakai pola yang sudah ada: <code>_Judul</code> (13,5 px w900 brand950) + <code>Wrap</code> berisi <code>FilterChip</code> (pilihan banyak — beda dari <code>ChoiceChip</code> tunggal seperti pada Fisik Tiang) + <code>TextFormField</code> keterangan berlabel.</li>
+      <li>Di daftar, peralatan ditulis satu baris teks 11 px di bawah subjudul — bukan chip baru — supaya tinggi kartu dan saringan tidak berubah.</li>
+      <li>Fisik Tiang tetap pilih satu (<code>ChoiceChip</code>): menekan chip lain memindahkan pilihan, tidak menambah.</li>
+      <li>Ukuran Tiang memakai dropdown <code>DropdownButtonFormField</code> (pola <code>_pilih()</code> yang sudah dipakai), isinya dari <code>db_Ukuran_Tiang</code> aktif — sama seperti sumber di aplikasi sekarang.</li>
+      <li>Chip peralatan nanti diambil dari master <code>db_jenis_peralatan</code> (yang dipakai Hartek) yang disaring kolom pemisah, bukan daftar mati di aplikasi.</li>
+      <li>Koordinat kini punya pratinjau peta kecil di bawah isian (ketuk untuk buka layar peta penuh). Petanya memakai ubin <b>OpenStreetMap gratis</b> — sama dengan peta jalur yang sudah dipakai HP sekarang (<code>PetaTile.urlOsm</code>), dan alamatnya bisa diganti dari server lewat Script Property <code>PETA_TILE_URL</code> tanpa rilis app.</li>
+      <li>Tidak wajib diisi: keputusan yang sama dengan versi web, angka progres tiang lama tidak berubah.</li>
+    </ul>
+    <b style="display:block;margin-top:10px">Masih menunggu keputusan Ketua</b>
+    <ul>
+      <li>Daftar resmi peralatan (sekarang: Switching, Arrester, GSW, IGSW, Gardu, Lainnya) — perlu FCO, LA, PT/kubikel, rekoset, lampu?</li>
+      <li>Cukup centang + satu keterangan, atau tiap peralatan perlu rincian (jumlah / nomor aset)?</li>
+      <li>Wajib atau opsional untuk status Terverifikasi?</li>
+    </ul>
+  </div>
+
+<script>
+  document.querySelectorAll('.chip').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var grup = b.parentElement;
+      if (grup.dataset.single === 'true') {                       // Fisik Tiang: pilih satu saja
+        grup.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', 'true');
+        return;
+      }
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+  });
+  document.querySelectorAll('.segmen button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var g = b.parentElement;
+      g.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+    });
+  });
+</script>
+</body>
+</html>

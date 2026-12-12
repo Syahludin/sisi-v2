@@ -2,45 +2,36 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../wo/wo_foto_server.dart';
-
 import '../../core/api_client.dart';
 import '../../core/deps.dart';
+import '../../core/env.dart';
 import '../../core/sesi.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/popup_berhasil.dart';
 import '../../widgets/status_sinkron.dart';
-import '../../widgets/foto_slot.dart' show lihatFoto;
 import '../../widgets/kartu_laporan_tim.dart';
 import '../../widgets/sisi_motif.dart';
 import '../../widgets/wa_panel.dart';
-import '../wo/wo_bantu.dart' show temuanTerkunciWo;
-import '../hartek/foto_lapangan.dart';
-import '../hartek/foto_rincian.dart';
 import '../hartek/hartek_form.dart';
 import '../hartek/hartek_gaya.dart';
-import '../hartek/hartek_lokal.dart';
-import '../hartek/hartek_rincian.dart' show IkonCloudHartek, TandaSinkronHartek;
-import '../row/row_repository.dart' show RowError;
+import '../hartek/hartek_rincian.dart' show TandaSinkronHartek;
 import 'insjar_form.dart';
 import 'insjar_header.dart';
 import 'insjar_lokal.dart';
+import 'rincian_inspeksi_screen.dart';
 import 'insjar_store.dart';
+import '../inspeksi_tiang/antrean_inspeksi_tiang.dart' show galatSementara;
+import '../inspeksi_tiang/inspeksi_tiang_screen.dart';
+import '../inspeksi_tiang/data_terisi_screen.dart' show DataHariIniScreen;
+import '../inspeksi_tiang/papan_api.dart';
 import '../../widgets/sisi_loader.dart';
 import '../../widgets/refresh_sisi.dart';
 
 /// v1.0.0 (permintaan Master Guswan 19 Okt 2026): Inspeksi Jaringan untuk petugas tim INSPEKSI_JARINGAN (menu OPS_INSJAR_INPUT).
-/// Alur sama dengan Hartek dan ROW: Laporan Utama (KM + koordinat) > penyulang utama (penyulang + tier + section +
-/// total tiang) > temuan (section, jenis, tiang, deskripsi, koordinat, foto temuan + foto tiang).
 /// Tampilan memakai pola Hartek: kartu laporan tim navy, kartu putih, form layar penuh. Semua tersimpan di HP dulu,
 /// dikirim otomatis (InsJarStore).
-/// v1.0.5 (permintaan Master Guswan 20 Okt 2026): satu layar untuk 3 halaman ([HalamanInsJar]):
-///  - utama: kartu Laporan Utama saja (daftar penyulang utama di halaman utama dihapus).
-///  - penyulang (ketuk angka Penyulang): rincian semua penyulang utama + temuannya, tombol Tambah penyulang dan
-///    Tambah temuan di tiap penyulang.
-///  - temuan (ketuk angka Temuan): temuan dikelompokkan per jenis temuan, hanya lihat / ubah (tanpa tambah).
-enum HalamanInsJar { utama, penyulang, temuan }
-
+/// 1.0.99 (5 Des 2026): satu pintu inspeksi. Layar hanya halaman utama (kartu per Tier); penyulang dan temuan dilihat/diisi lewat
+/// Daftar Tiang (InspeksiTiangScreen). Halaman penyulang / temuan manual dan tombolnya dihapus.
 class InsJarScreen extends StatefulWidget {
   const InsJarScreen({super.key, required this.deps, required this.sesi});
   final Deps deps;
@@ -61,17 +52,12 @@ class _InsJarScreenState extends State<InsJarScreen> {
   bool get _akses => _sesi.aksiMenu(InsJarStore.menu) != null && _sesi.petugasInsJar;
   bool get _boleh => _sesi.petugasInsJar && _sesi.bisaUbah(InsJarStore.menu) && _sesi.bolehInput(DateTime.now());
 
-  Map<String, dynamic>? get _header => _doc == null ? null : InsJarLokal.header(_doc!);
-  List<Map<String, dynamic>> get _realisasi => InsJarLokal.daftar(_doc?['realisasi']);
+  /// 4 Des 2026: satu header PER TIER per hari (urut pembuatan); tiap header = satu kartu Tier.
+  List<Map<String, dynamic>> get _headers => InsJarLokal.headers(_doc);
+
+  static String _labelTier(Map<String, dynamic> h) => _teks(h['tier']).isEmpty ? 'Tanpa Tier' : _teks(h['tier']);
   String get _tanggal => _teks(_doc?['tanggal']);
-  /// v1.0.5: halaman di dalam tab (footer tetap tampil). Penyulang / temuan dibuka di sini, bukan route baru.
-  HalamanInsJar _halaman = HalamanInsJar.utama;
   final ScrollController _scroll = ScrollController();
-
-  /// Penyulang yang kartunya diminimize (default terbuka).
-  final Set<String> _tutup = {};
-
-  bool get _utama => _halaman == HalamanInsJar.utama;
 
   static String _teks(Object? v) => v?.toString().trim() ?? '';
 
@@ -92,15 +78,10 @@ class _InsJarScreenState extends State<InsJarScreen> {
     super.dispose();
   }
 
-  void _ke(HalamanInsJar h) {
-    setState(() => _halaman = h);
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-  }
-
   void _dengar() {
     final d = _store.docInstan(_sesi);
     if (mounted && d != null && !identical(d, _doc)) setState(() => _doc = d);
-    if (_utama) unawaited(_hitungTanggalLain());
+    unawaited(_hitungTanggalLain());
   }
 
   Future<void> _bacaLokal() async {
@@ -154,6 +135,15 @@ class _InsJarScreenState extends State<InsJarScreen> {
 
   Future<MasterInsJar> _master() async => MasterInsJar(await _store.master(_sesi));
 
+  /// Satuan master per jenis temuan untuk teks WA (26 Nov 2026). Master tak terbaca (offline, belum diunduh) = kosong: semua "Titik" seperti dulu.
+  Future<Map<String, String>> _satuanJenis() async {
+    try {
+      return (await _master()).satuanJenis;
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<void> _cobaUlang(String id, {bool ubah = false}) async {
     await _store.cobaUlang(_sesi, id, ubah: ubah);
     _kirimLatar();
@@ -196,357 +186,173 @@ class _InsJarScreenState extends State<InsJarScreen> {
     if (ya == true) await _store.buangTanggalLain(_sesi);
   }
 
-  // ---------- Laporan Utama ----------
+  // ---------- header per Tier (4 Des 2026) ----------
 
-  List<IsianHartek> _isianHeader() => isianLaporanUtama; // v1.0.16: gaya header ROW
-
-  Map<String, dynamic> _bersihHeader(Map<String, String> n) {
-    final d = <String, dynamic>{};
-    for (final k in const ['koordinatAwal', 'koordinatAkhir']) {
-      final v = (n[k] ?? '').trim();
-      if (v.isEmpty) continue;
-      d[k] = v;
-      final a = angkaDari(n['_akurasi_$k'])?.toDouble();
-      if (a != null && a > 0) d['_akurasi_$k'] = a;
-    }
-    for (final k in const ['kmAwal', 'kmAkhir']) {
-      final v = angkaDari(n[k]);
-      if (v != null) d[k] = v;
-    }
-    if (n.containsKey('kendala')) d['kendala'] = n['kendala']!.trim();
-    return d;
-  }
-
-  Map<String, String> _cekHeader(Map<String, String> n) {
-    final a = angkaDari(n['kmAwal']), b = angkaDari(n['kmAkhir']);
-    final e = <String, String>{};
-    if (a != null && b != null && b < a) e['kmAkhir'] = 'KM akhir tidak boleh lebih kecil dari KM awal';
-    final h = _header;
-    for (final k in ['koordinatAwal', 'koordinatAkhir', 'kmAwal', 'kmAkhir']) {
-      if (h != null && _teks(h[k]).isNotEmpty && (n[k] ?? '').trim().isEmpty) e[k] = 'Nilai yang sudah tersimpan tidak boleh dikosongkan';
-    }
-    return e;
-  }
-
-  static String? _ringkasHeader(Map<String, String> n) {
-    final a = angkaDari(n['kmAwal']), b = angkaDari(n['kmAkhir']);
-    if (a == null || b == null || b < a) return null;
-    return 'Jarak tempuh ${angkaHartek(b - a)} km';
-  }
-
-  Future<void> _buatHeader() => _form(() => bukaFormHartek(
+  /// "Mulai inspeksi" = pilih Tier + KM awal (tanpa koordinat). [tier] = Tier yang sudah terisi (tombol "Mulai Tier n").
+  Future<void> _mulai({String? tier}) => _form(() => bukaFormHartek(
         context,
         judulApp: 'Input Inspeksi Jaringan',
-        judul: 'Laporan Utama',
-        keterangan: '${_sesi.timNama} · ${tanggalHartek(_tanggal)}\nSatu laporan untuk seluruh inspeksi tim hari ini.',
-        daftar: (_) => _isianHeader(),
-        tombol: 'Buat Laporan Utama',
-        cekTambahan: _cekHeader,
-        ringkasan: _ringkasHeader,
+        judul: 'Mulai inspeksi',
+        keterangan: '${_sesi.timNama} · ${tanggalHartek(_tanggal)}\nPilih Tier dan isi KM awal kendaraan.',
+        daftar: (_) => isianMulaiInsJar,
+        awal: {if (tier != null) 'tier': tier},
+        tombol: 'Mulai inspeksi',
+        cekTambahan: (n) {
+          final t = (n['tier'] ?? '').trim();
+          if (InsJarLokal.headerTier(_doc, t) != null) return {'tier': 'Tier ini sudah dimulai hari ini.'};
+          if (t.isNotEmpty && !InsJarLokal.tierBolehDimulai(_doc, t)) return {'tier': pesanInsJar('TIER_LAIN_HARI_INI')};
+          return const {};
+        },
         simpan: (n) async {
-          await _store.buatHeader(_sesi, _bersihHeader(n));
+          await _store.buatHeader(_sesi, {'tier': n['tier']!.trim(), 'kmAwal': angkaDari(n['kmAwal'])});
           return const {'lokal': true};
         },
       ));
 
-  Future<void> _ubahHeader({String? fokus}) async {
-    final h = _header;
-    if (h == null) return;
-    final awal = <String, String>{
-      for (final k in const ['koordinatAwal', 'koordinatAkhir', 'kmAwal', 'kmAkhir', 'kendala']) k: _teks(h[k]),
-      for (final k in const ['_akurasi_koordinatAwal', '_akurasi_koordinatAkhir'])
-        if (_teks(h[k]).isNotEmpty) k: _teks(h[k]),
-    };
-    await _form(() => bukaFormHartek(
-          context,
-          judulApp: 'Input Inspeksi Jaringan',
-          judul: 'Ubah Laporan Utama',
-          keterangan: '${_sesi.timNama} · ${tanggalHartek(_tanggal)}',
-          daftar: (_) => _isianHeader(),
-          awal: awal,
-          cekTambahan: _cekHeader,
-          ringkasan: _ringkasHeader,
-          tombol: 'Simpan perubahan',
-          fokus: fokus,
-          simpan: (n) async {
-            final d = _bersihHeader(n);
-            if (d.keys.where((k) => !k.startsWith('_akurasi_')).isEmpty) return null;
-            await _store.ubahHeader(_sesi, d);
-            return const {'lokal': true};
-          },
-        ));
+  /// KM awal boleh diubah selama KM akhir belum diisi (K14).
+  Future<void> _ubahKmAwal(Map<String, dynamic> h) => _form(() => bukaFormHartek(
+        context,
+        judulApp: 'Input Inspeksi Jaringan',
+        judul: 'Ubah KM awal · ${_labelTier(h)}',
+        keterangan: '${_sesi.timNama} · ${tanggalHartek(_tanggal)}',
+        daftar: (_) => isianKmAwalInsJar,
+        awal: {'kmAwal': _teks(h['kmAwal'])},
+        tombol: 'Simpan perubahan',
+        simpan: (n) async {
+          await _store.ubahHeader(_sesi, _teks(h['headerId']), {'kmAwal': angkaDari(n['kmAwal'])});
+          return const {'lokal': true};
+        },
+      ));
+
+  /// KM akhir menutup Tier itu: harus lebih besar dari KM awal (K26), hari yang sama (K12), antrean tiang Tier itu kosong dan ada sinyal.
+  /// 8 Des 2026 (Ketua): admin membuka kembali laporan Tier hari ini setelah KM akhir terisi. Konfirmasi dulu karena
+  /// KM akhir + kendala dikosongkan (data tiang/temuan tetap) dan laporan WA bisa dikirim ulang.
+  Future<void> _bukaKembali(Map<String, dynamic> h) async {
+    final tier = _teks(h['tier']);
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tier.isEmpty ? 'Buka kembali laporan?' : 'Buka kembali $tier?'),
+        content: Text('KM akhir ${InsJarLokal.angka(h['kmAkhir']) ?? '-'} km dan kendala akan dikosongkan supaya petugas bisa '
+            'melanjutkan inspeksi lalu mengisi KM akhir lagi.\n\nData tiang, temuan, dan foto tetap tersimpan. Laporan WA '
+            'bisa dikirim ulang setelah ditutup kembali.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Buka kembali')),
+        ],
+      ),
+    );
+    if (ya != true || !mounted) return;
+    await _form(() async {
+      await _store.bukaKembaliHeader(_sesi, '${h['headerId']}');
+      return const <String, dynamic>{};
+    });
   }
 
-  // ---------- penyulang utama (v1.0.5: satu section per baris, dikelompokkan per penyulang) ----------
+  Future<void> _isiKmAkhir(Map<String, dynamic> h) => _form(() => bukaFormHartek(
+        context,
+        judulApp: 'Input Inspeksi Jaringan',
+        judul: 'KM pulang · ${_labelTier(h)}',
+        keterangan: 'Menutup laporan ${_labelTier(h)}. KM akhir harus lebih besar dari KM awal dan dikirim saat ada sinyal.',
+        daftar: (_) => isianKmAkhirInsJar,
+        awal: {'kmAwal': _teks(h['kmAwal']), 'kmAkhir': _teks(h['kmAkhir']), 'kendala': _teks(h['kendala'])},
+        tombol: 'Simpan KM akhir & tutup Tier',
+        cekTambahan: (n) {
+          final a = angkaDari(_teks(h['kmAwal'])), b = angkaDari(n['kmAkhir']);
+          return a != null && b != null && b <= a ? {'kmAkhir': 'KM akhir harus lebih besar dari KM awal'} : const {};
+        },
+        simpan: (n) async {
+          await _pastikanBolehTutup(h);
+          await _store.ubahHeader(_sesi, _teks(h['headerId']), {
+            'kmAkhir': angkaDari(n['kmAkhir']),
+            if ((n['kendala'] ?? '').trim().isNotEmpty) 'kendala': n['kendala']!.trim(),
+          });
+          return const {'lokal': true};
+        },
+      ));
 
-  List<IsianHartek> _isianRealisasi(MasterInsJar m, {bool ubah = false, String? penyulangTetap, String? tierTetap, bool sectionTerkunci = false}) => [
-        if (ubah || penyulangTetap != null)
-          const IsianHartek('penyulang', 'Penyulang', bacaSaja: true, grup: 'Penyulang utama')
-        else
-          IsianHartek('penyulang', 'Penyulang',
-              wajib: true, grup: 'Penyulang utama', pilihan: m.penyulang.keys.toList(), turunan: const ['section']),
-        if (tierTetap != null)
-          const IsianHartek('tier', 'Tier', bacaSaja: true, grup: 'Penyulang utama')
-        else
-          IsianHartek('tier', 'Tier', wajib: true, grup: 'Penyulang utama', pilihan: m.tier),
-        IsianHartek('section', 'Section',
-            wajib: true,
-            bacaSaja: sectionTerkunci,
-            grup: 'Section yang diinspeksi',
-            pilihanDari: (n) => m.section(n['penyulang'])),
-        const IsianHartek('totalTiang', 'Total tiang',
-            wajib: true, angka: true, bulat: true, max: 9999, akhiran: 'tiang', grup: 'Hasil'),
-      ];
-
-  Map<String, dynamic> _dataRealisasi(Map<String, String> n, {bool ubah = false}) {
-    String v(String k) => (n[k] ?? '').trim();
-    return {
-      if (!ubah) 'penyulang': v('penyulang'),
-      'tier': v('tier'),
-      if (v('section').isNotEmpty) 'section': v('section'),
-      'totalTiang': angkaDari(v('totalTiang'))?.round() ?? 0,
-    };
-  }
-
-  /// v1.0.5: penyulang + tier + section sama tidak boleh dobel (REALISASI_GANDA).
-  Map<String, String> Function(Map<String, String>) _cekRealisasi({String? kecuali, String? penyulangTetap}) => (n) {
-        final pen = (penyulangTetap ?? n['penyulang'] ?? '').trim();
-        final tier = (n['tier'] ?? '').trim(), sec = (n['section'] ?? '').trim();
-        if (_doc != null && pen.isNotEmpty && tier.isNotEmpty && sec.isNotEmpty &&
-            InsJarLokal.realisasiGanda(_doc!, pen, tier, sec, kecuali: kecuali)) {
-          return {'section': pesanInsJar('REALISASI_GANDA')};
-        }
-        return const {};
-      };
-
-  /// Tambah penyulang utama (penyulangTetap null) atau tambah section di penyulang yang sama (tier ikut).
-  Future<void> _tambahRealisasi({String? penyulangTetap, String? tierTetap}) => _form(() async {
-        final m = await _master();
-        if (!mounted) return null;
-        return bukaFormHartek(
-          context,
-          judulApp: 'Input Inspeksi Jaringan',
-          judul: penyulangTetap == null ? 'Penyulang utama' : 'Tambah section',
-          keterangan: penyulangTetap == null
-              ? 'Penyulang, tier, dan section yang diinspeksi hari ini.'
-              : '$penyulangTetap · section baru. Temuan dicatat per section.',
-          tombol: penyulangTetap == null ? 'Simpan penyulang' : 'Simpan section',
-          awal: {
-            if (penyulangTetap != null) 'penyulang': penyulangTetap,
-            if (tierTetap != null) 'tier': tierTetap,
-          },
-          daftar: (_) => _isianRealisasi(m, penyulangTetap: penyulangTetap, tierTetap: tierTetap),
-          cekTambahan: _cekRealisasi(penyulangTetap: penyulangTetap),
-          simpan: (n) async {
-            final d = _dataRealisasi(n);
-            await _store.tambahRealisasi(_sesi, d, {...d, 'section': '${d['section'] ?? ''}', 'jumlahTemuan': 0});
-            return const {'lokal': true};
-          },
-        );
-      });
-
-  Future<void> _ubahRealisasi(Map<String, dynamic> r) => _form(() async {
-        final m = await _master();
-        if (!mounted) return null;
-        final id = _teks(r['realisasiId']);
-        final terkunci = InsJarLokal.temuanRealisasi(r) > 0;
-        return bukaFormHartek(
-          context,
-          judulApp: 'Input Inspeksi Jaringan',
-          judul: 'Ubah penyulang utama',
-          keterangan: terkunci
-              ? 'Section terkunci karena sudah ada temuan. Tier dan total tiang masih bisa diubah.'
-              : 'Penyulang tidak bisa diubah. Section terkunci setelah ada temuan.',
-          tombol: 'Simpan perubahan',
-          awal: {
-            for (final k in const ['penyulang', 'tier', 'section', 'totalTiang']) k: _teks(r[k]),
-          },
-          daftar: (_) => _isianRealisasi(m, ubah: true, sectionTerkunci: terkunci),
-          cekTambahan: _cekRealisasi(kecuali: id, penyulangTetap: _teks(r['penyulang'])),
-          simpan: (n) async {
-            final d = _dataRealisasi(n, ubah: true);
-            await _store.ubahRealisasi(_sesi, id, d, {...d, if (d['section'] == null) 'section': _teks(r['section'])});
-            return const {'lokal': true};
-          },
-        );
-      });
-
-  /// v1.0.5: tambah temuan dari tombol + di kartu penyulang. Petugas memilih section (penyulang utama) penyulang itu;
-  /// temuan mengikuti section tersebut, tidak diisi dari master.
-  Future<void> _tambahTemuan(String pen) => _form(() async {
-        final m = await _master();
-        if (!mounted) return null;
-        final rows = InsJarLokal.realisasiPenyulang(_doc, pen);
-        if (rows.isEmpty) return null;
-        final pilihan = {
-          for (final r in rows) _teks(r['realisasiId']): '${_teks(r['section'])} · ${_teks(r['tier'])}',
-        };
-        final awal = rows.length == 1 ? {'realisasiId': _teks(rows.first['realisasiId'])} : <String, String>{};
-        return bukaFormHartek(
-          context,
-          judulApp: 'Input Inspeksi Jaringan',
-          judul: 'Temuan',
-          keterangan: '$pen\nPilih section, temuan masuk ke section itu.',
-          tombol: 'Simpan temuan',
-          awal: {'objekInspeksi': 'Jaringan', 'penyulang': pen, ...awal},
-          daftar: (n) => isianTemuan(_sesi, m,
-              penyulangTetap: pen,
-              objekTetap: 'Jaringan',
-              tierOtomatis: (n) => _tierRealisasi((n['realisasiId'] ?? '').trim()), // v1.0.16: tier ikut penyulang utama
-              kode: _kodeRealisasi((n['realisasiId'] ?? '').trim()),
-              nilai: n,
-              pilihanRealisasi: pilihan),
-          simpan: (n) async {
-            final realId = (n['realisasiId'] ?? '').trim();
-            final r = _doc == null || realId.isEmpty ? null : InsJarLokal.realisasi(_doc!, realId);
-            if (r == null) throw ApiException('DATA_TIDAK_DITEMUKAN');
-            final p = pisahTemuan({...n, 'tierInspeksi': _teks(r['tier'])}, m);
-            await _store.tambahTemuan(_sesi, realId, p.data,
-                {...p.tampil, 'tier': _teks(r['tier']), 'section': _teks(r['section'])},
-                foto: p.foto);
-            return const {'lokal': true};
-          },
-        );
-      });
-
-  /// v1.0.16: tier temuan = tier penyulang utama (section) yang dipilih.
-  String _tierRealisasi(String id) {
-    final r = _doc == null || id.isEmpty ? null : InsJarLokal.realisasi(_doc!, id);
-    return _teks(r?['tier']);
-  }
-
-  String _kodeRealisasi(String id) {
-    final r = _doc == null || id.isEmpty ? null : InsJarLokal.realisasi(_doc!, id);
-    return _kodeWatermark(r ?? const <String, dynamic>{});
-  }
-
-  /// v1.0.5: ubah temuan. Section tidak bisa diganti (mengikuti penyulang utama); foto diatur dari kartu temuan.
-  Future<void> _ubahTemuan(Map<String, dynamic> r, Map<String, dynamic> t) => _form(() async {
-        final m = await _master();
-        if (!mounted) return null;
-        final pen = _teks(r['penyulang']);
-        final id = _teks(t['temuanId']);
-        final kode = _teks(t['kodeTemuan']).isNotEmpty ? _teks(t['kodeTemuan']) : _kodeWatermark(r);
-        return bukaFormHartek(
-          context,
-          judulApp: 'Input Inspeksi Jaringan',
-          judul: 'Ubah temuan',
-          keterangan: '$pen · ${_teks(t['section'])}\nSection mengikuti penyulang utama. Foto diatur dari kartu temuan.',
-          tombol: 'Simpan perubahan',
-          awal: {
-            ...awalTemuan(t),
-            'objekInspeksi': 'Jaringan',
-            'penyulang': pen,
-            'section': _teks(t['section']),
-          },
-          daftar: (n) => isianTemuan(_sesi, m,
-              penyulangTetap: pen,
-              objekTetap: 'Jaringan',
-              tierOtomatis: (_) => _teks(r['tier']), // v1.0.16: tier ikut penyulang utama
-              kode: kode,
-              nilai: n,
-              denganFoto: false,
-              sectionTetap: true),
-          simpan: (n) async {
-            final p = pisahTemuan({...n, 'tierInspeksi': _teks(r['tier'])}, m);
-            final sama = InsJarLokal.isianTemuan.every((k) => _teks(p.tampil[k]) == _teks(t[k]));
-            if (sama) return null;
-            await _store.ubahTemuan(_sesi, id, p.data, p.tampil);
-            return const {'lokal': true};
-          },
-        );
-      });
-
-  String _kodeWatermark(Map<String, dynamic> r) {
-    final k = _teks(r['kodeRealisasi']);
-    if (k.isNotEmpty) return k;
-    final h = _teks(_header?['kodeHeader']);
-    return h.isNotEmpty ? h : 'Inspeksi ${tanggalHartek(_tanggal)}';
-  }
-
-
-  /// v1.0.19: foto temuan di Drive dibaca lewat server (getFotoTemuanInsJar), dipakai thumbnail kartu + lihat foto penuh.
-  Future<Map<String, dynamic>> _muatFotoTemuan(Map<String, dynamic> data, {Duration? timeout}) =>
-      widget.deps.api.call('getFotoTemuanInsJar', token: widget.sesi.token, data: data, timeout: timeout ?? const Duration(seconds: 60));
-
-  Future<void> _ketukFoto(Map<String, dynamic> r, Map<String, dynamic> t, String slot) async {
-    final id = _teks(t['temuanId']);
-    final label = InsJarLokal.labelFoto[slot] ?? slot;
-    final path = HartekLokal.fotoDiHp(t)[slot];
-    final status = HartekLokal.statusFoto(t, slot);
-    if (status == HartekLokal.gagal) {
-      final pilih = await showDialog<String>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text('$label ditolak'),
-          content: Text(HartekLokal.galatFoto(t, slot) ?? 'Foto ditolak server.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, 'BUANG'), child: const Text('Buang foto')),
-            if (path != null) TextButton(onPressed: () => Navigator.pop(c, 'LIHAT'), child: const Text('Lihat')),
-            FilledButton(onPressed: () => Navigator.pop(c, 'ULANG'), child: const Text('Coba lagi')),
-          ],
-        ),
-      );
-      if (!mounted || pilih == null) return;
-      if (pilih == 'ULANG') {
-        await _store.cobaUlangFoto(_sesi, id, slot);
-        _kirimLatar();
-      } else if (pilih == 'BUANG') {
-        await _store.buangFoto(_sesi, id, slot);
-      } else if (path != null) {
-        await lihatFoto(context, path: path, slot: label);
-      }
-      return;
-    }
-    if (path != null && path.isNotEmpty) {
-      await lihatFoto(context, path: path, slot: label);
-      return;
-    }
-    if (HartekLokal.fotoDiServer(t)[slot] != null) {
-      await FotoServerWo.lihat(context, _muatFotoTemuan, {'temuanId': id, 'slot': slot}, label);
-      return;
-    }
-    if (!_boleh || _sibuk) return;
+  /// Syarat tutup Tier: antrean InsJar + antrean tiang Tier itu sudah terkirim (kalau tidak, tiang yang menyusul ditolak
+  /// LAPORAN_SUDAH_DIKIRIM) dan ada sinyal (K16: km akhir harus online).
+  Future<void> _pastikanBolehTutup(Map<String, dynamic> h) async {
+    final tier = _teks(h['tier']);
     try {
-      final nilai = <String, String>{for (final e in t.entries) if (e.value is String) e.key: e.value as String};
-      final kode = _teks(t['kodeTemuan']).isNotEmpty ? _teks(t['kodeTemuan']) : _kodeWatermark(r);
-      final baru = await FotoLapangan.ambil(context,
-          label: label, pratinjau: watermarkTemuan(_sesi, kode: kode, nilai: nilai, slot: slot), folder: 'insjar', bolehGaleri: true);
-      if (baru == null || !mounted) return;
-      await _store.tambahFoto(_sesi, id, slot, baru);
-      _kirimLatar();
-    } on RowError catch (e) {
-      if (mounted) _pesan(e.pesan);
-    } on ApiException catch (e) {
-      if (mounted) _pesan(pesanInsJar(e.kode));
+      await widget.deps.syncCtl.sinkron();
+      await PapanApi(widget.deps.api, _sesi, tiangApi: widget.deps.tiangApi).kirimSemuaAntrean();
+    } catch (_) {/* sisanya diperiksa di bawah */}
+    var menunggu = false;
+    try {
+      menunggu = tier.isNotEmpty && await (await PapanApi.antrean(_sesi)).adaUntukTier(tier);
+    } catch (_) {/* antrean tak terbaca */}
+    if (menunggu) throw ApiException('ANTREAN_BELUM_KOSONG');
+    try {
+      await widget.deps.api.call('getInsJarHarian', token: _sesi.token, data: const {}, timeout: const Duration(seconds: 20));
+    } catch (e) {
+      if (galatSementara(e)) throw ApiException('KM_AKHIR_ONLINE');
     }
+  }
+
+  /// Ikon peta (K20): Daftar Tiang Tier yang sedang berjalan. Dua Tier berjalan = pilih Tier dulu; Tier tertutup tidak ditawarkan.
+  Future<void> _bukaDaftar([Map<String, dynamic>? h]) async {
+    var pilih = h;
+    if (pilih == null) {
+      final jalan = InsJarLokal.berjalan(_doc).where((x) => _teks(x['tier']).isNotEmpty).toList();
+      if (jalan.isEmpty) return;
+      if (jalan.length == 1) {
+        pilih = jalan.first;
+      } else {
+        pilih = await showModalBottomSheet<Map<String, dynamic>>(
+          context: context,
+          showDragHandle: true,
+          builder: (c) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('Daftar tiang Tier mana?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+              for (final x in jalan)
+                ListTile(
+                  leading: const Icon(Icons.add_location_alt_outlined),
+                  title: Text(_teks(x['tier'])),
+                  subtitle: Text('KM awal ${_teks(x['kmAwal'])}'),
+                  onTap: () => Navigator.pop(c, x),
+                ),
+            ]),
+          ),
+        );
+      }
+    }
+    // header lama tanpa Tier tidak punya Daftar Tiang (4A.3)
+    if (pilih == null || !mounted || _teks(pilih['tier']).isEmpty) return;
+    final kunci = pilih;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => InspeksiTiangScreen(deps: widget.deps, sesi: _sesi, tier: _teks(kunci['tier']), headerId: _teks(kunci['headerId']))),
+    );
+    if (mounted) unawaited(_bacaLokal());
   }
 
   // ---------- WA ----------
 
-  Future<void> _kirimWa() async {
-    final h = _header;
-    if (h == null) return;
+  Future<void> _kirimWa(Map<String, dynamic> h) async {
+    final real = InsJarLokal.realisasiHeader(_doc, _teks(h['headerId']));
+    final bagian = {'headers': [h], 'realisasi': real};
     final kurang = <String>[
-      if (_teks(h['koordinatAwal']).isEmpty) 'Koordinat awal',
-      if (angkaDari(_teks(h['kmAwal'])) == null) 'KM awal',
-      if (_teks(h['koordinatAkhir']).isEmpty) 'Koordinat akhir',
-      if (angkaDari(_teks(h['kmAkhir'])) == null) 'KM akhir',
-      if (_realisasi.isEmpty) 'Penyulang utama (minimal 1 penyulang)',
+      if (!InsJarLokal.berKmAwal(h)) 'KM awal',
+      if (!InsJarLokal.ditutup(h)) 'KM akhir (tutup ${_labelTier(h)})',
+      if (real.isEmpty) 'Tiang yang diinspeksi (minimal 1 tiang, lewat ikon peta)',
       // v1.0.2: foto temuan + tiang wajib
-      if (InsJarLokal.temuanFotoKurang(_doc) > 0) 'Foto temuan / tiang (${InsJarLokal.temuanFotoKurang(_doc)} temuan belum lengkap)',
+      if (InsJarLokal.temuanFotoKurang(bagian) > 0) 'Foto temuan / foto tiang (${InsJarLokal.temuanFotoKurang(bagian)} temuan belum lengkap)',
     ];
     if (kurang.isNotEmpty) {
-      String? fokus;
-      for (final k in const ['koordinatAwal', 'kmAwal', 'koordinatAkhir', 'kmAkhir']) {
-        if (_teks(h[k]).isEmpty) {
-          fokus = k;
-          break;
-        }
-      }
-      await tampilkanWaBelumSiap(context,
-          kurang: kurang,
-          onLengkapi: !_boleh || _sibuk ? null : () => unawaited(fokus != null ? _ubahHeader(fokus: fokus) : _tambahRealisasi()));
+      // penyulang utama dibuat lewat Daftar Tiang (tidak ada tombol tambah penyulang di sini)
+      final Future<void> Function()? lengkapi = !InsJarLokal.berKmAwal(h)
+          ? () => _ubahKmAwal(h)
+          : real.isEmpty && !InsJarLokal.ditutup(h)
+              ? () => _bukaDaftar(h) // belum ada tiang diinspeksi: arahkan ke Daftar Tiang Tier ini
+              : !InsJarLokal.ditutup(h)
+                  ? () => _isiKmAkhir(h)
+                  : null;
+      await tampilkanWaBelumSiap(context, kurang: kurang, onLengkapi: !_boleh || _sibuk || lengkapi == null ? null : () => unawaited(lengkapi()));
       return;
     }
     // v1.0.17 (sinkron atomik): WA hanya sesudah semua data laporan diterima + divalidasi server
@@ -555,34 +361,12 @@ class _InsJarScreenState extends State<InsJarScreen> {
         menunggu: n.menunggu, gagal: n.gagal, onSinkron: () => unawaited(widget.deps.syncCtl.sinkron()))) {
       return;
     }
+    final satuan = await _satuanJenis();
     if (!mounted) return;
     await tampilkanWa(context,
-        judul: 'Kirim laporan Inspeksi Jaringan ke WA',
-        teks: waTeksInsJar(tanggalTampil: tanggalHartek(_tanggal), header: h, realisasi: _realisasi));
+        judul: 'Kirim laporan ${_labelTier(h)} ke WA',
+        teks: waTeksInsJar(tanggalTampil: tanggalHartek(_tanggal), header: h, realisasi: real, satuanJenis: satuan));
   }
-
-  Widget _aksiUtama(String label, VoidCallback aksi, {IconData ikon = Icons.add_rounded}) => Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 4),
-        child: FilledButton.icon(
-          onPressed: _sibuk || !_boleh ? null : aksi,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          icon: Icon(ikon, size: 20),
-          label: Text(label),
-        ),
-      );
-
-  Widget _judulSeksi(String judul, {String? info, Widget? aksi}) => Padding(
-        padding: const EdgeInsets.only(top: 26, bottom: 12),
-        child: Row(children: [
-          Expanded(child: Text(judul, style: HartekGaya.judulSeksi)),
-          if (info != null) Text(info, style: HartekGaya.sekunder),
-          if (aksi != null) aksi,
-        ]),
-      );
 
   /// v1.0.20: belum ada laporan = kartu Mulai inspeksi (pola Laporan ROW).
   List<Widget> _halamanAwal() => [
@@ -590,9 +374,9 @@ class _InsJarScreenState extends State<InsJarScreen> {
         KartuMulaiLaporan(
           judul: 'Belum ada inspeksi jaringan hari ini',
           ikon: Icons.travel_explore_rounded,
-          langkah: const ['Laporan Utama: KM + koordinat berangkat', 'Penyulang utama: tier, section, total tiang', 'Temuan + foto temuan dan tiang'],
+          langkah: const ['Mulai inspeksi: pilih Tier + KM awal', 'Daftar tiang: Papan Periksa / Papan Suhu per tiang', 'KM pulang menutup Tier'],
           labelMulai: 'Mulai inspeksi hari ini',
-          onMulai: _boleh && !_sibuk ? _buatHeader : null,
+          onMulai: _boleh && !_sibuk ? _mulai : null,
         ),
       ];
 
@@ -603,261 +387,67 @@ class _InsJarScreenState extends State<InsJarScreen> {
       tahap: _store.tahapSinkronLaporan(widget.sesi, _doc),
       menunggu: n.menunggu,
       gagal: n.gagal,
-      keteranganTolak: 'Ketuk angka Penyulang untuk alasannya.',
+      keteranganTolak: 'Coba sinkron ulang; bila tetap ditolak, hubungi admin.',
       onSinkron: () => unawaited(widget.deps.syncCtl.sinkron()),
     );
   }
 
-  // ---------- v1.0.5: halaman utama, penyulang, temuan ----------
-
-  Widget _kartuPenyulang(String pen, List<Map<String, dynamic>> rows) {
-    final terbuka = !_tutup.contains(pen);
-    final bisa = _boleh && !_sibuk;
-    final temuan = rows.fold<int>(0, (a, r) => a + InsJarLokal.temuanRealisasi(r));
-    final tiang = rows.fold<int>(0, (a, r) => a + (num.tryParse(_teks(r['totalTiang']))?.round() ?? 0));
-    final tierAwal = rows.isEmpty ? '' : _teks(rows.first['tier']);
-    final tiers = {for (final r in rows) if (_teks(r['tier']).isNotEmpty) _teks(r['tier'])}.join(' · ');
-    return KartuHartek(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(HartekGaya.radius),
-          onTap: () => setState(() {
-            if (terbuka) {
-              _tutup.add(pen);
-            } else {
-              _tutup.remove(pen);
-            }
-          }),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
-            child: Row(children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(gradient: HartekGaya.gradien, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.cable, color: Colors.white, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(pen.isEmpty ? 'Tanpa penyulang' : pen,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: HartekGaya.tinta)),
-                  const SizedBox(height: 3),
-                  Text('${rows.length} section · $temuan temuan · $tiang tiang', style: HartekGaya.sekunder),
-                  if (tiers.isNotEmpty)
-                    Text(tiers, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: HartekGaya.merek)),
-                ]),
-              ),
-              Icon(terbuka ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: HartekGaya.tinta),
-            ]),
-          ),
-        ),
-        if (terbuka) ...[
-          const Divider(height: 1, color: HartekGaya.garis),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final r in rows) _blokSection(r),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-            child: Row(children: [
-              if (_boleh)
-                OutlinedButton.icon(
-                  onPressed: bisa
-                      ? () => unawaited(_tambahRealisasi(penyulangTetap: pen, tierTetap: tierAwal.isEmpty ? null : tierAwal))
-                      : null,
-                  icon: const Icon(Icons.layers_outlined, size: 18),
-                  label: const Text('Tambah section'),
-                ),
-              const Spacer(),
-              if (_boleh)
-                Tooltip(
-                  message: 'Tambah temuan',
-                  child: Material(
-                    color: HartekGaya.merek,
-                    elevation: 2,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: bisa ? () => unawaited(_tambahTemuan(pen)) : null,
-                      child: const SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(Icons.add_rounded, color: Colors.white, size: 26),
-                      ),
-                    ),
-                  ),
-                ),
-            ]),
-          ),
-        ],
-      ]),
-    );
-  }
-
-  /// Satu section (penyulang utama) di dalam kartu penyulang: status, ubah, dan temuannya.
-  Widget _blokSection(Map<String, dynamic> r) {
-    final id = _teks(r['realisasiId']);
-    final temuan = InsJarLokal.daftar(r['temuan']);
-    final tiang = _teks(r['totalTiang']);
-    final bisa = _boleh && !_sibuk;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-      decoration: BoxDecoration(
-        color: HartekGaya.latar,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: HartekGaya.garis),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_teks(r['section']).isEmpty ? 'Section belum dipilih' : _teks(r['section']),
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: HartekGaya.tinta)),
-              const SizedBox(height: 2),
-              Text(
-                [_teks(r['tier']), if (tiang.isNotEmpty) '$tiang tiang', '${temuan.length} temuan']
-                    .where((x) => x.isNotEmpty)
-                    .join(' · '),
-                style: HartekGaya.sekunder,
-              ),
-              const SizedBox(height: 2),
-              Text(_teks(r['kodeRealisasi']).isEmpty ? 'Menunggu kirim ke server' : _teks(r['kodeRealisasi']), style: HartekGaya.kode),
-            ]),
-          ),
-          IkonCloudHartek(node: r, ukuran: 16),
-          if (_boleh)
-            IconButton(
-              tooltip: 'Ubah penyulang utama',
-              visualDensity: VisualDensity.compact,
-              onPressed: bisa ? () => unawaited(_ubahRealisasi(r)) : null,
-              icon: const Icon(Icons.edit_outlined, size: 18, color: HartekGaya.redup),
-            ),
-        ]),
-        TandaSinkronHartek(
-            node: r, onCobaUlang: () => _cobaUlang(id), onBuang: () => _buang(id), padding: const EdgeInsets.only(top: 6, right: 8)),
-        TandaSinkronHartek(
-            node: r,
-            ubahHeader: true,
-            onCobaUlang: () => _cobaUlang(id, ubah: true),
-            onBuang: () => _buang(id, ubah: true),
-            padding: const EdgeInsets.only(top: 6, right: 8)),
-        const SizedBox(height: 10),
-        if (temuan.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(right: 8, bottom: 4),
-            child: Text('Belum ada temuan di section ini.', style: HartekGaya.sekunder),
-          )
-        else
-          for (final t in temuan) _kartuTemuan(r, t),
-      ]),
-    );
-  }
-
-  /// Kartu satu temuan. Ketuk = ubah temuan. Foto temuan + tiang dari kartu.
-  Widget _kartuTemuan(Map<String, dynamic> r, Map<String, dynamic> t) {
-    final id = _teks(t['temuanId']);
-    final bisa = _boleh && !_sibuk && !temuanTerkunciWo(t); // v1.0.17: diteruskan ke tim = terkunci
-    return KartuTemuan(
-      t: t,
-      onTap: bisa ? () => unawaited(_ubahTemuan(r, t)) : null,
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        IkonCloudHartek(node: t, ukuran: 16),
-        if (_boleh)
-          IconButton(
-            tooltip: 'Ubah temuan',
-            visualDensity: VisualDensity.compact,
-            onPressed: bisa ? () => unawaited(_ubahTemuan(r, t)) : null,
-            icon: const Icon(Icons.edit_outlined, size: 18, color: HartekGaya.redup),
-          ),
-      ]),
-      fotoBawah: FotoRincian(
-        node: t,
-        slot: InsJarLokal.slotFoto,
-        label: const {'TEMUAN': 'Temuan', 'TIANG': 'Tiang'},
-        bolehTambah: _boleh,
-        onTap: (s) => unawaited(_ketukFoto(r, t, s)),
-        gambarServer: (s) => GambarServerWo(key: ValueKey('insjar-$id-$s'), muat: _muatFotoTemuan, data: {'temuanId': id, 'slot': s}),
-      ),
-      bawah: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TandaSinkronHartek(
-            node: t, onCobaUlang: () => _cobaUlang(id), onBuang: () => _buang(id), padding: const EdgeInsets.only(top: 10)),
-        TandaSinkronHartek(
-            node: t,
-            ubahHeader: true,
-            onCobaUlang: () => _cobaUlang(id, ubah: true),
-            onBuang: () => _buang(id, ubah: true),
-            padding: const EdgeInsets.only(top: 10)),
-      ]),
-    );
-  }
-
-  List<Widget> _halamanPenyulang() {
-    final grup = InsJarLokal.grupPenyulang(_doc);
-    return [
-      _aksiUtama('Tambah penyulang', () => unawaited(_tambahRealisasi())),
-      const SizedBox(height: 8),
-      if (grup.isEmpty)
-        const KosongHartek(
-            ikon: Icons.cable,
-            judul: 'Belum ada penyulang utama',
-            petunjuk: 'Tambah penyulang yang diinspeksi, lalu catat temuan di section-nya.')
-      else
-        for (final g in grup) _kartuPenyulang(g.penyulang, g.realisasi),
-    ];
-  }
-
-  /// Temuan dikelompokkan per jenis temuan. Hanya lihat / ubah, tanpa tambah temuan.
-  List<Widget> _halamanTemuan() {
-    final grup = InsJarLokal.grupTemuan(_doc);
-    return [
-      if (grup.isEmpty)
-        const KosongHartek(
-            ikon: Icons.report_gmailerrorred_rounded,
-            judul: 'Belum ada temuan',
-            petunjuk: 'Temuan dicatat dari kartu penyulang (tombol + di bawah kanan).')
-      else
-        for (final g in grup) ...[
-          _judulSeksi(g.jenis, info: '${g.isi.length} titik'),
-          for (final x in g.isi) _kartuTemuan(x.realisasi, x.temuan),
-        ],
-    ];
-  }
-
-  List<Widget> _halamanLaporan() {
-    final h = _header!;
-    final kurang = [
-      if (angkaDari(_teks(h['kmAwal'])) == null) 'KM awal',
-      if (_teks(h['koordinatAwal']).isEmpty) 'koordinat awal',
-      if (angkaDari(_teks(h['kmAkhir'])) == null) 'KM akhir',
-      if (_teks(h['koordinatAkhir']).isEmpty) 'koordinat akhir',
-    ];
-    final n = InsJarLokal.hitung(_doc);
+  /// Satu kartu per Tier: km awal, status (Berjalan / Ditutup), KM pulang, Daftar Tiang, WA. Header lama (tanpa Tier) = "Tanpa Tier".
+  List<Widget> _kartuTier(Map<String, dynamic> h) {
+    final id = _teks(h['headerId']);
+    final real = InsJarLokal.realisasiHeader(_doc, id);
+    final bagian = {'headers': [h], 'realisasi': real};
+    final n = InsJarLokal.hitung(bagian);
+    final tutup = InsJarLokal.ditutup(h), adaKm = InsJarLokal.berKmAwal(h), bisa = _boleh && !_sibuk;
+    // 6 Des 2026: di staging Tier yang sudah ditutup tetap bisa diubah (km awal / km akhir); production terkunci
+    final kunci = tutup && !Env.isStaging;
+    // 8 Des 2026 (Ketua): laporan yang sudah diisi KM akhir boleh dibuka kembali, KHUSUS ADMIN/SUPER dan hanya hari ini.
+    final admin = _sesi.role == 'ADMIN' || _sesi.role == 'SUPER';
+    final tier = _teks(h['tier']);
+    final catatan = !adaKm ? 'Belum diisi: KM awal.' : null;
+    final status = !adaKm ? 'KM awal belum diisi' : tutup ? 'Ditutup' : 'Berjalan';
     return [
       KartuLaporanTim(
-        judul: _teks(h['kodeHeader']).isEmpty ? 'Laporan Utama' : _teks(h['kodeHeader']),
-        sub: tanggalHartek(_tanggal),
+        key: ValueKey('tier-$id'),
+        judul: tier.isEmpty ? 'Tanpa Tier (laporan lama)' : tier,
+        sub: [if (_teks(h['kodeHeader']).isNotEmpty) _teks(h['kodeHeader']), tanggalHartek(_tanggal), status].join(' · '),
         ikon: Icons.travel_explore_rounded,
-        kmAwal: angkaDari(_teks(h['kmAwal'])),
-        kmAkhir: angkaDari(_teks(h['kmAkhir'])),
+        kmAwal: InsJarLokal.angka(h['kmAwal']),
+        kmAkhir: InsJarLokal.angka(h['kmAkhir']),
         koordinatAwal: _teks(h['koordinatAwal']),
         koordinatAkhir: _teks(h['koordinatAkhir']),
-        akurasiAwal: angkaDari(_teks(h['_akurasi_koordinatAwal']))?.toDouble(),
-        akurasiAkhir: angkaDari(_teks(h['_akurasi_koordinatAkhir']))?.toDouble(),
+        sembunyikanKoordinatKosong: true,
         angka: [
-          AngkaRingkas('Penyulang', _realisasi.length, onTap: () => _ke(HalamanInsJar.penyulang)),
-          AngkaRingkas('Temuan', InsJarLokal.jumlahTemuan(_doc), onTap: () => _ke(HalamanInsJar.temuan)),
-          AngkaRingkas('Total Tiang', InsJarLokal.totalTiang(_doc)),
+          AngkaRingkas('Penyulang', real.length, onTap: () => _bukaRincianPenyulang(tier, real)),
+          AngkaRingkas('Temuan', InsJarLokal.jumlahTemuan(bagian), onTap: () => _bukaRincianTemuan(tier, real)),
+          AngkaRingkas('Total Tiang', InsJarLokal.totalTiang(bagian), onTap: () => unawaited(_bukaRingkas(tier))),
         ],
-        onTapNilai: _boleh && !_sibuk ? (k) => _ubahHeader(fokus: k) : null,
-        catatan: kurang.isEmpty ? null : 'Belum diisi: ${kurang.join(', ')}.',
+        onTapNilai: bisa && !kunci ? (k) => k == 'kmAkhir' && adaKm ? _isiKmAkhir(h) : _ubahKmAwal(h) : null,
+        catatan: catatan,
+        aksiBawah: kunci
+            ? (admin && tutup
+                ? Wrap(spacing: 8, runSpacing: 8, children: [
+                    FilledButton.tonalIcon(
+                      onPressed: _sibuk ? null : () => unawaited(_bukaKembali(h)),
+                      icon: const Icon(Icons.lock_open_rounded, size: 18),
+                      label: const Text('Buka Kembali Laporan'),
+                    ),
+                  ])
+                : null)
+            : Wrap(spacing: 8, runSpacing: 8, children: [
+                if (adaKm)
+                  FilledButton.tonalIcon(
+                    onPressed: bisa ? () => unawaited(_isiKmAkhir(h)) : null,
+                    icon: const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(tutup ? 'Ubah KM pulang' : 'Isi KM pulang'),
+                  ),
+                if (adaKm && tier.isNotEmpty)
+                  FilledButton.tonalIcon(
+                    onPressed: bisa ? () => unawaited(_bukaDaftar(h)) : null,
+                    icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                    label: const Text('Daftar Tiang'),
+                  ),
+              ]),
         bawahKiri: Row(children: [
           Icon(
             n.gagal > 0
@@ -874,37 +464,79 @@ class _InsJarScreenState extends State<InsJarScreen> {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text('${_realisasi.length} penyulang · ${InsJarLokal.jumlahTemuan(_doc)} temuan',
+            child: Text('${real.length} penyulang · ${InsJarLokal.jumlahTemuan(bagian)} temuan · ketuk angka untuk detail',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
           ),
         ]),
-        onUbah: _boleh && !_sibuk ? _ubahHeader : null,
+        onUbah: bisa && !kunci ? () => _ubahKmAwal(h) : null,
         tampilWa: true,
-        waSiap: kurang.isEmpty && _realisasi.isNotEmpty,
-        onKirimWa: _sibuk ? null : _kirimWa,
-        onTambah: _boleh && !_sibuk ? () => unawaited(_tambahRealisasi()) : null,
-        labelTambah: 'Tambah penyulang',
+        waSiap: adaKm && tutup && real.isNotEmpty,
+        onKirimWa: _sibuk ? null : () => _kirimWa(h),
       ),
-      TandaSinkronHartek(
-          node: h,
-          onCobaUlang: () => _cobaUlang(_teks(h['headerId'])),
-          onBuang: () => _buang(_teks(h['headerId'])),
-          padding: const EdgeInsets.only(top: 12)),
+      TandaSinkronHartek(node: h, onCobaUlang: () => _cobaUlang(id), onBuang: () => _buang(id), padding: const EdgeInsets.only(top: 12)),
       TandaSinkronHartek(
           node: h,
           ubahHeader: true,
-          onCobaUlang: () => _cobaUlang(_teks(h['headerId']), ubah: true),
-          onBuang: () => _buang(_teks(h['headerId']), ubah: true),
+          onCobaUlang: () => _cobaUlang(id, ubah: true),
+          onBuang: () => _buang(id, ubah: true),
           padding: const EdgeInsets.only(top: 12)),
-      _statusKirim(),
-      if (_tanggalLain > 0)
-        TextButton.icon(
-          onPressed: _buangTanggalLain,
-          icon: const Icon(Icons.history_rounded, size: 18),
-          label: Text('$_tanggalLain data hari sebelumnya tidak terkirim · Buang'),
-        ),
+      const SizedBox(height: 16),
     ];
   }
+
+  /// Ketuk angka Penyulang: kartu per penyulang + temuannya per jenis (dari simpanan HP, tanpa sinyal pun tampil).
+  void _bukaRincianPenyulang(String tier, List<Map<String, dynamic>> real) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => RincianPenyulangScreen(tier: tier, realisasi: real, onLihatTiang: () => unawaited(_bukaRingkas(tier))),
+      ));
+
+  /// Ketuk angka Temuan: temuan dikelompokkan per JENIS temuan (bukan per penyulang).
+  void _bukaRincianTemuan(String tier, List<Map<String, dynamic>> real) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RincianTemuanScreen(tier: tier, realisasi: real)));
+
+  /// Ketuk angka Total Tiang: layar BACA SAJA berisi tiang yang sudah diisi Tier ini (butuh sinyal; data dari server).
+  Future<void> _bukaRingkas(String tier) async {
+    final api = PapanApi(widget.deps.api, widget.sesi, tiangApi: widget.deps.tiangApi);
+    try {
+      final h = await api.harian();
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DataHariIniScreen(harian: h, api: api, tier: tier)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rincian belum bisa dimuat. Periksa sinyal lalu coba lagi.')));
+    }
+  }
+
+  /// "Mulai Tier n" untuk Tier yang belum ada hari ini (tiap Tier sekali per hari; Tier 1 dan Tier 2 bebas urutan).
+  List<Widget> _mulaiTierLain() {
+    if (!_boleh) return const [];
+    final ada = {for (final h in _headers) _teks(h['tier'])};
+    return [
+      for (final t in const ['Tier 1', 'Tier 2'])
+        if (!ada.contains(t))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              OutlinedButton.icon(
+                onPressed: _sibuk ? null : () => unawaited(_mulai(tier: t)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text('Mulai $t'),
+              ),
+            ]),
+          ),
+    ];
+  }
+
+  List<Widget> _halamanLaporan() => [
+        for (final h in _headers) ..._kartuTier(h),
+        ..._mulaiTierLain(),
+        _statusKirim(),
+        if (_tanggalLain > 0)
+          TextButton.icon(
+            onPressed: _buangTanggalLain,
+            icon: const Icon(Icons.history_rounded, size: 18),
+            label: Text('$_tanggalLain data hari sebelumnya tidak terkirim · Buang'),
+          ),
+      ];
 
   List<Widget> _konten() {
     if (!_akses) {
@@ -922,53 +554,26 @@ class _InsJarScreenState extends State<InsJarScreen> {
         ),
       ];
     }
-    if (_header == null) {
-      if (_utama) return _halamanAwal();
-      return const [
-        KosongHartek(
-            ikon: Icons.travel_explore_rounded,
-            judul: 'Laporan Utama hari ini belum ada',
-            petunjuk: 'Kembali ke halaman utama untuk membuat Laporan Utama. Hari laporan mungkin sudah berganti.'),
-      ];
-    }
-    return switch (_halaman) {
-      HalamanInsJar.utama => _halamanLaporan(),
-      HalamanInsJar.penyulang => _halamanPenyulang(),
-      HalamanInsJar.temuan => _halamanTemuan(),
-    };
+    if (_headers.isEmpty) return _halamanAwal();
+    return _halamanLaporan();
   }
 
   Widget _headerHalaman() {
-    final String kicker, judul;
-    final IconData ikon;
-    if (_halaman == HalamanInsJar.utama) {
-      kicker = 'Inspeksi Jaringan';
-      judul = 'Laporan Utama';
-      ikon = Icons.travel_explore_rounded;
-    } else if (_halaman == HalamanInsJar.penyulang) {
-      kicker = 'Rincian';
-      judul = 'Penyulang utama';
-      ikon = Icons.cable;
-    } else {
-      kicker = 'Rincian';
-      judul = 'Temuan per jenis';
-      ikon = Icons.report_gmailerrorred_rounded;
-    }
     final sub = [
-      if (_halaman == HalamanInsJar.utama) _sesi.timNama,
+      _sesi.timNama,
       if (_tanggal.isNotEmpty) tanggalHartek(_tanggal),
     ].where((s) => s.isNotEmpty).join(' · ');
     return HeaderInsJar(
-      kicker: kicker,
-      judul: judul,
+      kicker: 'Inspeksi Jaringan',
+      judul: 'Laporan Utama',
       sub: sub,
-      ikon: ikon,
-      lonceng: _halaman == HalamanInsJar.utama, // v1.0.19
+      ikon: Icons.travel_explore_rounded,
+      lonceng: true, // v1.0.19
       aksi: [
-        if (_halaman == HalamanInsJar.utama)
-          tombolSegarkanHeader(_segarkan, tip: 'Segarkan laporan', sibuk: _sibuk || _segar)
-        else
-          tombolHeaderInsJar(Icons.arrow_back_rounded, 'Kembali', () => _ke(HalamanInsJar.utama)),
+        // 4 Des 2026 (K20/K21): ikon peta (kanan lonceng) = Daftar Tiang inspeksi; TIDAK tampil sebelum ada header ber-KM awal yang berjalan
+        if (_boleh && InsJarLokal.berjalan(_doc).any((h) => _teks(h['tier']).isNotEmpty))
+          tombolHeaderInsJar(Icons.add_location_alt_outlined, 'Daftar Tiang', () => unawaited(_bukaDaftar())),
+        tombolSegarkanHeader(_segarkan, tip: 'Segarkan laporan', sibuk: _sibuk || _segar),
       ],
     );
   }
@@ -978,14 +583,16 @@ class _InsJarScreenState extends State<InsJarScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent, // v1.0.19: latar bg-sisi
       body: SafeArea(
+        top: false, // zona hijau header menutup status bar (Hijau Mengalir)
         bottom: false,
         child: HalamanHeaderTetap(
+          menempel: true,
           // v1.0.28: header tetap, isi bergulir
           header: _headerHalaman(),
           lebarMaks: 680,
           isi: RefreshSisi(
           onRefresh: () async {
-            if (!_sibuk && _halaman == HalamanInsJar.utama) await _segarkan();
+            if (!_sibuk) await _segarkan();
           },
           child: ListView(
             controller: _scroll,

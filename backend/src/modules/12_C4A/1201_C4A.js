@@ -96,14 +96,18 @@ function tutupOtomatisDalamC4A_(tl, rowsTemuan, hariIni) {
   return n;
 }
 
+/** Ada laporan TERBUKA dari hari lalu (perlu ditutup otomatis, dan baru saat itu db_temuan_inspeksi yang besar perlu dibaca). */
+function adaTerbukaLaluC4A_(rows, hariIni) {
+  return rows.some(function (r) { return String(r.status) === 'TERBUKA' && tglTeksC4A_(r.tanggal) < hariIni; });
+}
+
 /** Pemicu harian (dan dipanggil sebelum buat laporan): tutup otomatis laporan hari lalu. Hasil = jumlah laporan ditutup. */
 function tutupOtomatisC4A_() {
   // pemeriksaan murah dulu (hanya c4a_laporan, tanpa lock): tidak ada laporan TERBUKA dari hari lalu = tidak ada yang ditutup,
   // db_temuan_inspeksi (besar) tidak dibaca dan lock tidak diambil
-  var hari = tanggalHariIniHartek_();
-  if (!tabelLaporanC4A_().rows.some(function (r) { return String(r.status) === 'TERBUKA' && tglTeksC4A_(r.tanggal) < hari; })) return 0;
+  if (!adaTerbukaLaluC4A_(tabelLaporanC4A_().rows, tanggalHariIniHartek_())) return 0;
   return denganLock_(function () {
-    var n = tutupOtomatisDalamC4A_(tabelLaporanC4A_(), tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows, tanggalHariIniHartek_());
+    var n = tutupOtomatisDalamC4A_(tabelLaporanC4A_(), barisInspeksi_(INSJAR_SHEET_.TEMUAN), tanggalHariIniHartek_());
     if (n) jadwalkanSinkronUiw_();
     return n;
   }, 30000);
@@ -127,7 +131,8 @@ function buatLaporanC4A_(sesi, data) {
       return hp;
     }
     var hariIni = tanggalHariIniHartek_();
-    tutupOtomatisDalamC4A_(tl, tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows, hariIni);
+    // review 22 Nov 2026: tab temuan hanya dibaca bila ada laporan hari lalu yang harus ditutup (dulu tiap buat laporan, di dalam lock)
+    if (adaTerbukaLaluC4A_(tl.rows, hariIni)) tutupOtomatisDalamC4A_(tl, barisInspeksi_(INSJAR_SHEET_.TEMUAN), hariIni);
     var terbuka = laporanTerbukaC4A_(tl.rows, sesi.userId, hariIni);
     if (terbuka) return { ditolak: 'C4A_SUDAH_ADA', laporan: laporanC4AKeHp_(terbuka) };
     var awalan = 'C4A-' + cfg_().KODE_ULP + yymmddInsJar_(hariIni);
@@ -192,14 +197,19 @@ function getLaporanC4A_(sesi, data) {
   validasi_(data || {}, {});
   var hariIni = tanggalHariIniHartek_();
   var rows = tabelLaporanC4A_().rows;
-  var milik = {};
-  rows.forEach(function (r) { if (String(r.user_id) === String(sesi.userId)) milik[String(r.c4a_id)] = true; });
-  var peta = petaUiwJenis_();
-  var ringkasan = ringkasanKosongC4A_();
-  tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.forEach(function (t) {
-    if (!milik[String(t.c4a_id)] || tglInsJar_(t) !== hariIni) return;
-    ringkasan[kategoriUiwTemuan_(t.jenis_temuan_id, peta)]++;
+  // tanggal temuan C4A = tanggal laporannya (simpanTemuanC4A_), jadi cukup laporan akun ini hari ini; tidak ada = tab temuan tidak dibaca
+  var milik = {}, adaMilik = false;
+  rows.forEach(function (r) {
+    if (String(r.user_id) === String(sesi.userId) && tglTeksC4A_(r.tanggal) === hariIni) { milik[String(r.c4a_id)] = true; adaMilik = true; }
   });
+  var ringkasan = ringkasanKosongC4A_();
+  if (adaMilik) {
+    var peta = petaUiwJenis_();
+    barisInspeksi_(INSJAR_SHEET_.TEMUAN).forEach(function (t) {
+      if (!milik[String(t.c4a_id)] || tglInsJar_(t) !== hariIni) return;
+      ringkasan[kategoriUiwTemuan_(t.jenis_temuan_id, peta)]++;
+    });
+  }
   var terbuka = laporanTerbukaC4A_(rows, sesi.userId, hariIni);
   // riwayat tab Laporan C4A (permintaan Master Guswan 15 Nov 2026): laporan akun yang SELESAI hari ini, terbaru dulu
   var riwayat = rows.filter(function (r) {
@@ -222,6 +232,8 @@ function simpanTemuanC4A_(sesi, d) {
   ['penyulang', 'section', 'garduId'].forEach(function (k) { if (d[k]) throw new SisiError_('FIELD_TIDAK_DIKENAL', k); });
   if (d.objekInspeksi && d.objekInspeksi !== INSJAR_OBJEK_) throw new SisiError_('FIELD_TIDAK_DIKENAL', 'objekInspeksi');
   if (!d.uniqueid) throw new SisiError_('FIELD_WAJIB', 'uniqueid');
+  var konfH = inspeksiBacaKonf_();
+  if (konfH) return simpanTemuanC4AHostinger_(sesi, d, konfH);
   return denganLock_(function () {
     var tt = tabelInsJar_(INSJAR_SHEET_.TEMUAN);
     var ulang = barisUlangInsJar_(tt.rows, 'temuan_id', d.idBaris, sesi.timId);
@@ -246,6 +258,38 @@ function simpanTemuanC4A_(sesi, d) {
     auditLog_(sesi, 'C4A_TEMUAN', k.kodeTemuan, jenis.nama, 'MOBILE', headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
     jadwalkanSinkronUiw_();
     return { temuanId: id, kodeTemuan: k.kodeTemuan, tanggal: tanggal, c4aId: d.c4aId, uniqueid: d.uniqueid, jumlahTemuan: jumlah };
+  }, 20000);
+}
+
+/**
+ * Temuan C4A saat inspeksi di Hostinger: laporan C4A (Sheet) diperiksa di sini (milik akun; tanggal / penyulang / section ikut laporan),
+ * temuannya disimpan MySQL lewat internal_inspeksi.php (kode, uniqueid unik, jenis temuan diperiksa di sana). Kirim ulang = duplikat.
+ */
+function simpanTemuanC4AHostinger_(sesi, d, konf) {
+  return denganLock_(function () {
+    var tl = tabelLaporanC4A_();
+    var lap = laporanUntukTemuanC4A_(tl.rows, d.c4aId, sesi.userId);
+    var isi = {
+      aksi: 'simpan_temuan_c4a', idBaris: d.idBaris || uuid_(), c4aId: d.c4aId, uniqueid: d.uniqueid, tanggal: tglTeksC4A_(lap.tanggal),
+      penyulang: String(lap.penyulang), section: String(lap.section), sectionId: String(lap.section_id || ''), jenisTemuanId: d.jenisTemuanId,
+      timId: sesi.timId || '', userId: sesi.userId, nama: sesi.nama || sesi.username
+    };
+    if (d.tierInspeksi) isi.tierInspeksi = d.tierInspeksi;
+    if (d.nomorTiang) isi.nomorTiang = d.nomorTiang;
+    if (d.segmen) isi.segmen = d.segmen;
+    if (d.deskripsi) isi.deskripsi = d.deskripsi;
+    if (d.koordinat) isi.koordinat = d.koordinat.teks;
+    if (d.ketTindakLanjut) isi.ketTindakLanjut = d.ketTindakLanjut;
+    // 9 Des 2026 (Ketua): tautan ke tiang + bagian/fasa (nama tiang sudah lewat nomorTiang)
+    if (d.tiangId) isi.tiangId = d.tiangId;
+    if (d.itemId) isi.itemId = d.itemId;
+    if (d.fasa) isi.fasa = d.fasa;
+    var r = kirimInternalInspeksi_(konf, isi);
+    if (r.duplikat) return { temuanId: String(r.temuanId), kodeTemuan: String(r.kodeTemuan), duplikat: true };
+    tl.sheet.getRange(lap._baris, tl.header.indexOf('jumlah_temuan') + 1).setValue(r.jumlahTemuan);
+    auditLog_(sesi, 'C4A_TEMUAN', r.kodeTemuan, d.jenisTemuanId, 'MOBILE', headerTabel_('AUTH_SHEET_ID', 'log_Audit'));
+    jadwalkanSinkronUiw_();
+    return { temuanId: String(r.temuanId), kodeTemuan: String(r.kodeTemuan), tanggal: r.tanggal, c4aId: r.c4aId, uniqueid: r.uniqueid, jumlahTemuan: r.jumlahTemuan };
   }, 20000);
 }
 
@@ -279,7 +323,7 @@ function getArsipC4A_(sesi, data) {
     h.sec[String(r.penyulang) + '|' + String(r.section)] = true;
   });
   var peta = petaUiwJenis_();
-  tabelInsJar_(INSJAR_SHEET_.TEMUAN).rows.forEach(function (t) {
+  barisInspeksi_(INSJAR_SHEET_.TEMUAN).forEach(function (t) {
     var tg = tglLaporan[String(t.c4a_id)];
     if (!tg || !masuk(tg)) return;
     ambil(tg)[kategoriUiwTemuan_(t.jenis_temuan_id, peta)]++;

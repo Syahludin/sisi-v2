@@ -63,12 +63,29 @@ function barisDariObjek_(header, obj) {
   });
 }
 
-function tambahBaris_(t, obj) { t.sheet.appendRow(barisDariObjek_(t.header, obj)); }
+/**
+ * Review Minggu 22 Nov 2026: tabel bertanda revProp (diisi pemilik tab, mis. tabelInsJar_ untuk tab WO) menaikkan Script Property itu
+ * sesudah setiap tulis lewat helper di file ini (endpoint, pemicu, migrasi). Jawaban baca bertembolok memakai revisi itu di kuncinya
+ * (denganCacheTim_). Gagal menulis property = diabaikan: umur cache membatasi basi.
+ */
+function catatTulisTabel_(t) {
+  // 25 Nov 2026: tab master inspeksi (tim, gardu, jaringan, jenis, material) berubah = salinan di Hostinger ikut (0712_Inspeksi_Hostinger.js)
+  if (t && t.nama && typeof masterInspeksiDef_ === 'function' && masterInspeksiDef_(t.nama)) dorongMasterInspeksi_(t.nama);
+  if (!t || !t.revProp) return;
+  try { PropertiesService.getScriptProperties().setProperty(t.revProp, revBaruCacheBaca_()); }
+  catch (e) { try { console.warn('catatTulisTabel_: ' + e.message); } catch (x) { /* abaikan */ } }
+}
+
+/** Revisi tulis tab bertanda [prop] untuk kunci cache ('0' = belum pernah ditulis sejak fitur ada). */
+function revTabel_(prop) { return PropertiesService.getScriptProperties().getProperty(prop) || '0'; }
+
+function tambahBaris_(t, obj) { t.sheet.appendRow(barisDariObjek_(t.header, obj)); catatTulisTabel_(t); }
 
 function tambahBanyak_(t, daftar) {
   if (!daftar.length) return;
   var data = daftar.map(function (o) { return barisDariObjek_(t.header, o); });
   t.sheet.getRange(t.sheet.getLastRow() + 1, 1, data.length, t.header.length).setValues(data);
+  catatTulisTabel_(t);
 }
 
 /**
@@ -118,6 +135,7 @@ function ubahBaris_(t, kolomId, id, perubahan, revisionLama) {
     t.sheet.getRange(baris, t.header.indexOf(k) + 1).setValue(amanSheet_(perubahan[k]));
   });
   if (idxRev !== -1) t.sheet.getRange(baris, idxRev + 1).setValue(revSekarang + 1);
+  catatTulisTabel_(t);
   return revSekarang === null ? null : revSekarang + 1;
 }
 
@@ -168,6 +186,7 @@ function tulisBlok_(t, ubah, baru, opsi) {
     if (idxRev !== -1) x.r.revision = (Number(x.r.revision) || 0) + 1;
   });
   baru.forEach(function (o, i) { o._baris = akhir + 1 + i; });
+  catatTulisTabel_(t);
 }
 
 /**
@@ -190,4 +209,5 @@ function ubahBarisDikenal_(t, row, perubahan) {
     row.revision = (Number(row.revision) || 0) + 1;
     t.sheet.getRange(row._baris, idxRev + 1).setValue(row.revision);
   }
+  catatTulisTabel_(t);
 }

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Tambah Data Tiang (web admin)</title>
+<style>
+:root{--bar:#153f2c;--gading:#f6f1e4;--kartu:#fffdf7;--aksen:#ffd21e;--n50:#f7f8f6;--n100:#eef1ec;--n150:#e2e8e2;--n500:#6b766d;--n700:#39443b;--b950:#0f2e21;--merah:#b42318;--hijau:#137a4b}
+*{box-sizing:border-box}body{margin:0;background:var(--gading);color:var(--n700);font-family:"Segoe UI",system-ui,sans-serif}
+.bar{background:var(--bar);color:#fff;padding:14px 22px;display:flex;gap:14px;align-items:center}.bar b{font-family:Fraunces,Georgia,serif;font-size:19px}.bar span{font-size:12.5px;opacity:.85}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 22px 60px}h1{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--b950);margin:0 0 4px}
+.lead{margin:0 0 18px;font-size:13.5px;max-width:900px}
+.layar{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;border:1px solid var(--n150);border-radius:14px;overflow:hidden;background:var(--kartu)}
+.kiri{border-right:1px solid var(--n150);background:var(--n50);padding:12px;display:grid;gap:8px;align-content:start}
+.kiri h3{margin:0 0 4px;font-size:12.5px;font-weight:900;color:var(--b950)}
+.jalur{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--n150);border-radius:9px;background:#fff;font-size:12.5px}
+.jalur.aktif{border-color:var(--bar);box-shadow:inset 0 0 0 1px var(--bar)}
+.kanan{padding:14px 16px;display:grid;gap:14px;align-content:start}
+.kanan>header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kanan>header b{font-size:14px;color:var(--b950)}
+.tombol{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;border:1px solid var(--n150);background:#fff;font-size:12.5px;font-weight:800;color:var(--b950);cursor:pointer}
+.tombol--utama{background:var(--bar);color:#fff;border-color:var(--bar)}
+.tombol--tambah{background:var(--aksen);border-color:#e0b800;color:#3a2c00}
+.isian{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.medan{min-width:0}.medan--2{grid-column:span 2}.medan--3{grid-column:1/-1}
+label{display:block;font-size:12px;font-weight:800;color:var(--n500);margin-bottom:4px}
+.k-input{width:100%;padding:8px 10px;border:1px solid var(--n150);border-radius:8px;background:#fff;font-size:13.5px}
+.k-input--wajib{border-color:#f0b7b0;background:#fffafa}
+.bantu{font-size:11.5px;color:var(--n500);margin:4px 0 0}.wajib{color:var(--merah);font-weight:900}
+.peta{height:220px;border-radius:10px;border:1px solid var(--n150);background:repeating-linear-gradient(45deg,#e8ede8,#e8ede8 10px,#eef1ec 10px,#eef1ec 20px);display:grid;place-items:center;font-size:12px;color:var(--n500)}
+.foto-baris{display:flex;gap:10px;flex-wrap:wrap}
+.foto{width:150px;display:grid;gap:4px;text-align:center;font-size:11.5px;font-weight:800;color:var(--n700)}
+.foto div{aspect-ratio:4/3;border:1px dashed var(--n150);border-radius:9px;display:grid;place-items:center;background:var(--n100);font-size:11px;color:var(--n500);font-weight:600}
+.kaki{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--n150);padding-top:12px}
+.catatan{margin-top:18px;border:1px solid var(--n150);border-radius:14px;background:var(--kartu);padding:16px 18px}
+.catatan h2{font-family:Fraunces,Georgia,serif;font-size:17px;color:var(--b950);margin:0 0 8px}
+.catatan ul{margin:0;padding-left:20px;font-size:13px;line-height:1.65}
+.pil{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--aksen);color:#3a2c00}
+@media(max-width:980px){.layar{grid-template-columns:minmax(0,1fr)}.kiri{border-right:0;border-bottom:1px solid var(--n150)}.isian{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.isian{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="bar"><b>SiSi · Panel Admin</b><span>Mockup: tambah data tiang dari web (Verifikasi Tiang)</span></div>
+<div class="wrap">
+  <h1>Tambah data tiang dari web</h1>
+  <p class="lead">Sekarang tiang baru hanya bisa dibuat dari HP petugas ("Tiang tidak ada di daftar"). Mockup ini menambah tombol
+  <b>+ Tambah tiang</b> di web: admin mengisi identitas tiang, memilih posisi lewat peta, lalu menyimpan. Form memakai komponen yang sudah ada
+  (medan bertanda, peta, foto galeri) dan pintu simpan yang sama: <code>simpanVerifikasiTiang</code> tanpa <code>tiangId</code>.</p>
+
+  <div class="layar">
+    <aside class="kiri">
+      <h3>Jalur tiang</h3>
+      <div class="jalur aktif"><span>B0071 · Palas</span><span>42/48</span></div>
+      <div class="jalur"><span>B0072 · Toboali Kota</span><span>30/51</span></div>
+      <div class="jalur"><span>B0074 · Rias</span><span>12/33</span></div>
+      <p class="bantu">Tombol tambah mengikuti jalur yang sedang dibuka (kode jalur otomatis terisi).</p>
+    </aside>
+
+    <section class="kanan">
+      <header>
+        <b>Tiang jalur B0071 · Palas</b>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="tombol" type="button">Muat ulang</button>
+          <button class="tombol tombol--tambah" type="button">+ Tambah tiang</button>
+        </div>
+      </header>
+
+      <div class="isian">
+        <div class="medan medan--3"><label>Nama / nomor ITB <span class="wajib">*</span></label><input class="k-input k-input--wajib" placeholder="mis. PLS0001.C0215.B0071A"><p class="bantu">Nama tiang baru (dipakai sebagai identitas di daftar &amp; laporan).</p></div>
+        <div class="medan"><label>Nomor tiang (format baru)</label><input class="k-input" placeholder="PLS0001.C0215.B0071A"><p class="bantu">Boleh dikosongkan = usulan sistem.</p></div>
+        <div class="medan"><label>Kategori tiang <span class="wajib">*</span></label><input class="k-input k-input--wajib" value="SISIP (di antara dua tiang)"></div>
+        <div class="medan"><label>Kode jalur</label><input class="k-input" value="B0071" readonly></div>
+        <div class="medan"><label>Tiang sebelum</label><input class="k-input" value="B0071 (PLS0001.C0215.B0071)"></div>
+        <div class="medan"><label>Tiang sesudah</label><input class="k-input" value="B0073 (PLS0001.C0215.B0073)"></div>
+        <div class="medan"><label>Jenis tiang</label><input class="k-input" value="Beton"></div>
+        <div class="medan medan--2"><label>Koordinat <span class="wajib">*</span></label><input class="k-input k-input--wajib" value="-2.982000, 106.454600"><p class="bantu">Isi dari peta di bawah (tombol <b>Pakai titik ini</b>) — sumber dicatat "peta".</p></div>
+        <div class="medan medan--3"><div class="peta">[ peta pemilihan titik — sama dengan fitur peta di form verifikasi ]</div></div>
+        <div class="medan"><label>Penyulang <span class="wajib">*</span></label><input class="k-input k-input--wajib" value="Palas"></div>
+        <div class="medan"><label>Ukuran tiang</label><input class="k-input" value="11 m"></div>
+        <div class="medan"><label>Sisi jalan</label><input class="k-input" value="Kiri"></div>
+        <div class="medan medan--3">
+          <label>Foto (boleh menyusul)</label>
+          <div class="foto-baris">
+            <div class="foto"><div>Belum ada foto</div>Foto Tiang</div>
+            <div class="foto"><div>Belum ada foto</div>Foto Konstruksi</div>
+          </div>
+          <p class="bantu">Foto diambil dari galeri seperti fitur "Ganti foto"; kalau kosong, tiang tetap tersimpan dengan status <b>Perlu Dilengkapi</b>.</p>
+        </div>
+        <div class="medan medan--3"><label>Hasil</label><input class="k-input" value="Terverifikasi (otomatis bila isian wajib + foto lengkap; selain itu Perlu Dilengkapi)" readonly></div>
+      </div>
+
+      <div class="kaki">
+        <button class="tombol" type="button">Batal</button>
+        <button class="tombol tombol--utama" type="button">Simpan tiang baru</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="catatan">
+    <h2>Aturan yang diusulkan</h2>
+    <ul>
+      <li>Tombol <b>+ Tambah tiang</b> hanya untuk admin berakses <b>UBAH</b>; kode jalur mengikuti jalur yang sedang dibuka (tidak bisa pindah jalur dari form).</li>
+      <li>Server sudah mendukung: <code>simpanVerifikasiTiang</code> tanpa <code>tiangId</code> = tiang baru, wajib <b>nama</b> + <b>koordinat</b>, dicatat di log audit <code>TIANG_BARU</code>.</li>
+      <li>Isian penyulang, jenis kabel, ukuran mm², dan konstruksi memakai aturan yang sama dengan form verifikasi (kartu per penyulang).</li>
+      <li>Status: bila semua isian wajib + foto terisi = <b>Terverifikasi</b>; bila kurang = <b>Perlu Dilengkapi</b> (tetap tersimpan, tidak mengunci).</li>
+      <li>Nomor tiang duplikat ditolak server (<code>NOMOR_TIANG_SUDAH_ADA</code>); pesan muncul di medan nomor.</li>
+      <li>Tiang baru langsung muncul di daftar jalur yang terbuka setelah simpan (muat ulang otomatis).</li>
+    </ul>
+    <h2 style="margin-top:14px">Keputusan yang masih terbuka untuk Ketua</h2>
+    <ul>
+      <li>Posisi tombol: di atas tabel tiang jalur terpilih (usulan), di daftar jalur, atau dua-duanya?</li>
+      <li>Nomor tiang: <b>wajib</b> diisi admin, atau boleh kosong = usulan sistem?</li>
+      <li>Foto: wajib saat menambah, atau boleh menyusul (status Perlu Dilengkapi)?</li>
+      <li>Boleh menambah tiang di jalur yang <b>belum</b> punya data sama sekali (jalur tanpa tiang), atau hanya di jalur yang sudah punya tiang?</li>
+    </ul>
+  </section>
+</div>
+</body></html>

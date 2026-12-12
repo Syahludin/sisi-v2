@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 import PopupBerhasil from './components/PopupBerhasil.jsx';
-import { dataTeruskan, temuanTerkirimSementara } from './penerusanWo.js';
+import { dataPindah, dataTeruskan, temuanTerkirimSementara } from './penerusanWo.js';
 import { pesan } from './pesan.js';
 import { ubahTemuanWo } from './selisihWo.js';
 import { tulisSimpananWo } from './simpananWo.js';
@@ -16,7 +16,7 @@ const DATA_BERUBAH = ['KONFLIK_REVISION', 'WO_SUDAH_DIMULAI', 'WO_SUDAH_SELESAI'
  *   data / setData : daftar lengkap lokal (sinkronWo.js); kunci : kunci simpanannya; muat : sinkron selisih
  *   onMulai(dari, ke) : dipanggil sinkron saat dikirim (dari = asli, ke = sementara) dan saat dikembalikan karena gagal
  *     (dari = sementara, ke = asli), mis. untuk memilih temuan; onGalat(teks)
- * Mengembalikan { kirim(t, tim, catatan), popup } : popup = elemen kartu yang harus dirender halaman.
+ * Mengembalikan { kirim(t, tim, catatan), pindahWo(t, tim, catatan), popup } : popup = elemen kartu yang harus dirender halaman.
  */
 export default function useKirimWo({ api, data, setData, kunci, muat, onMulai, onGalat }) {
   const ref = useRef(data);
@@ -33,24 +33,27 @@ export default function useKirimWo({ api, data, setData, kunci, muat, onMulai, o
     tulisSimpananWo(kunci, baru);
   }, [kunci, setData]);
 
-  const kirim = useCallback((t, tim, catatan) => {
+  const jalankan = useCallback((aksi, t, tim, catatan) => {
+    const pindah = aksi === 'pindahWo';
     const sementara = temuanTerkirimSementara(t, tim, catatan);
     terapkan((d) => ubahTemuanWo(d, sementara));
     if (onMulai) onMulai(t, sementara);
-    setBerhasil({ judul: 'Data berhasil disimpan', keterangan: `${t.kodeTemuan} diteruskan ke ${tim.nama}.`, tembus: true });
+    setBerhasil({ judul: 'Data berhasil disimpan', keterangan: pindah ? `WO ${t.kodeTemuan} dipindah ke ${tim.nama}.` : `${t.kodeTemuan} diteruskan ke ${tim.nama}.`, tembus: true });
     // dua argumen then: galat saat memasang jawaban / sinkron tidak dianggap pengiriman gagal (tidak mengembalikan temuan)
-    api('teruskanWo', dataTeruskan(t, tim.timId, catatan), { batasMs: 60000 }).then((j) => {
+    api(aksi, (pindah ? dataPindah : dataTeruskan)(t, tim.timId, catatan), { batasMs: 60000 }).then((j) => {
       if (j?.data?.temuan) terapkan((d) => ubahTemuanWo(d, j.data.temuan));
       return muat();
     }, (e) => {
       const kode = (e && e.kode) || 'JARINGAN';
       terapkan((d) => ubahTemuanWo(d, t));
       if (onMulai) onMulai(sementara, t);
-      if (onGalat) onGalat(`${t.kodeTemuan} gagal diteruskan ke ${tim.nama}: ${pesan(kode)}`);
+      if (onGalat) onGalat(`${t.kodeTemuan} gagal ${pindah ? 'dipindah' : 'diteruskan'} ke ${tim.nama}: ${pesan(kode)}`);
       if (DATA_BERUBAH.includes(kode)) return muat();
       return undefined;
     }).catch(() => {});
   }, [api, terapkan, muat, onMulai, onGalat]);
+  const kirim = useCallback((t, tim, catatan) => jalankan('teruskanWo', t, tim, catatan), [jalankan]);
+  const pindahWo = useCallback((t, tim, catatan) => jalankan('pindahWo', t, tim, catatan), [jalankan]);
 
-  return { kirim, popup: <PopupBerhasil p={berhasil} onTutup={tutup} /> };
+  return { kirim, pindahWo, popup: <PopupBerhasil p={berhasil} onTutup={tutup} /> };
 }

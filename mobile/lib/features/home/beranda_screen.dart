@@ -10,7 +10,10 @@ import '../../theme/app_colors.dart';
 import '../../widgets/animasi_masuk.dart';
 import '../../widgets/sisi_motif.dart';
 import '../../widgets/sisi_widgets.dart';
+import '../../widgets/zona_hijau.dart';
 import '../kalender/kalender_tim_screen.dart';
+import '../../core/peta_offline_kendali.dart';
+import '../settings/peta_offline_screen.dart';
 import '../row/masalah_sync_screen.dart';
 import '../yandal/rank_yandal.dart';
 import '../yandal/shift_yandal_screen.dart';
@@ -75,55 +78,61 @@ class _BerandaScreenState extends State<BerandaScreen> with SingleTickerProvider
         body: RefreshSisi(
           onRefresh: _segarkan,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
+            padding: const EdgeInsets.only(bottom: 112),
             children: [
+              // Hijau Mengalir (spec 2026-11-21 §9): zona hijau menempel di bawah app bar, isi di gading berpadding
               PopMasuk(animasi: _masuk, urut: 0, child: _Hero(sesi: sesi)),
-              const SizedBox(height: 16),
-              if (sesi.petugasYandal) ...[PopMasuk(animasi: _masuk, urut: 1, child: KartuShiftYandal(sesi: sesi)), const SizedBox(height: 16)], // v0.63.0
-              // v0.63.5: Rank Yandal bulan berjalan (akun YANDAL + admin)
-              if (sesi.petugasYandal || sesi.modeAdmin) ...[
-                PopMasuk(animasi: _masuk, urut: 2, child: KartuRankYandal(deps: deps, sesi: sesi)),
-                const SizedBox(height: 16),
-              ],
-              // data KONFLIK / DITOLAK tidak terkirim sendiri: petugas tetap harus melihat dan memilih tindakan
-              if (ctl.perluTindakan > 0) ...[_PerluTindakan(deps: deps, sesi: sesi, jumlah: ctl.perluTindakan), const SizedBox(height: 6)],
-              const SizedBox(height: 16),
-              PopMasuk(animasi: _masuk, urut: 4, child: const JudulSeksiSisi('Akses cepat', keterangan: 'sesuai role')),
-              PopMasuk(
-                animasi: _masuk,
-                urut: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (sesi.modeAdmin)
-                      _AksesCepat(ikon: Icons.dashboard_customize_outlined, judul: 'Operasi', sub: 'Laporan per tim & modul teknik', onTap: widget.keLaporan)
-                    else if (sesi.petugasYandal)
-                      _AksesCepat(ikon: Icons.badge_outlined, judul: 'Shift Yandal', sub: 'Shift ini, Arsip P0, History Gardu', onTap: widget.keLaporan)
-                    else if (sesi.petugasHartek)
-                      _AksesCepat(
-                          ikon: Icons.handyman_rounded, judul: 'Laporan Hartek', sub: 'Laporan Utama, pekerjaan, material, foto', onTap: widget.keLaporan)
-                    else if (sesi.petugasInsJar) // v1.0.0
-                      _AksesCepat(ikon: Icons.travel_explore_rounded, judul: 'Inspeksi Jaringan', sub: 'Penyulang utama, temuan, foto', onTap: widget.keLaporan)
-                    else if (sesi.aksiMenu('ROW_EKSEKUSI') != null)
-                      _AksesCepat(ikon: Icons.forest_outlined, judul: 'Laporan ROW', sub: 'Header, penyulang, eksekusi', onTap: widget.keLaporan),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-              PopMasuk(
-                animasi: _masuk,
-                urut: 3,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  JudulSeksiSisi('Kalender', keterangan: sesi.role == 'PETUGAS' ? 'pekerjaan & jadwal padam' : 'jadwal padam'),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.neutral200),
-                      boxShadow: [BoxShadow(color: AppColors.brand950.withValues(alpha: .05), blurRadius: 14, offset: const Offset(0, 4))],
+                  BilahUnduhPeta(kendali: KendaliPetaOffline.i), // 10 Des 2026: unduh peta offline di latar / tawaran tanpa Wi-Fi
+                  if (sesi.petugasYandal) ...[PopMasuk(animasi: _masuk, urut: 1, child: KartuShiftYandal(sesi: sesi)), const SizedBox(height: 16)], // v0.63.0
+                  // v0.63.5: Rank Yandal bulan berjalan (akun YANDAL + admin)
+                  if (sesi.petugasYandal || sesi.modeAdmin) ...[
+                    PopMasuk(animasi: _masuk, urut: 2, child: KartuRankYandal(deps: deps, sesi: sesi)),
+                    const SizedBox(height: 16),
+                  ],
+                  // data KONFLIK / DITOLAK tidak terkirim sendiri: petugas tetap harus melihat dan memilih tindakan
+                  if (ctl.perluTindakan > 0) ...[_PerluTindakan(deps: deps, sesi: sesi, jumlah: ctl.perluTindakan), const SizedBox(height: 6)],
+                  const SizedBox(height: 16),
+                  PopMasuk(animasi: _masuk, urut: 4, child: const JudulSeksiSisi('Akses cepat', keterangan: 'sesuai role')),
+                  PopMasuk(
+                    animasi: _masuk,
+                    urut: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (sesi.modeAdmin)
+                          _AksesCepat(ikon: Icons.dashboard_customize_outlined, judul: 'Operasi', sub: 'Laporan per tim & modul teknik', onTap: widget.keLaporan)
+                        else if (sesi.petugasYandal)
+                          _AksesCepat(ikon: Icons.badge_outlined, judul: 'Shift Yandal', sub: 'Shift ini, Arsip P0, History Gardu', onTap: widget.keLaporan)
+                        else if (sesi.petugasHartek)
+                          _AksesCepat(
+                              ikon: Icons.handyman_rounded, judul: 'Laporan Hartek', sub: 'Laporan Utama, pekerjaan, material, foto', onTap: widget.keLaporan)
+                        else if (sesi.petugasInsJar) // v1.0.0
+                          _AksesCepat(ikon: Icons.travel_explore_rounded, judul: 'Inspeksi Jaringan', sub: 'Penyulang utama, temuan, foto', onTap: widget.keLaporan)
+                        else if (sesi.aksiMenu('ROW_EKSEKUSI') != null)
+                          _AksesCepat(ikon: Icons.forest_outlined, judul: 'Laporan ROW', sub: 'Header, penyulang, eksekusi', onTap: widget.keLaporan),
+                      ],
                     ),
-                    child: PanelKalenderTim(key: _kalender, deps: deps, sesi: sesi, ringkas: true),
+                  ),
+                  const SizedBox(height: 22),
+                  PopMasuk(
+                    animasi: _masuk,
+                    urut: 3,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      JudulSeksiSisi('Kalender', keterangan: sesi.role == 'PETUGAS' ? 'pekerjaan & jadwal padam' : 'jadwal padam'),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.neutral200),
+                          boxShadow: [BoxShadow(color: AppColors.brand950.withValues(alpha: .05), blurRadius: 14, offset: const Offset(0, 4))],
+                        ),
+                        child: PanelKalenderTim(key: _kalender, deps: deps, sesi: sesi, ringkas: true),
+                      ),
+                    ]),
                   ),
                 ]),
               ),
@@ -160,17 +169,10 @@ class _Hero extends StatelessWidget {
           ),
           child: Text(t, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white)),
         );
-    return LatarSisi(
-      padding: const EdgeInsets.all(20),
+    return ZonaHijau(
+      label: tgl,
+      judul: 'Halo, ${sesi.nama}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const PercikSisi(tinggi: 11),
-          const SizedBox(width: 6),
-          Text(tgl, style: const TextStyle(fontSize: 10.5, letterSpacing: 1, fontWeight: FontWeight.w800, color: AppColors.accent400)),
-        ]),
-        const SizedBox(height: 8),
-        Text('Halo, ${sesi.nama}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white)),
-        const SizedBox(height: 6),
         // Yel-yel K3 (permintaan 3 Okt 2026), menggantikan teks "Catat pekerjaan ROW hari ini..."
         Container(
           width: double.infinity,

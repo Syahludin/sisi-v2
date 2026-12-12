@@ -14,6 +14,7 @@ import '../hartek/hartek_rincian.dart';
 import 'laporan_yandal_repository.dart';
 import 'laporan_yandal_screen.dart';
 import 'ringkas_tim.dart';
+import '../insjar/buka_kembali_insjar_screen.dart';
 import 'tim_screen.dart';
 import '../../widgets/refresh_sisi.dart';
 
@@ -319,6 +320,16 @@ class _LaporanTimScreenState extends State<LaporanTimScreen> {
         MaterialPageRoute<void>(
           builder: (_) => LaporanYandalTimScreen(deps: widget.deps, sesi: widget.sesi, tim: t, awal: _yandal),
         ),
+      );
+      if (mounted) await _muat();
+      return;
+    }
+    // 9 Des 2026 (Ketua): tim Inspeksi Jaringan dibuka di layar khusus admin — pilih Tier yang mau DIBUKA KEMBALI
+    // (laporan yang sudah diisi km akhir terkunci bagi petugas; hanya admin yang bisa membukanya, hanya hari ini).
+    if (jenis == 'INSPEKSI_JARINGAN' || jenis == 'INSJAR') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => BukaKembaliInsJarScreen(deps: widget.deps, sesi: widget.sesi, tim: t)),
       );
       if (mounted) await _muat();
       return;
